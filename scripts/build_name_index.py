@@ -20,9 +20,11 @@ import json
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "name-index.json"
+POKEMON_CATALOG = "https://raw.githubusercontent.com/novaoc/rarebox-data/main/catalog/pokemon"
 HEADERS = {"User-Agent": "Rarebox/1.4 (+https://rarebox.io)", "Accept": "application/json"}
 
 
@@ -33,27 +35,35 @@ def fetch(url: str, retries: int = 4):
             req = urllib.request.Request(url, headers=HEADERS)
             with urllib.request.urlopen(req, timeout=60) as resp:
                 return json.loads(resp.read().decode())
-        except Exception as e:  # noqa: BLE001 — pokemontcg 500s transiently on deep pages
+        except Exception as e:  # noqa: BLE001 — retry transient upstream errors
             last = e
             time.sleep(2.5 * (attempt + 1))
     raise last
 
 
-def main() -> int:
-    cards = []
+def pokemon_names():
+    """Use Rarebox's published Pokémon catalog, not the retiring API."""
+    sets = fetch(f"{POKEMON_CATALOG}/sets.json")
+    if len(sets) < 100:
+        raise ValueError("English Pokémon set index incomplete")
+    def names_for_set(sid):
+        rows = fetch(f"{POKEMON_CATALOG}/sets/{sid}.json")
+        return [["pokemon", sid, c["number"], c["name"]]
+                for c in rows if c.get("number") and c.get("name")]
 
-    # ── Pokémon EN: paginated full catalog, names only ──
-    page = 1
-    while True:
-        d = fetch(f"https://api.pokemontcg.io/v2/cards?page={page}&pageSize=250&orderBy=id&select=id,name,number,set")
-        rows = d.get("data") or []
-        for c in rows:
-            cards.append(["pokemon", c.get("set", {}).get("id", ""), c.get("number", ""), c.get("name", "")])
-        print(f"pokemon page {page}: +{len(rows)}", flush=True)
-        if len(rows) < 250:
-            break
-        page += 1
-        time.sleep(0.25)
+    # Synthetic extras can duplicate a canonical card and the current
+    # hydration path only accepts canonical IDs.
+    ids = [s["id"] for s in sets if not s["id"].startswith("x-")]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        names = [row for batch in pool.map(names_for_set, ids) for row in batch]
+    if len(names) < 15000:
+        raise ValueError("English Pokémon card index incomplete")
+    print(f"pokemon: +{len(names)} across {len(ids)} sets", flush=True)
+    return names
+
+
+def main() -> int:
+    cards = pokemon_names()
 
     # ── One Piece: one dump ──
     op = fetch("https://optcgapi.com/api/allSetCards/")
