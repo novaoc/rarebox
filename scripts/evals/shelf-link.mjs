@@ -230,9 +230,9 @@ runEval('PortfolioView shelf-link polish source guards', () => {
   assert(!/currentMarketPrice\s*\|\|\s*item\.purchasePrice\s*\|\|\s*0/.test(refreshFn[0]),
     'alert priceMap must not collapse $0 with ||')
 
-  // Document fullPath key so A/B get distinct component instances (pairs with instanceShelfId)
-  assert(/:key="route\?\.fullPath"|:key='route\?\.fullPath'/.test(app),
-    'App.vue router-view must key component by route.fullPath (A/B instance isolation)')
+  // Key each shelf by its path for A/B isolation without unmounting same-shelf actions.
+  assert(app.includes(`route.name === 'Portfolio' ? route.path : route.fullPath`),
+    'App.vue router-view must key shelves by distinct paths (A/B instance isolation)')
 
   // Fallback focus/select + aria-live for Copied/error
   assert(/shelfLinkInputRef|focusShelfLinkFallback/.test(view),

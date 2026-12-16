@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
 import puppeteer from 'puppeteer-core'
+import { assertWorkspaceSmoke } from './workspace-smoke.mjs'
 
 const HOST = '127.0.0.1'
 const PORT = Number(process.env.RAREBOX_SMOKE_PORT || 4173)
@@ -1086,7 +1087,7 @@ async function assertShelfABTransition(page, shelves) {
   if (onA.notFound) throw new Error(`hard-load A showed Shelf not found for ${idA}`)
   if (!onA.hasName) throw new Error(`hard-load A never showed title ${nameA}`)
 
-  // Client-side A→B (keeps leave transition; fullPath key mounts new instance)
+  // Client-side A→B (keeps leave transition; distinct paths mount a new instance)
   await page.evaluate(async (path) => {
     const app = document.querySelector('#app')?.__vue_app__
     const router = app?.config?.globalProperties?.$router
@@ -1154,6 +1155,11 @@ async function main() {
     }
     try {
       const page = await browser.newPage()
+      // The generic route suite checks the established Collector shell.
+      // assertWorkspaceSmoke below tests true first use in separate contexts.
+      await page.evaluateOnNewDocument(() => {
+        localStorage.setItem('rarebox_tcg_prefs', '[]')
+      })
 
       await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 })
       for (const route of ROUTES) await assertPage(page, route)
@@ -1185,6 +1191,8 @@ async function main() {
       await page.setViewport({ width: 280, height: 700, isMobile: true, deviceScaleFactor: 2 })
       for (const route of ['/', '/search', '/sets', '/settings']) await assertPage(page, route)
       await assertMissingShelf(page, '/portfolio/smoke-missing-shelf-id')
+
+      await assertWorkspaceSmoke(browser, BASE)
 
       console.log('\nBrowser smoke tests passed')
     } finally {

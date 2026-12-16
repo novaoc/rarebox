@@ -14,7 +14,7 @@
   <div v-else class="app-layout">
     <!-- TCG selection modal (first visit only, app renders behind it) -->
     <transition name="fade">
-      <CardDatabaseLoader v-if="showLoader && !isBoothRoute" @ready="onLoaderReady" />
+      <CardDatabaseLoader v-if="showLoader && !isBoothRoute && !workspaceSetupVisible && workspaceReady" @ready="onLoaderReady" />
     </transition>
 
     <!-- ── Top bar ──────────────────────────────────────────────────── -->
@@ -26,13 +26,22 @@
         <span class="brand-word">rarebox</span>
       </a>
 
-      <nav class="topnav" aria-label="Primary">
-        <router-link to="/" class="topnav-link" :class="{ active: isTab('home') }">Dashboard</router-link>
-        <router-link to="/search" class="topnav-link" :class="{ active: isTab('search') }">Search</router-link>
-        <router-link to="/sets" class="topnav-link" :class="{ active: isTab('browse') }">Browse</router-link>
-        <router-link to="/decks" class="topnav-link" :class="{ active: isTab('decks') }">Decks</router-link>
-        <router-link to="/trade" class="topnav-link" :class="{ active: isTab('trade') }">Trade</router-link>
-        <router-link to="/booth" class="topnav-link" :class="{ active: isTab('booth') }">Booth</router-link>
+      <nav v-if="!workspaceSetupVisible" class="topnav" aria-label="Primary">
+        <template v-if="workspaceRole === 'vendor'">
+          <router-link to="/booth" class="topnav-link" :class="{ active: isTab('booth') }">Booth</router-link>
+          <router-link :to="boothInventoryLink" class="topnav-link">Inventory</router-link>
+          <router-link to="/binder" class="topnav-link" :class="{ active: isTab('home') }">Binder</router-link>
+          <router-link to="/search" class="topnav-link" :class="{ active: isTab('search') }">Search</router-link>
+        </template>
+        <template v-else>
+          <router-link to="/" class="topnav-link" :class="{ active: isTab('home') }">Dashboard</router-link>
+          <router-link to="/search" class="topnav-link" :class="{ active: isTab('search') }">Search</router-link>
+          <router-link to="/sets" class="topnav-link" :class="{ active: isTab('browse') }">Browse</router-link>
+          <router-link to="/decks" class="topnav-link" :class="{ active: isTab('decks') }">Decks</router-link>
+          <router-link to="/trade" class="topnav-link" :class="{ active: isTab('trade') }">Trade</router-link>
+          <router-link to="/booth" class="topnav-link" :class="{ active: isTab('booth') }">Booth</router-link>
+        </template>
+        <router-link to="/tools" class="topnav-link" :class="{ active: route.name === 'WorkspaceTools' }">All tools</router-link>
       </nav>
 
       <div class="topbar-page">
@@ -40,7 +49,13 @@
         <button v-if="currentTour" class="tour-info-btn" @click="replayTour" title="Watch tour video" aria-label="Watch tour video">i</button>
       </div>
 
-      <div class="topbar-actions">
+      <div v-if="!workspaceSetupVisible" class="topbar-actions">
+        <router-link to="/workspaces" class="btn btn-secondary workspace-switch" aria-label="Switch workspace" data-workspace-switch>
+          {{ workspaceRole === 'vendor' ? 'Booth' : 'Binder' }} <span aria-hidden="true">⇄</span>
+        </router-link>
+        <router-link to="/tools" class="btn btn-ghost btn-icon workspace-tools-mobile" aria-label="All tools">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </router-link>
         <button v-if="currentTour" class="tour-info-btn tour-info-desktop" @click="replayTour" title="Watch tour video" aria-label="Watch tour video">i</button>
         <button class="btn btn-ghost btn-icon theme-btn" @click="toggleTheme" :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'">
           <svg v-if="theme === 'dark'" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
@@ -76,9 +91,11 @@
 
     <!-- ── Main content ─────────────────────────────────────────────── -->
     <main class="main-content">
-      <router-view v-slot="{ Component, route }">
+      <p v-if="plainEntry && !workspaceReady" class="workspace-loading" role="status">Opening Rarebox…</p>
+      <WorkspaceChooser v-else-if="firstWorkspaceChoice" first />
+      <router-view v-else v-slot="{ Component, route }">
         <transition name="fade" :duration="300">
-          <component :is="Component" :key="route?.fullPath" @create-portfolio="showNewPortfolioModal = true" />
+          <component :is="Component" :key="route.name === 'Portfolio' ? route.path : route.fullPath" v-on="viewActions(route.name)" />
         </transition>
       </router-view>
       <div class="app-footer">
@@ -96,12 +113,24 @@
     </main>
 
     <!-- ── Bottom tab bar (phones / foldables / small tablets) ──────── -->
-    <!-- Home · Shelf · Add(disc) · Sets · Trade — the disc is the app's
-         most reachable control, so it carries the most frequent action:
-         adding. Trade is a standard tab; "More" is gone (its contents
-         live in the top bar, Home, and the Sets hub). -->
-    <nav class="tabbar" aria-label="Primary">
-      <router-link to="/" class="tab" :class="{ active: isTab('home') }">
+    <!-- Keep the Collector action disc. Vendor tabs prioritize live booth
+         and inventory; both workspaces can reach All tools. -->
+    <nav v-if="!workspaceSetupVisible && workspaceRole === 'vendor'" class="tabbar vendor-tabbar" aria-label="Primary">
+      <router-link to="/booth" class="tab" :class="{ active: isTab('booth') && !route.hash }">
+        <RbIcon name="box" :size="23" /><span>Booth</span>
+      </router-link>
+      <router-link :to="boothInventoryLink" class="tab">
+        <RbIcon name="shelf" :size="23" /><span>Inventory</span>
+      </router-link>
+      <router-link to="/binder" class="tab" :class="{ active: isTab('home') }">
+        <RbIcon name="binder" :size="23" /><span>Binder</span>
+      </router-link>
+      <router-link to="/tools" class="tab" :class="{ active: route.name === 'WorkspaceTools' }">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>All tools</span>
+      </router-link>
+    </nav>
+    <nav v-else-if="!workspaceSetupVisible" class="tabbar" aria-label="Primary">
+      <router-link to="/binder" class="tab" :class="{ active: isTab('home') }">
         <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></svg>
         <span>Home</span>
       </router-link>
@@ -215,7 +244,7 @@
     </transition>
 
     <InstallPrompt />
-    <XFollowPrompt v-if="!isBoothRoute" />
+    <XFollowPrompt v-if="!isBoothRoute && !workspaceSetupVisible && workspaceReady" />
 
     <!-- Tour videos (replayable via info icon; theme-matched) -->
     <transition name="fade">
@@ -236,7 +265,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onErrorCaptured } from 'vue'
+import { ref, computed, watch, onMounted, onErrorCaptured, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePortfolioStore } from './stores/portfolio'
 import { useDeckStore } from './stores/decks'
@@ -246,6 +275,12 @@ import TourModal from './components/TourModal.vue'
 import CardDatabaseLoader from './components/CardDatabaseLoader.vue'
 import CardLoadIndicator from './components/CardLoadIndicator.vue'
 import ScanAddModal from './components/ScanAddModal.vue'
+import RbIcon from './components/icons/RbIcon.vue'
+import WorkspaceChooser from './components/WorkspaceChooser.vue'
+import {
+  workspaceContext, workspacePreference, saveWorkspacePreference,
+  hasPriorWorkspaceUse, isPlainWorkspaceEntry, shouldOfferWorkspace, workspaceHome,
+} from './utils/workspaces.js'
 import { isCardDatabaseReady, buildSearchIndex, saveCardDatabaseReady, getTcgPrefs, saveTcgPrefs } from './services/tcg/cardCache.js'
 import { preloadGames } from './services/tcg/cardPreloader.js'
 import { applyTheme, setThemePref, getThemePref, resolvedTheme } from './utils/theme.js'
@@ -254,6 +289,30 @@ const store = usePortfolioStore()
 const deckStore = useDeckStore()
 const route = useRoute()
 const router = useRouter()
+
+// Capture while local bootstrap is still untouched; incoming Booth shares
+// below can seed TCG preferences without selecting either workspace.
+const initialWorkspacePreference = workspacePreference()
+const priorWorkspaceUse = hasPriorWorkspaceUse()
+const workspaceReady = ref(false)
+const workspacePreferenceState = ref(initialWorkspacePreference)
+const workspaceRole = computed(() => workspacePreferenceState.value === 'vendor' ? 'vendor' : 'collector')
+const plainEntry = computed(() => isPlainWorkspaceEntry(route))
+const firstWorkspaceChoice = computed(() =>
+  workspaceReady.value && plainEntry.value && workspacePreferenceState.value === 'pending')
+const workspaceSetupVisible = computed(() => firstWorkspaceChoice.value || route.name === 'WorkspacePicker')
+const boothInventoryLink = { path: '/booth', hash: '#inventory' }
+
+async function chooseWorkspace(value) {
+  if (value !== 'collector' && value !== 'vendor') return
+  // Set the choice before awaiting navigation; a direct /workspaces entry
+  // can still be finishing first-load initialization.
+  workspacePreferenceState.value = value
+  saveWorkspacePreference(value)
+  await router.replace(workspaceHome(value))
+}
+
+provide(workspaceContext, { role: workspaceRole, choose: chooseWorkspace })
 
 const fanOpen = ref(false)
 const addMenuOpen = ref(false)
@@ -322,6 +381,14 @@ function fanSealed() {
   const id = store.activePortfolioId || store.portfolios[0]?.id
   // The sealed add flow lives on a shelf; without one, search still works
   router.push(id ? `/shelf/${id}?add=sealed` : '/search')
+}
+
+const toolsViewActions = { 'open-shelf': onShelfTab, 'open-scan': fanScan, 'open-sealed': fanSealed }
+const dashboardActions = { 'create-portfolio': () => { showNewPortfolioModal.value = true } }
+function viewActions(name) {
+  if (name === 'WorkspaceTools') return toolsViewActions
+  if (name === 'Dashboard') return dashboardActions
+  return {}
 }
 
 function toggleTheme() {
@@ -429,7 +496,7 @@ const currentPageTitle = computed(() => {
 })
 
 function hardRefresh() {
-  window.location.href = '/'
+  window.location.href = workspaceHome(workspaceRole.value)
 }
 
 function createPortfolio() {
@@ -465,14 +532,28 @@ function retryStartup() {
 }
 
 onMounted(async () => {
+  let startup
   try {
-    await store.init()
+    startup = await store.init()
   } catch (err) {
     console.error('Collection startup failed:', err)
     storageUnavailable.value = true
     return
   }
   store.autoSnapshot()
+
+  // Only a plain / is a workspace entry. Deep URLs, query-driven actions
+  // and booth/QR fragments always enter their original view unchanged.
+  await router.isReady()
+  if (plainEntry.value) {
+    if (shouldOfferWorkspace({ preference: workspacePreferenceState.value, restored: startup.restored, priorUse: priorWorkspaceUse })) {
+      workspacePreferenceState.value = 'pending'
+      if (!initialWorkspacePreference) saveWorkspacePreference('pending')
+    } else if (workspaceRole.value === 'vendor') {
+      await router.replace('/booth')
+    }
+  }
+  workspaceReady.value = true
 
   if (!isCardDatabaseReady()) {
     if (getTcgPrefs()) {
@@ -595,6 +676,10 @@ onErrorCaptured((err, instance, info) => {
 }
 
 .topbar-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.workspace-switch { min-height: 44px; padding-inline: 8px; white-space: nowrap; font-size: .78rem; }
+.workspace-tools-mobile { min-width: 44px; min-height: 44px; }
+.workspace-loading { padding: 1.5rem 0; color: var(--text-secondary); }
+.vendor-tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .tour-info-desktop { display: none; } /* mobile uses the one in .topbar-page */
 
 /* ── Offline chip ───────────────────────────────────────────────────── */
@@ -874,6 +959,8 @@ onErrorCaptured((err, instance, info) => {
   .topnav { display: flex; }
   .topbar-page { display: none; }
   .tour-info-desktop { display: inline-flex; align-items: center; justify-content: center; }
+  .workspace-tools-mobile { display: none; }
+  .topnav-link { padding-inline: clamp(8px, 1vw, 14px); }
   .offline-chip { bottom: 20px; }
   .add-card-btn { display: inline-flex; }
   .settings-btn { display: inline-flex; }
@@ -885,5 +972,8 @@ onErrorCaptured((err, instance, info) => {
 /* Compact phones */
 @media (max-width: 360px) {
   .brand-word { display: none; }
+  .topbar { gap: 5px; padding-inline: 8px; }
+  .topbar-actions { gap: 2px; }
+  .topbar-page { font-size: .76rem; }
 }
 </style>

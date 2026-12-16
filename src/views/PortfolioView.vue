@@ -647,7 +647,7 @@ function msCanonicalKey(item) {
 }
 
 // Route/store + instance shelf identity must exist before loadMsSetMeta/setup.
-// Capture id once at setup as a primitive — App fullPath key mounts a new instance
+// Capture id once at setup as a primitive — App path key mounts a new instance
 // per navigation, but the leaving instance stays alive ~300ms while the global route
 // already points at B. Binding portfolio/setup to live route.params.id would make A
 // rebind to B and start duplicate B work. Fading A stays A; new B owns B setup.
@@ -940,10 +940,16 @@ const editName = ref('')
 const nameInputRef = ref(null)
 const selectedItem = ref(null)
 const sheetTouchY = ref(0) // grab-handle swipe-down start
-// ?add=sealed (the tab-bar Add fan's "Sealed" action) opens the sealed add
-// flow directly; the query is cleared so back/refresh don't reopen it.
-const showAddSealed = ref(route.query.add === 'sealed')
-if (route.query.add) router.replace({ path: route.path })
+// Consume only the sealed action. App keys this view by shelf path so
+// removing the action query does not unmount its newly opened dialog.
+const showAddSealed = ref(false)
+watch(() => route.query.add, (action) => {
+  if (action !== 'sealed' || route.name !== 'Portfolio' || route.params.id !== instanceShelfId) return
+  showAddSealed.value = true
+  const query = { ...route.query }
+  delete query.add
+  router.replace({ path: route.path, query, hash: route.hash })
+}, { immediate: true })
 const showBulkImport = ref(false)
 const editingItem = ref(null)
 const editForm = ref({})

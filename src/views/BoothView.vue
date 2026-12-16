@@ -169,7 +169,35 @@
 
     <!-- ── Hub: my booths + saved shops ─────────────────────────────── -->
     <template v-else>
-      <section class="booth-hero">
+      <section v-if="showBoothDesk" class="booth-desk card" aria-labelledby="booth-desk-heading">
+        <header class="booth-desk-heading">
+          <div>
+            <p class="booth-desk-kind">Vendor workspace</p>
+            <h1 id="booth-desk-heading">The Booth</h1>
+            <p>Prepare your listings, then use Table Mode to log sales and trades at the show.</p>
+          </div>
+          <RbIcon name="box" :size="57" />
+        </header>
+        <div v-if="deskBooth" class="booth-desk-event">
+          <div>
+            <p class="booth-desk-kind">Ready to open</p>
+            <h2>{{ deskBooth.name }}</h2>
+            <p v-if="deskBooth.venue || deskBooth.table">{{ [deskBooth.venue, deskBooth.table].filter(Boolean).join(' · ') }}</p>
+            <p>{{ deskBooth.items.length }} {{ deskBooth.items.length === 1 ? 'listing' : 'listings' }} · {{ fmtMoney(boothTotal(deskBooth)) }} total asking price</p>
+          </div>
+          <div class="booth-desk-actions">
+            <router-link v-if="deskBooth.items.length" :to="{ name: 'BoothTable', params: { id: deskBooth.id } }" class="btn btn-primary">
+              <RbIcon name="bolt" :size="17" />Open Table Mode
+            </router-link>
+            <router-link :to="{ name: 'BoothEdit', params: { id: deskBooth.id } }" class="btn btn-secondary">Manage inventory</router-link>
+          </div>
+        </div>
+        <div v-else class="booth-desk-event">
+          <p>No booths yet. Make one for an event, add what you’re bringing, and share it when you’re ready.</p>
+          <button type="button" class="btn btn-primary" @click="createBooth">Create a booth</button>
+        </div>
+      </section>
+      <section v-else class="booth-hero">
         <h1 class="booth-title">Your table, <span class="marker">in their pocket</span>.</h1>
         <p class="booth-sub">
           Set up a booth for a card show, list what you're selling with your prices,
@@ -178,7 +206,7 @@
         </p>
       </section>
 
-      <section class="booth-section">
+      <section id="inventory" class="booth-section">
         <div class="booth-section-head">
           <h2>My booths</h2>
           <button class="btn btn-primary btn-sm" @click="createBooth">+ New booth</button>
@@ -207,9 +235,9 @@
         </div>
       </section>
 
-      <WantlistPanel @changed="onWantsChanged" />
+      <div id="wantlist"><WantlistPanel @changed="onWantsChanged" /></div>
 
-      <section class="booth-section">
+      <section id="saved-shops" class="booth-section">
         <div class="booth-section-head">
           <h2>Saved shops</h2>
           <div class="booth-head-actions">
@@ -304,8 +332,8 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, watch, onMounted, onBeforeUnmount, inject } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import jsQR from 'jsqr'
 import RbIcon from '../components/icons/RbIcon.vue'
 import BoothShareModal from '../components/BoothShareModal.vue'
@@ -322,9 +350,16 @@ import { usePortfolioStore } from '../stores/portfolio'
 import { fmtBoothDate as fmtDateForShelf } from '../utils/booth'
 import { compareBoothToMarket, marketVerdict } from '../utils/boothMarket'
 import { FrameCollector, isFrame } from '../utils/qrTransfer'
+import { workspaceContext } from '../utils/workspaces.js'
 
 const router = useRouter()
+const route = useRoute()
+const workspace = inject(workspaceContext, null)
 const booths = ref(loadBooths())
+const showBoothDesk = computed(() => workspace?.role.value === 'vendor'
+  && !route.query.scan && !/[#&][bd]=/.test(route.hash)
+  && (!route.hash || route.hash === '#inventory'))
+const deskBooth = computed(() => booths.value.find(booth => booth.items.length) || booths.value[0] || null)
 const savedShops = ref(loadSavedShops())
 const shareBooth = ref(null)
 const shareListOpen = ref(false)
@@ -791,6 +826,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .booth-page { padding-bottom: 32px; }
 
+.booth-desk { padding: clamp(.85rem, 3vw, 1.65rem); border-top: .4rem solid var(--accent); }
+.booth-desk-heading { display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .9rem; }
+.booth-desk-heading svg { flex: none; }
+.booth-desk-heading h1 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 900; line-height: 1.02; letter-spacing: -.055em; margin: .1em 0; }
+.booth-desk-heading p, .booth-desk-event p { color: var(--text-secondary); overflow-wrap: anywhere; }
+.booth-desk-kind { font-size: .73rem; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+.booth-desk-event { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; background: var(--bg-secondary); border: var(--bw) solid var(--ink); border-radius: var(--radius); padding: .85rem; }
+.booth-desk-event h2 { font-weight: 900; font-size: 1.17rem; line-height: 1.2; overflow-wrap: anywhere; }
+.booth-desk-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.booth-desk .btn { min-height: 44px; }
 .booth-hero { padding: 18px 0 6px; }
 .booth-title { font-size: clamp(24px, 4.5vw, 34px); font-weight: 900; letter-spacing: -0.02em; margin-bottom: 8px; }
 .booth-sub { font-size: 14px; color: var(--text-secondary); line-height: 1.6; max-width: 560px; }

@@ -162,6 +162,13 @@
     </div>
 
     <div v-else>
+      <header class="binder-heading">
+        <div>
+          <div class="binder-kind">Collector workspace</div>
+          <h1>The Binder</h1>
+        </div>
+        <router-link :to="{ path: '/booth', hash: '#wantlist' }" class="btn btn-secondary btn-sm">Wantlist</router-link>
+      </header>
       <!-- ── Shelf chips: scope the hero, chart, movers + binder ───── -->
       <div v-if="store.portfolios.length > 1" class="shelf-chips mb-4">
         <button class="shelf-chip" :class="{ active: !selectedShelfId }" @click="selectedShelfId = null">All</button>
@@ -840,6 +847,10 @@ async function refreshAllPrices() {
 </script>
 
 <style scoped>
+.binder-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .7rem; margin-bottom: 1.15rem; }
+.binder-heading h1 { font-size: clamp(1.8rem, 5vw, 3rem); font-weight: 900; line-height: 1; letter-spacing: -.045em; margin: .18em 0 0; }
+.binder-kind { color: var(--text-secondary); font-size: .72rem; font-weight: 850; text-transform: uppercase; letter-spacing: .1em; }
+.binder-heading .btn { min-height: 44px; }
 .dashboard { max-width: 1200px; margin: 0 auto; }
 
 /* ── New Releases ── */

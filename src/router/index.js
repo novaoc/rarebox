@@ -1,7 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import WorkspaceChooser from '../components/WorkspaceChooser.vue'
 
 const routes = [
-  { path: '/', name: 'Dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: 'Dashboard', description: 'Track your TCG collection — Pokémon, Magic, Yu-Gi-Oh!, Lorcana, One Piece, and Riftbound. Live prices, shelf charts, and gain/loss.' } },
+  { path: '/', alias: '/binder', name: 'Dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: 'Dashboard', description: 'Track your TCG collection — Pokémon, Magic, Yu-Gi-Oh!, Lorcana, One Piece, and Riftbound. Live prices, shelf charts, and gain/loss.' } },
+  { path: '/workspaces', name: 'WorkspacePicker', component: WorkspaceChooser, meta: { title: 'Switch Workspace' } },
+  { path: '/tools', name: 'WorkspaceTools', component: () => import('../views/WorkspaceToolsView.vue'), meta: { title: 'All Tools' } },
   { path: '/search', name: 'Search', component: () => import('../views/SearchView.vue'), meta: { title: 'Search Cards', description: 'Search any card across Pokémon, Magic, Yu-Gi-Oh!, Lorcana, One Piece, and Riftbound. Live market prices and price history charts.' } },
   { path: '/sets', name: 'Browse', component: () => import('../views/BrowseView.vue'), meta: { title: 'Browse Sets', description: 'Browse trading card games — Pokémon, Magic, Yu-Gi-Oh!, One Piece, Lorcana and more. Explore sets, cards and live prices.' } },
   { path: '/sets/pokemon', name: 'Sets', component: () => import('../views/SetsView.vue'), meta: { title: 'Pokémon Sets', description: 'Browse every Pokémon TCG set. View cards, release dates, and card counts.' } },
@@ -29,7 +32,7 @@ const routes = [
   { path: '/designs/atelier', name: 'DesignAtelier', component: () => import('../views/designs/DesignAtelierView.vue'), meta: { bare: true, title: 'Design — Atelier' } },
   { path: '/designs/pulse', name: 'DesignPulse', component: () => import('../views/designs/DesignPulseView.vue'), meta: { bare: true, title: 'Design — Pulse' } },
   // Shelf alias — friendly URL for portfolio pages (named route keeps params encoding-safe)
-  { path: '/shelf/:id', redirect: to => ({ name: 'Portfolio', params: { id: to.params.id } }) },
+  { path: '/shelf/:id', redirect: to => ({ name: 'Portfolio', params: { id: to.params.id }, query: to.query, hash: to.hash }) },
   // 404 catch-all — a typo'd URL should say so, not silently land on the dashboard
   { path: '/:pathMatch(.*)*', name: 'NotFound', component: () => import('../views/NotFoundView.vue'), meta: { title: 'Page Not Found' } },
 ]
@@ -37,9 +40,12 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior: (to) => to.hash
-    ? { el: to.hash, top: 76, behavior: 'smooth' }
-    : { top: 0 }
+  scrollBehavior: (to) => {
+    // Booth, directory and display hashes can carry a share payload,
+    // not a CSS selector. Resolve only an actual element ID.
+    const el = to.hash ? document.getElementById(to.hash.slice(1)) : null
+    return el ? { el, top: 76, behavior: 'smooth' } : { top: 0 }
+  }
 })
 
 // Catch navigation errors so transitions don't silently hang

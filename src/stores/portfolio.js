@@ -91,12 +91,14 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     // No delayed save or pagehide flush may run until storage is verified.
     initialized.value = false
     const idbState = await loadState()
+    let restored = Boolean(idbState)
 
     if (idbState) {
       // Existing IDB state does not prove any leftover legacy data was migrated.
       applyState(idbState)
     } else {
       const migrated = migrateFromLocalStorage()
+      restored = migrated
       if (!migrated) {
         // 3. Fresh start — create default portfolio
         const defaultPortfolio = {
@@ -135,6 +137,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
     initialized.value = true
     cleanupSnapshots()
+    return { restored }
   }
 
   function migrateFromLocalStorage() {
