@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Market Indexes · Rarebox</title>
+<script>try{const t=localStorage.getItem('rarebox_case_rail_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="stylesheet" href="./collector.css">
+<link rel="stylesheet" href="./market-indexes.css">
+<script src="./market-index-data.js" defer></script>
+<script src="./market-indexes.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="bar">
+<a class="mark" href="./index.html"><span class="sticker" aria-hidden="true">RB</span> rarebox</a>
+<nav aria-label="Demo views"><a href="./collector.html">Collection</a><a href="./show.html">Show Mode</a><a href="./vendor.html">Vendor</a><button class="btn theme" type="button" id="market-theme" aria-label="Switch color theme">Theme</button></nav>
+</div></header>
+<main id="main" class="wrap market-wrap" tabindex="-1">
+<section class="market-lead"><p class="eyebrow">Discover · Public price archive</p>
+<h1>Market Indexes</h1>
+<p class="muted">See how a tracked basket of cards in each game has moved. These are price-guide benchmarks, not sales or the value of the whole market.</p></section>
+<p id="market-status" role="status" class="caption muted"></p>
+<div id="market-games" class="market-games" role="group" aria-label="Choose a trading card game"></div>
+<section class="panel index-card" id="index-card" aria-labelledby="index-name" hidden>
+<div class="chart-header"><div><h2 id="index-name"></h2><output class="index-value" id="index-level">—</output><p class="caption muted" id="index-latest"></p></div>
+<div class="index-periods" role="group" aria-label="Index chart period"><button type="button" class="chip" data-period="30">30D</button><button type="button" class="chip" data-period="90">90D</button><button type="button" class="chip" data-period="all">All</button></div></div>
+<div class="index-plot" id="index-plot">
+<div id="index-y" class="index-y" aria-hidden="true"></div>
+<svg id="index-chart" role="img" viewBox="0 0 640 240" preserveAspectRatio="none">
+<path id="index-grid" fill="none" stroke="currentColor" stroke-dasharray="3 6" opacity=".2"/>
+<path id="index-baseline" fill="none" stroke="currentColor" stroke-dasharray="5 6" opacity=".4"/>
+<path id="index-area" fill="currentColor" opacity=".13"/>
+<path id="index-line" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+<g id="index-points"></g>
+</svg>
+<p id="index-plot-empty" class="muted" hidden>Not enough comparable observations for this period.</p>
+</div>
+<div class="index-x"><span id="index-start">—</span><span id="index-end">—</span></div>
+<div id="index-year-ticks" class="index-year-ticks" aria-label="Year markers" hidden></div>
+<div class="index-notes"><strong id="index-move"></strong><span id="index-coverage" class="caption muted"></span></div>
+<details class="index-details"><summary>View recorded dates</summary>
+<div class="index-table-wrap"><table aria-label="Published observations for selected range"><thead><tr><th>Date</th><th>Index</th><th>Coverage</th></tr></thead><tbody id="index-observations"></tbody></table></div></details>
+<details class="index-details"><summary>What’s in the basket?</summary>
+<p id="index-basket-caption" class="caption muted"></p><ul id="index-basket"></ul></details>
+</section>
+<section class="panel index-method" aria-labelledby="index-method-title">
+<h2 id="index-method-title">How to read it</h2>
+<p>100 is the starting level for a game’s basket. A level of 110 is 10% above that starting point. A missing week does not mean a flat market.</p>
+<p id="index-method-text"></p><p class="caption muted">Archive sampling can omit repeated flat prices. Even weeks with enough matches may give extra weight to printings whose guides changed.</p>
+<details class="index-details"><summary>Method, scope and limits</summary><dl id="index-method-details" class="index-definition"></dl></details>
+<p class="caption muted" id="index-source"></p>
+<a href="https://github.com/novaoc/rarebox-price-history" rel="noreferrer" referrerpolicy="no-referrer">Rarebox price archive</a>
+</section>
+</main>
+</body></html>

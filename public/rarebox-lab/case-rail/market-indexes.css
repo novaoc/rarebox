@@ -1,0 +1,17 @@
+.market-wrap{max-width:960px}.market-lead{margin-bottom:20px;max-width:63ch}.market-lead p:last-child{margin-top:12px}
+.market-games{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 16px}.market-games button,.index-periods button{min-height:44px}.market-games .is-selected{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.index-card{display:grid;gap:11px}.index-card .chart-header{border:0;background:transparent}.index-value{display:block;font-size:clamp(2.1rem,7vw,3.7rem);line-height:1.05;font-weight:850;letter-spacing:-.075em;font-variant-numeric:tabular-nums;margin-top:4px}.index-periods{display:flex;gap:5px}.index-periods .chip{padding-inline:8px}
+.index-plot{display:grid;grid-template-columns:4.5ch minmax(0,1fr);gap:8px;position:relative;background:var(--inset);padding:10px 11px;border:1px solid var(--line);border-radius:13px}
+.index-plot svg{width:100%;height:clamp(200px,38vw,310px);display:block;color:var(--accent);overflow:visible}.index-y{display:flex;flex-direction:column;justify-content:space-between;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.index-y span:first-child{transform:translateY(6px)}.index-y span:last-child{transform:translateY(-6px)}
+.index-x{display:flex;justify-content:space-between;column-gap:8px;padding-inline-start:calc(4.5ch + 19px);font-variant-numeric:tabular-nums;color:var(--muted);font-size:.8rem}
+#index-plot-empty{position:absolute;inset:0;display:grid;place-items:center;padding:12px;text-align:center}.index-notes{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 12px}
+.index-details{border-top:1px solid var(--line)}.index-details summary{cursor:pointer;font-weight:750;padding:10px 0;min-height:44px}.index-details ul{margin:6px 0;padding-left:20px;max-height:230px;overflow:auto}
+.index-table-wrap{max-height:220px;overflow:auto}.index-table-wrap table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}.index-table-wrap th,.index-table-wrap td{padding:6px 4px;border-bottom:1px solid var(--line)}.index-table-wrap th:not(:first-child),.index-table-wrap td:not(:first-child){text-align:right}
+.index-method{margin-top:14px}.index-method p{margin:7px 0}.index-method a{overflow-wrap:anywhere}
+@media(max-width:420px){.market-games button{padding-inline:8px}.index-plot{padding-inline:7px;gap:5px}.index-x{padding-inline-start:calc(4.5ch + 12px)}}
+
+.index-definition{display:grid;gap:4px;margin:4px 0 12px}.index-definition dt{font-weight:800}.index-definition dd{margin:0 0 7px;color:var(--muted)}
+
+.index-year-ticks{height:17px;position:relative;margin-inline-start:calc(4.5ch + 19px);margin-top:-5px;color:var(--muted);font-size:.7rem;font-variant-numeric:tabular-nums}.index-year-ticks span{position:absolute;transform:translateX(-50%)}
+@media(max-width:420px){.index-year-ticks{margin-inline-start:calc(4.5ch + 12px)}}
