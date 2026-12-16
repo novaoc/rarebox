@@ -7,6 +7,7 @@
 <title>Collection · Rarebox Case Rail</title>
 <script>try{const t=localStorage.getItem('rarebox_case_rail_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="./collector.css">
+<script src="./public-catalog.js" defer></script>
 <script src="./collector.js" defer></script>
 </head>
 <body data-view="collector">
@@ -22,24 +23,24 @@
 </div></header>
 <main id="main" class="wrap">
 <section class="hero" aria-labelledby="title">
-<div class="hero-fixed"><p class="eyebrow">Collector <span class="tag">Sample data</span></p><h1 id="title">My collection</h1>
+<div class="hero-fixed"><p class="eyebrow">Collector <span class="tag">Public prices · Demo holdings</span></p><h1 id="title">My collection</h1>
 <p class="muted desc">See what you own, what it’s worth and what changed.</p></div>
 <button id="open-add" class="btn primary" type="button">+ Add cards</button>
 </section>
-<section class="panel summary" aria-label="Estimated collection value">
+<section class="panel summary" aria-label="Estimated collection guide">
 <div class="number">
-<p class="caption muted">Estimated market value</p>
+<p class="caption muted">Estimated market guide</p>
 <output id="collection-total" class="stat">—</output>
 <output id="collection-change" class="change">—</output>
-<p class="caption"><small id="price-coverage"></small><br><small>Sample prices for today’s holdings. Not purchase or sale history.</small></p>
+<p class="caption"><small id="price-coverage"></small><br><small id="snapshot-date"></small><br><small id="trend-coverage"></small></p>
 </div>
 <div>
-<svg id="trend-chart" class="trend-visual" role="img" aria-label="Illustrative collection value trend" viewBox="0 0 400 92" preserveAspectRatio="none">
+<svg id="trend-chart" class="trend-visual" role="img" aria-label="Observed collection value trend" viewBox="0 0 400 92" preserveAspectRatio="none">
 <path d="M0 18H400 M0 48H400 M0 78H400" stroke="currentColor" opacity=".17" stroke-dasharray="4 5"/>
 <polygon id="trend-fill" points="" fill="currentColor" opacity=".10"/>
 <polyline id="trend-line" points="" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
 </svg>
-<div class="chart-axis"><span id="chart-start">30 days ago</span><span>Today</span></div>
+<div class="chart-axis"><span id="chart-start">30 days ago</span><span id="chart-end">—</span></div>
 <div class="periods" role="group" aria-label="Chart time range">
 <button type="button" class="chip" data-range="7" aria-pressed="false">7D</button>
 <button type="button" class="chip" data-range="30" aria-pressed="true">30D</button>
@@ -52,7 +53,7 @@
 <div class="section-title"><div><p class="eyebrow">Shelves</p><h2 id="holdings-title">Your cards</h2></div><span id="holdings-count" class="muted"></span></div>
 <div class="toolbar">
 <label>Find in collection<input id="filter-search" type="search" placeholder="Name, set or card no."></label>
-<label>Game<select id="filter-game"><option value="">All games</option><option>Pokémon</option><option>Riftbound</option><option>One Piece</option></select></label>
+<label>Game<select id="filter-game"><option value="">All games</option><option>Pokémon</option><option>Riftbound</option><option>One Piece</option><option>Magic: The Gathering</option><option>Lorcana</option><option>Yu-Gi-Oh!</option></select></label>
 <label>Sort<select id="sort-cards"><option value="recent">Recently added</option><option value="value">Market value</option><option value="name">Name A–Z</option></select></label>
 <label>View<select id="layout-view"><option value="grid">Grid</option><option value="list">List</option></select></label>
 </div>
@@ -63,7 +64,7 @@
 <div class="rail-panel"><p class="eyebrow">At the show</p><h2>Take your list with you</h2><p class="muted">Check a table against your wants without moving cards out of your shelves.</p><a class="btn" href="./show.html">Open Show Mode</a></div>
 </aside>
 </div>
-<p class="footer-note muted"><small>Case Rail review. Prices and inventory are synthetic. These controls save to this browser’s demo only.</small></p>
+<p class="footer-note muted"><small>Case Rail review · public Rarebox snapshots across six games. Holdings and payment amounts are demo data saved only in this browser. Art belongs to the relevant publishers and goes blank offline.</small></p>
 </main>
 <dialog id="add-dialog" aria-labelledby="add-title">
 <div class="dialog-top"><div><p class="eyebrow">Collection</p><h2 id="add-title">Add an exact printing</h2></div><button class="btn" type="button" data-close="add-dialog" aria-label="Close add-dialog">Close</button></div>

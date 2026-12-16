@@ -41,21 +41,27 @@ h1,h2,h3,p{margin:0}
 .hero-visual::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,transparent 0 39px,var(--line) 40px,transparent 41px),repeating-linear-gradient(0deg,transparent 0 39px,var(--line) 40px,transparent 41px);opacity:.56;mask-image:linear-gradient(135deg,black 55%,transparent)}
 .figure-meta{display:flex;align-items:center;justify-content:space-between;gap:.5rem;color:var(--muted);font:700 .64rem/1.25 ui-monospace,Consolas,monospace;letter-spacing:.075em;text-transform:uppercase}.tag{border:1px solid var(--line);padding:.34rem .5rem;background:var(--paper);border-radius:.25rem;color:var(--muted);font:750 .64rem/1.2 ui-monospace,Consolas,monospace;letter-spacing:.015em}
 .art-stack{height:clamp(11rem,23vw,18rem);position:relative;margin:1.05rem .2rem 0;isolation:isolate}
-.sample-card{display:block;position:relative;isolation:isolate;aspect-ratio:2.5/3.5;border:1px solid #ffffff62;border-radius:.55rem;overflow:hidden;background:var(--cardBg);color:var(--cardInk);box-shadow:0 14px 28px -10px #071b2380;flex:none}
-.sample-card::after{content:"";position:absolute;inset:.28rem;border:1px solid currentColor;border-radius:.3rem;opacity:.32;pointer-events:none}
+.sample-card{display:block;position:relative;isolation:isolate;aspect-ratio:2.5/3.5;border:1px solid var(--stroke);border-radius:.55rem;overflow:hidden;background:var(--paper);color:var(--ink);box-shadow:0 14px 28px -10px #071b2380;flex:none}
+.sample-card::before{content:"";position:absolute;inset:7%;border:1px solid var(--line);border-radius:.3rem;background:repeating-linear-gradient(0deg,transparent 0 19px,var(--line) 20px,transparent 21px)}
+.sample-card::after{content:"";position:absolute;inset:46% 36%;border-top:2px solid var(--stroke);border-bottom:2px solid var(--stroke)}
+.sample-card.has-art::before,.sample-card.has-art::after{display:none}
 .art-stack .sample-card{position:absolute;width:31%;max-width:164px;top:8%;left:17%;transform:rotate(-17deg)}
 .art-stack .sample-card:nth-child(2){left:37%;top:0;z-index:2;transform:rotate(2deg)}
 .art-stack .sample-card:nth-child(3){left:57%;top:10%;z-index:1;transform:rotate(18deg)}
-.sorrel{--cardBg:#ceacdb;--cardInk:#362947;--cardMark:#634b88;--cardLight:#f4dceb;--cardDark:#6a568f}
-.kelp{--cardBg:#8bc0a6;--cardInk:#133d36;--cardMark:#2a725f;--cardLight:#d5eb97;--cardDark:#267767}
-.ember{--cardBg:#edbe75;--cardInk:#502e28;--cardMark:#92533c;--cardLight:#ffe2a0;--cardDark:#9e4835}
-.card-code,.card-name{position:absolute;z-index:1;left:10%;max-width:83%;font:850 clamp(.48rem,1.1vw,.78rem)/1.2 ui-monospace,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase}.card-code{top:10%}.card-name{bottom:9%}
-.card-orbit{position:absolute;inset:18% 8%;border-radius:50%;background:repeating-radial-gradient(ellipse at center,var(--cardLight) 0 2%,transparent 3% 13%);transform:rotate(-29deg);opacity:.66}
-.card-totem{position:absolute;inset:25% 15%;background:linear-gradient(145deg,var(--cardLight),var(--cardMark) 47%,var(--cardDark) 82%);clip-path:polygon(42% 0,58% 21%,83% 6%,83% 32%,100% 39%,79% 70%,87% 92%,57% 81%,30% 100%,27% 80%,0 78%,19% 51%,5% 25%,36% 31%);filter:drop-shadow(2px 6px 3px #0004)}
-.kelp .card-totem{clip-path:polygon(50% 0,96% 36%,80% 61%,94% 90%,62% 80%,48% 100%,35% 80%,5% 92%,21% 63%,4% 36%)}
-.ember .card-totem{clip-path:polygon(48% 0,72% 16%,78% 38%,98% 54%,66% 47%,93% 86%,62% 66%,64% 100%,43% 78%,16% 96%,27% 62%,1% 69%,13% 43%,35% 27%)}
-.shelf-strip{position:relative;z-index:3;border:1px solid var(--line);background:var(--paper);border-radius:.7rem;padding:.85rem 1rem;display:grid;grid-template-columns:1fr minmax(80px,35%);gap:.7rem;align-items:center;margin:.25rem .2rem .2rem}
-.shelf-strip h2{font-size:.82rem;letter-spacing:.01em;color:var(--muted)}.shelf-strip b{font-size:clamp(1.42rem,2.6vw,2.04rem);letter-spacing:-.06em;line-height:1.22;display:block;font-variant-numeric:tabular-nums}.shelf-strip p{color:var(--muted);font-size:.75rem}.shelf-strip svg{color:var(--accent);width:100%;height:3.5rem}
+.card-code,.card-name{position:absolute;z-index:1;left:10%;max-width:80%;background:var(--paper);padding:.12rem .18rem;color:var(--ink);font:850 clamp(.48rem,1.1vw,.75rem)/1.2 ui-monospace,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase}.card-code{top:10%}.card-name{bottom:9%;overflow-wrap:anywhere}
+.sample-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;visibility:hidden}
+.sample-card.has-art img{visibility:visible}
+.sample-card.has-art .card-code,.sample-card.has-art .card-name{visibility:hidden}
+html[data-art-connectivity="offline"] .sample-card img{visibility:hidden}
+.shelf-strip{position:relative;z-index:3;border:1px solid var(--line);background:var(--paper);border-radius:.7rem;padding:.75rem .8rem;display:grid;gap:.5rem;margin:.25rem .2rem .2rem}
+.shelf-strip h2{font-size:.8rem;letter-spacing:.01em;color:var(--muted)}
+.showcase-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.32rem .58rem;list-style:none;margin:0;padding:0}
+.showcase-list li{border-left:2px solid var(--stroke);padding-left:.34rem;font-size:clamp(.65rem,1vw,.76rem);font-weight:760;line-height:1.25;overflow-wrap:anywhere}
+.showcase-list small{display:block;margin-top:.14rem;line-height:1.25;color:var(--muted);font-size:.66rem;font-weight:540}
+.art-status{min-height:1.35em;font-size:.72rem;color:var(--muted);line-height:1.35}
+.sorrel{--cardBg:#ceacdb;--cardMark:#634b88}
+.kelp{--cardBg:#8bc0a6;--cardMark:#2a725f}
+.ember{--cardBg:#edbe75;--cardMark:#92533c}
 .games{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.6rem;padding:1rem 0;border-block:1px solid var(--line);margin-bottom:clamp(3.4rem,7vw,6rem)}
 .games strong{font:750 .71rem/1.25 ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
 .games span{font-weight:725;font-size:.94rem}
@@ -89,7 +95,7 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 .footer{margin:2rem 0 0;padding:1.2rem 0 2rem;color:var(--muted);font-size:.87rem;border-top:1px solid var(--line)}.footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:.65rem 1rem;flex-wrap:wrap}.footer nav{display:flex;flex-wrap:wrap;gap:.7rem 1.2rem}.footer a{min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:1000px){.wrap{width:calc(100% - 56px)}.hero{gap:1.9rem}.hero-visual{min-height:365px}.art-stack{height:clamp(11rem,25vw,15rem)}}
 @media(max-width:720px){.wrap{width:calc(100% - 36px)}.head-inner{gap:.7rem;min-height:62px}.brand{font-size:1.43rem}.brand svg{width:30px;height:30px}.main-nav{display:none}.controls .head-cta{display:none}.hero{padding:2.7rem 0 2rem;grid-template-columns:1fr;gap:1.35rem}.hero h1{font-size:clamp(2.7rem,10.5vw,4.7rem)}.hero-visual{min-height:320px;padding:.68rem}.art-stack{height:clamp(10.6rem,53vw,15.5rem);margin:.9rem 0 0}.art-stack .sample-card{max-width:156px}.section-head{grid-template-columns:1fr;gap:.55rem}.roles,.feature-grid{grid-template-columns:1fr}.feature-panel p{min-height:0}.show-callout,.endcap{grid-template-columns:1fr}.show-callout .btn{justify-self:start}.trust-grid{grid-template-columns:1fr}.games{gap:.4rem .9rem}.games strong{flex-basis:100%}}
-@media(max-width:340px){.wrap{width:calc(100% - 28px)}.controls .head-cta{display:none}.hero h1{font-size:2.55rem}.hero-visual{min-height:280px}.art-stack{height:9.4rem}.shelf-strip{padding:.6rem;grid-template-columns:1fr 70px}.figure-meta{font-size:.58rem}.role,.show-callout{padding:.85rem}.actions .btn{width:100%}}
+@media(max-width:340px){.wrap{width:calc(100% - 28px)}.controls .head-cta{display:none}.hero h1{font-size:2.55rem}.hero-visual{min-height:280px}.art-stack{height:9.4rem}.shelf-strip{padding:.6rem}.figure-meta{font-size:.58rem}.role,.show-callout{padding:.85rem}.actions .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -107,11 +113,22 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 <p class="lead">Keep the cards you collect in <strong>Binder</strong>. Run the table you sell from in <strong>Booth</strong>. Two ways to use Rarebox, one collection.</p>
 <div class="actions"><a class="btn primary" href="#roles">Find your workspace <span aria-hidden="true">↓</span></a><a class="btn text" href="#features">See all features <span aria-hidden="true">↗</span></a></div>
 <p class="promise">Free and open source. No account needed.</p></div>
-<div class="hero-visual" aria-label="A Case Rail preview with three fictional trading cards and an example shelf valuation">
-<div class="figure-meta"><span>Collection view / 01</span><span class="tag">Example data</span></div>
-<div class="art-stack" aria-hidden="true"><span class="sample-card sorrel"><span class="card-code">RB–007</span><span class="card-orbit"></span><span class="card-totem"></span><span class="card-name">Sorrel wisp</span></span><span class="sample-card kelp"><span class="card-code">RB–016</span><span class="card-orbit"></span><span class="card-totem"></span><span class="card-name">Kelp guardian</span></span><span class="sample-card ember"><span class="card-code">RB–023</span><span class="card-orbit"></span><span class="card-totem"></span><span class="card-name">Emberwing</span></span></div>
-<div class="shelf-strip"><div><h2>My shelf · Estimated value</h2><b>$248.60</b><p>8 of 10 priced · Sample 30-day view</p></div>
-<svg viewBox="0 0 138 56" role="img" aria-label="Illustrative thirty-day line, not market data" preserveAspectRatio="none"><path d="M2 43H136 M2 25H136" stroke="currentColor" stroke-opacity=".18" fill="none"/><path d="M2 40L16 34L28 39L42 29L57 30L66 41L78 33L89 19L105 23L118 12L136 18" fill="none" stroke="currentColor" stroke-width="2.4" vector-effect="non-scaling-stroke"/><circle cx="136" cy="18" r="2.6" fill="currentColor"/></svg></div>
+<div class="hero-visual" role="group" aria-label="Three real Rarebox catalog printings">
+<div class="figure-meta"><span>Card catalog / 01</span><span class="tag">Featured printings</span></div>
+<div class="art-stack" aria-hidden="true">
+<span class="sample-card" data-card-art data-art-src="https://images.pokemontcg.io/sv10/231.png"><span class="card-code">DRI #231</span><span class="card-name">Mewtwo ex</span></span>
+<span class="sample-card" data-card-art data-art-src="https://optcgapi.com/media/static/Card_Images/OP05-119_r2.jpg"><span class="card-code">OP05-119</span><span class="card-name">Luffy Manga</span></span>
+<span class="sample-card" data-card-art data-art-src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e5fe571a8f09c0a9e76345ec32b446480f54617c-1488x2078.png?w=384&amp;auto=format"><span class="card-code">OGN #303*</span><span class="card-name">Ahri Signature</span></span>
+</div>
+<div class="shelf-strip">
+<h2>Three games, three exact printings</h2>
+<ul class="showcase-list">
+<li>Team Rocket’s Mewtwo ex<small>Destined Rivals · #231</small></li>
+<li>Monkey.D.Luffy<small>OP05-119 · Manga</small></li>
+<li>Ahri, Nine-Tailed Fox<small>Origins · #303* Signature</small></li>
+</ul>
+<p class="art-status" role="status" aria-live="polite" data-art-status>Catalog identities available without images.</p>
+</div>
 </div>
 </section>
 <div class="games" aria-label="Six supported trading card games"><strong>Six games</strong><span>Pokémon</span><span>Magic: The Gathering</span><span>Yu-Gi-Oh!</span><span>Disney Lorcana</span><span>One Piece</span><span>Riftbound</span></div>
@@ -123,7 +140,7 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 <div class="role-label"><h3 id="binder-title">Binder</h3><small>For collectors</small></div>
 <p>See what’s on your shelves, what it’s worth, and what you’re still hunting. Scan or search for the right printing and add it without leaving your collection.</p>
 <div class="mini-screen" aria-label="Example collector shelf, with three exact printing labels"><div class="mini-heading"><span>Recent additions</span><span class="tag">Example</span></div><div class="minigrid">
-<div class="minisleeve sorrel"><span></span><b>#007 · Holo</b></div><div class="minisleeve kelp"><span></span><b>#016 · EN</b></div><div class="minisleeve ember"><span></span><b>#023 · Graded</b></div>
+<div class="minisleeve sorrel"><span></span><b>#231 · EN</b></div><div class="minisleeve kelp"><span></span><b>OP05-119 · Manga</b></div><div class="minisleeve ember"><span></span><b>#303* · Signature</b></div>
 </div></div>
 <a class="btn primary" href="#collect-features" data-demo="collector">Explore Binder <span aria-hidden="true">↗</span></a>
 </article>
@@ -131,9 +148,9 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 <div class="rail-label"><span>Vendor workspace</span><span class="index">02</span></div>
 <div class="role-label"><h3 id="booth-title">Booth</h3><small>For vendors</small></div>
 <p>Set up for a show, find what’s at your table, share your stock by QR, and record sales and trades as they happen.</p>
-<div class="mini-screen seller" aria-label="Example vendor stock with quantities and asking prices"><div class="mini-heading"><span>Table 07 · Stock</span><span>Asking prices</span></div>
-<div class="seller-row"><span>Emberwing · #023</span><span>×1</span><strong>$34</strong></div>
-<div class="seller-row"><span>Kelp Guardian · #016</span><span>×2</span><strong>$18</strong></div></div>
+<div class="mini-screen seller" aria-label="Example vendor stock with quantities and asking prices"><div class="mini-heading"><span>Table 07 · Stock</span><span>Example stock</span></div>
+<div class="seller-row"><span>Ahri · #303*</span><span>×1</span><strong>Listed</strong></div>
+<div class="seller-row"><span>Luffy · OP05-119</span><span>×2</span><strong>Reserved</strong></div></div>
 <a class="btn" href="#show-features" data-demo="vendor">Explore Booth <span aria-hidden="true">↗</span></a>
 </article>
 </div>
@@ -166,7 +183,7 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 <section class="endcap" aria-labelledby="end-title"><div><p class="meta">Free and open source</p><h2 id="end-title">Make room for your next pull.</h2><p>Start with one card, or bring your whole collection.</p></div><div class="actions"><a href="#roles" class="btn primary">Choose a workspace</a><a class="btn quiet" href="https://github.com/novaoc/rarebox">View source ↗</a></div></section>
 </div>
 </main>
-<footer class="footer"><div class="wrap"><p>Rarebox design preview · Fictional cards and values</p><nav aria-label="Project links"><a href="https://rarebox.io/">Current Rarebox ↗</a><a href="https://docs.rarebox.io/">Docs ↗</a><a href="https://www.producthunt.com/products/rarebox">Product Hunt ↗</a></nav></div></footer>
+<footer class="footer"><div class="wrap"><p>Rarebox design preview · Real card art online, example inventory</p><nav aria-label="Project links"><a href="https://rarebox.io/">Current Rarebox ↗</a><a href="https://docs.rarebox.io/">Docs ↗</a><a href="https://www.producthunt.com/products/rarebox">Product Hunt ↗</a></nav></div></footer>
 <script>
 const themeButton=document.querySelector('[data-theme-toggle]'), themeIcon=document.querySelector('[data-theme-icon]'), scheme=matchMedia('(prefers-color-scheme: dark)');
 function theme(){return document.documentElement.dataset.theme || (scheme.matches?'dark':'light')}
@@ -182,6 +199,52 @@ if(document.documentElement.dataset.integrated==='true'){
  const local={collector:'./collector.html',vendor:'./vendor.html',show:'./show.html'};
  for(const a of document.querySelectorAll('[data-demo]'))a.setAttribute('href',local[a.dataset.demo]);
 }
+
+// Read-only card art links from the original public Rarebox landing.
+// Names/printing chips exist without a network or any images.
+const artSlots = [...document.querySelectorAll('[data-card-art]')];
+const artStatus = document.querySelector('[data-art-status]');
+let artRevision = 0;
+function syncCatalogArt() {
+ const revision = ++artRevision;
+ const offline = navigator.onLine === false;
+ document.documentElement.dataset.artConnectivity = offline ? 'offline' : 'online';
+ for (const slot of artSlots) {
+   slot.classList.remove('has-art');
+   const prior = slot.querySelector('img[data-art-image]');
+   if (prior) { prior.remove(); prior.removeAttribute('src'); }
+ }
+ if (offline) {
+   artStatus.textContent = 'Offline · Printing labels are still available.';
+   return;
+ }
+ artStatus.textContent = 'Loading card art…';
+ let pending = artSlots.length;
+ let loaded = 0;
+ for (const slot of artSlots) {
+   const image = new Image();
+   image.dataset.artImage = '';
+   image.alt = ''; // Adjacent catalog labels identify the artwork.
+   image.referrerPolicy = 'no-referrer';
+   image.decoding = 'async';
+   const finish = (success) => {
+     if (revision !== artRevision || !navigator.onLine || image.parentNode !== slot) return;
+     if (success && image.naturalWidth > 0) { loaded++; slot.classList.add('has-art'); }
+     if (--pending === 0) {
+       artStatus.textContent = loaded === artSlots.length ? 'Card artwork from the Rarebox catalog.' :
+         loaded ? 'Some artwork is unavailable · Printing labels are still available.' :
+         'Card artwork unavailable · Printing labels are still available.';
+     }
+   };
+   image.addEventListener('load', () => finish(true), { once:true });
+   image.addEventListener('error', () => finish(false), { once:true });
+   slot.append(image);
+   image.src = slot.dataset.artSrc;
+ }
+}
+window.addEventListener('online', syncCatalogArt);
+window.addEventListener('offline', syncCatalogArt);
+syncCatalogArt();
 </script>
 </body>
 </html>

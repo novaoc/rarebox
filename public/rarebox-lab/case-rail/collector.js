@@ -1,8 +1,8 @@
 (() => {
   'use strict';
   const THEME = 'rarebox_case_rail_theme';
-  const LOCAL = 'rarebox_case_rail_collector_v1';
-  const SHARED = 'rarebox_case_rail_demo_v1';
+  const LOCAL = 'rarebox_case_rail_public_collector_v1';
+  const SHARED = 'rarebox_case_rail_public_demo_v1';
   const LOT = 'lot-ahri-origins-signature-en';
   const LISTING = 'listing-ahri-origins-signature-en';
   const SAMPLE_TABLE = 'rarebox-demo:park-table';
@@ -44,19 +44,17 @@
   });
   systemTheme.addEventListener('change', syncTheme);
   syncTheme();
-  const catalog = [
-    {id:'ahri-sig-en',name:'Ahri, Inquisitive',set:'Origins',num:'RB–008',print:'Signature',lang:'EN',game:'Riftbound',price:2500,hues:['#dabad8','#714667','#2f2141']},
-    {id:'ahri-std-en',name:'Ahri, Inquisitive',set:'Origins',num:'RB–008',print:'Standard',lang:'EN',game:'Riftbound',price:600,hues:['#c7cadc','#57628f','#212a52']},
-    {id:'eevee-first-en',name:'Eevee',set:'Meadow Studies',num:'MS–024',print:'First print',lang:'EN',game:'Pokémon',price:1450,hues:['#edce96','#936238','#483223']},
-    {id:'eevee-mirror-en',name:'Eevee',set:'Meadow Studies',num:'MS–024',print:'Mirror foil',lang:'EN',game:'Pokémon',price:1950,hues:['#edd4a5','#b36b50','#492f48']},
-    {id:'luffy-wave-en',name:'Monkey D. Luffy',set:'Open Seas',num:'OS–015',print:'Wave foil',lang:'EN',game:'One Piece',price:1200,hues:['#f3c7a4','#a14e45','#522949']},
-    {id:'joltik-first-en',name:'Joltik',set:'Meadow Studies',num:'MS–062',print:'First print',lang:'EN',game:'Pokémon',price:625,hues:['#e3d481','#9a742f','#393e26']},
-    {id:'gwen-std-en',name:'Gwen',set:'Sunday Scrims',num:'SS–047',print:'Standard',lang:'EN',game:'Riftbound',price:900,hues:['#bacfdc','#578294','#1f3a55']},
-    {id:'nami-first-en',name:'Nami',set:'Open Seas',num:'OS–031',print:'First print',lang:'EN',game:'One Piece',price:null,hues:['#f8c288','#a95f3e','#5a3e40']}
-  ];
+  const catalog = window.RAREBOX_PUBLIC_CATALOG || [];
   const byId = Object.fromEntries(catalog.map(c=>[c.id,c]));
   const identity = (c) => [c.set,c.num,c.print,c.lang].join(' · ');
-  const seed = () => ({extra:[{id:'seed-luffy',card:'luffy-wave-en',quantity:1,costCents:850},{id:'seed-eevee',card:'eevee-first-en',quantity:1,costCents:900},{id:'seed-gwen',card:'gwen-std-en',quantity:1,costCents:null},{id:'seed-joltik',card:'joltik-first-en',quantity:2,costCents:500},{id:'seed-nami',card:'nami-first-en',quantity:1,costCents:null}],showDate:'2026-12-19',showZone:'',dismissedShow:'',layout:'grid',range:30});
+  const seed = () => ({extra:[
+    {id:'seed-charizard',card:'charizard-151-en',quantity:1,costCents:null},
+    {id:'seed-luffy',card:'luffy-manga-en',quantity:1,costCents:null},
+    {id:'seed-eevee',card:'eevee-first-en',quantity:3,costCents:null},
+    {id:'seed-elsa',card:'elsa-207-en',quantity:1,costCents:null},
+    {id:'seed-ring',card:'ring-246-en',quantity:1,costCents:null},
+    {id:'seed-blue-eyes',card:'blue-eyes-25-en',quantity:1,costCents:null}
+  ],showDate:'2026-12-19',showZone:'',dismissedShow:'',layout:'grid',range:30});
   const seedShared = () => ({lots:[{id:LOT,quantity:3,costCents:1200}],stages:[],entries:[]});
   const local = () => read(LOCAL, seed);
   const ledger = () => read(SHARED, seedShared);
@@ -70,37 +68,101 @@
     return [...copies.filter(x=>x.id.startsWith('added-')),...ahri,...copies.filter(x=>!x.id.startsWith('added-'))].filter(x=>byId[x.card] && Number.isInteger(x.quantity) && x.quantity > 0);
   }
   function art(c) {
-    const [a,b,d] = c.hues;
-    return '<svg class="art" aria-hidden="true" viewBox="0 0 160 108" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><rect width="160" height="108" fill="'+a+'"/><circle cx="116" cy="24" r="36" fill="'+b+'" opacity=".44"/><path d="M-8 94 54 15 74 46 97 31 185 108Z" fill="'+b+'"/><path d="M-11 106 42 58 75 85 95 51 174 100 174 120Z" fill="'+d+'"/><path d="M129 57v17m-8-8.5h16M21 22v10m-5-5h10M144 18v10m-5-5h10" stroke="'+d+'" stroke-width="2"/><circle cx="55" cy="52" r="3" fill="'+a+'"/></svg>';
+    return '<span class="art card-art" data-card-art><span class="art-placeholder"><b>RB</b><small>'+safe(c.game)+'</small></span>'+
+      (c.image ? '<img data-art-src="'+safe(c.image)+'" alt="" width="146" height="204" referrerpolicy="no-referrer" decoding="async" loading="lazy">' : '')+'</span>';
   }
-  const trend = {
-    7:[.96,.97,.958,.973,.976,.971,1],
-    30:[.895,.901,.899,.921,.946,.926,.943,.961,.955,.966,.963,.983,1],
-    90:[.82,.817,.851,.864,.853,.892,.921,.910,.932,.938,.952,.963,.982,1]
-  };
-  function linePoints(values) {
-    return values.map((v,i) => [i * 400 / (values.length-1), 79-(v-.8)*255].map(n=>n.toFixed(1)).join(',')).join(' ');
+  const artHosts = new Set(['images.pokemontcg.io','optcgapi.com','cmsassets.rgpub.io','cards.lorcast.io','cards.scryfall.io','images.ygoprodeck.com','tcgplayer-cdn.tcgplayer.com']);
+  function canShowArt() { return navigator.onLine !== false; }
+  function syncArt() {
+    const online=canShowArt();
+    document.documentElement.dataset.artConnectivity=online?'online':'offline';
+    document.querySelectorAll('[data-card-art] img[data-art-src]').forEach(img=>{
+      const host=img.closest('[data-card-art]');
+      if (!img.dataset.bound) {
+        img.dataset.bound='1';
+        img.addEventListener('load',()=>{
+          if (canShowArt() && img.hasAttribute('src') && img.naturalWidth>0) host.classList.add('has-art');
+        });
+        img.addEventListener('error',()=>host.classList.remove('has-art'));
+      }
+      if(!online) { host.classList.remove('has-art'); img.removeAttribute('src'); return; }
+      if(img.hasAttribute('src')) return;
+      try {
+        const url=new URL(img.dataset.artSrc);
+        if(url.protocol==='https:' && artHosts.has(url.hostname) && !url.username && !url.password) img.src=url.href;
+      } catch {}
+    });
   }
-  function renderTrend(total) {
-    const range = trend[local().range] ? local().range : 30;
-    const values = trend[range];
-    const first = Math.round(total * values[0]);
-    const points = linePoints(values);
-    $('#trend-fill').setAttribute('points', '0,92 ' + points + ' 400,92');
+  addEventListener('offline',syncArt);
+  addEventListener('online',syncArt);
+  const DAY=86400000;
+  const ranges=[7,30,90];
+  const selectedRange=()=>ranges.includes(local().range)?local().range:30;
+  const day=(s)=>Date.parse(String(s).slice(0,10)+'T00:00:00Z');
+  const refDate=catalog.flatMap(c=>[String(c.observed||'').slice(0,10),c.history?.at(-1)?.[0]||'']).sort().at(-1)||'';
+  const prettyDate=(d)=>d && Number.isFinite(day(d))?new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'UTC'}).format(day(d)):'Date unavailable';
+  function pointsInRange(points,range) {
+    const end=day(refDate);
+    return points.filter(([d])=>day(d)<=end&&day(d)>=end-(range-1)*DAY);
+  }
+  function xy(points) {
+    if(points.length<2)return '';
+    const first=day(points[0][0]), span=Math.max(DAY,day(points.at(-1)[0])-first);
+    const values=points.map(x=>x[1]); const lo=Math.min(...values), hi=Math.max(...values);
+    return points.map(([d,v])=>[(day(d)-first)*400/span,hi===lo?46:83-(v-lo)*65/(hi-lo)].map(n=>n.toFixed(1)).join(',')).join(' ');
+  }
+  function summarySeries(priced, range) {
+    if(!priced.length) return {covered:0,values:[]};
+    const rows=priced.map(l=>({l, data:new Map(pointsInRange(byId[l.card].history||[],range))}))
+      .sort((a,b)=>b.data.size-a.data.size);
+    let days=[], cohort=[];
+    for(const row of rows) {
+      const next=cohort.length?days.filter(d=>row.data.has(d)):[...row.data.keys()];
+      if(next.length<3) continue;
+      days=next;
+      cohort.push(row);
+    }
+    return {covered:cohort.length,values:days.map(d=>[d,cohort.reduce((sum,row)=>sum+row.data.get(d)*row.l.quantity,0)])};
+  }
+  function renderTrend(all) {
+    const priced = all.filter(l => byId[l.card].price !== null);
+    const total=priced.reduce((n,l)=>n+l.quantity * byId[l.card].price,0);
+    const range=selectedRange();
+    const {values:history,covered}=summarySeries(priced,range);
+    const first=history[0], last=history.at(-1);
+    const points=xy(history);
+    $('#trend-fill').setAttribute('points',points?'0,92 '+points+' 400,92':'');
     $('#trend-line').setAttribute('points',points);
-    echo('collection-total',money(total));
-    echo('collection-change','+'+money(total-first)+' in '+range+' days');
-    echo('chart-start',range+' days ago');
-    $('#trend-chart').setAttribute('aria-label','Illustrative '+range+' day repricing of the cards you hold today: '+money(first)+' to '+money(total));
+    echo('collection-total',priced.length?money(total):'—');
+    echo('collection-change',history.length>1?((last[1]-first[1]<0?'−':'+')+money(Math.abs(last[1]-first[1]))+' over '+history.length+' shared observations'):'Not enough shared dates for this range');
+    echo('trend-coverage',covered?('Trend covers '+covered+' of '+all.length+' holdings on shared archive dates. No estimated gaps.'):'The archive does not have enough shared dates in this range.');
+    echo('chart-start',first?prettyDate(first[0]):'—');
+    echo('chart-end',last?prettyDate(last[0]):'—');
+    echo('price-coverage',priced.length+' of '+all.length+' holdings priced'+(priced.length < all.length?' · Missing quotes excluded':'')+'.');
+    echo('snapshot-date','Most recent included snapshot: '+prettyDate(priced.map(l=>String(byId[l.card].observed||'').slice(0,10)).sort().at(-1))+' (USD).');
+    $('#trend-chart').setAttribute('aria-label',points?'Guide estimate change for '+covered+' current demo holdings on shared archived dates from '+prettyDate(first[0])+' to '+prettyDate(last[0]):'Not enough comparable archive observations for this range');
     document.querySelectorAll('[data-range]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.range)===range?'true':'false'));
+  }
+  const quoteLabel=(c)=>{
+    if(c.quoteType==='archive') return 'Last archived estimate';
+    if(!c.observed || c.price===null) return 'Exact estimate unavailable';
+    const observed=Date.parse(c.observed);
+    return Number.isFinite(observed) && Date.now()-observed > 36*3600000 ? 'Older Rarebox snapshot' : 'Rarebox market estimate';
+  };
+  const sourceLink=(url,label)=>'<a href="'+safe(url)+'" rel="noreferrer" referrerpolicy="no-referrer" target="_blank">'+safe(label)+'</a>';
+  function detailHistory(c, range) {
+    const points=pointsInRange(c.history||[],range);
+    const last=c.history?.at(-1);
+    const line=xy(points);
+    const msg=last?'Latest archive: '+money(last[1])+' · '+prettyDate(last[0])+'.':'No exact archive observations.';
+    return '<div><p class="eyebrow">'+range+'-day recorded price history</p>'+
+      (line?'<svg class="trend-visual" role="img" aria-label="Archived prices from '+safe(prettyDate(points[0][0]))+' to '+safe(prettyDate(points.at(-1)[0]))+'" viewBox="0 0 400 92" preserveAspectRatio="none"><polyline points="'+line+'" stroke="currentColor" stroke-width="3" fill="none" vector-effect="non-scaling-stroke"/></svg><p class="muted">'+points.length+' recorded dates · '+safe(prettyDate(points[0][0]))+' to '+safe(prettyDate(points.at(-1)[0]))+'</p>':'<p class="muted">Fewer than two recorded dates in this range.</p>')+
+      '<p class="muted">'+safe(msg)+' '+sourceLink(c.historySource,'Rarebox archive')+'</p></div>';
   }
   const findText = (c,q) => (c.name+' '+identity(c)+' '+c.game).toLowerCase().includes(q);
   function renderCollection() {
     const all = getHoldings();
-    const priced = all.filter(l => byId[l.card].price !== null);
-    renderTrend(priced.reduce((n,l)=>n + l.quantity * byId[l.card].price,0));
-    echo('price-coverage',priced.length+' of '+all.length+' holdings priced'+(priced.length < all.length?' · Missing quotes excluded':'')+'.');
-    if (!priced.length) { echo('collection-total','—'); echo('collection-change','No comparable prices'); }
+    renderTrend(all);
     const q = $('#filter-search').value.trim().toLowerCase();
     const game = $('#filter-game').value;
     const sort = $('#sort-cards').value;
@@ -114,6 +176,7 @@
       const c = byId[l.card];
       return '<button type="button" class="card" data-lot="'+safe(l.id)+'" aria-label="'+safe(c.name+', '+identity(c)+', '+l.quantity+' copies')+'">'+art(c)+'<span class="cardmeta"><strong>'+safe(c.name)+'</strong><small>'+safe(c.print)+' · '+safe(c.lang)+' · ×'+l.quantity+(l.reserved?' ('+l.reserved+' staged)':'')+'</small><b>'+(c.price===null?'No quote':money(l.quantity*c.price))+'</b></span></button>';
     }).join('') : '<p class="empty">No cards match. Try another name or switch to All games.</p>';
+    syncArt();
   }
   function detail(lotId, reopen=false) {
     const l = getHoldings().find(x=>x.id===lotId);
@@ -121,8 +184,7 @@
     const c=byId[l.card];
     echo('detail-title',c.name);
     const available=l.quantity-(Number(l.reserved)||0);
-    const range = local().range || 30;
-    const cHistory = trend[range] || trend[30];
+    const range = selectedRange();
     let stageUI = '';
     if(l.id===LOT) {
       stageUI='<div class="divider"></div><h3>Prepare for December Card Show</h3><p class="muted">'+available+' free to stage · '+(Number(l.reserved)||0)+' staged · '+l.quantity+' owned</p>';
@@ -132,7 +194,12 @@
       if(l.reserved) stageUI += '<a class="btn" href="./vendor.html">Open Vendor table</a>';
       stageUI += '<p id="stage-status" class="status" role="status"></p><small>Staging reserves this lot. Switching roles alone moves nothing.</small>';
     }
-    $('#detail-content').innerHTML = '<p class="details-identity">'+safe(identity(c))+' · '+safe(c.game)+'</p>'+art(c)+'<div class="metrics"><div class="metric">Estimated market<b>'+(c.price===null?'No exact quote':money(c.price)+' per copy')+'</b></div><div class="metric">You paid<b>'+money(l.costCents)+(l.costCents===null?'':' per copy')+'</b></div></div><p><b>'+l.quantity+' owned</b> · '+(c.price===null?'Not included in market total':money(l.quantity*c.price)+' estimated lot value')+'</p>'+(c.price===null?'<p class="muted">No exact market history in this sample.</p>':'<div><p class="eyebrow">'+range+'-day sample price history</p><svg class="trend-visual" role="img" aria-label="Sample card history from '+safe(money(Math.round(c.price*cHistory[0])))+' to '+safe(money(c.price))+'" viewBox="0 0 400 92" preserveAspectRatio="none"><polyline points="'+linePoints(cHistory)+'" stroke="currentColor" stroke-width="3" fill="none" vector-effect="non-scaling-stroke"/></svg></div>')+stageUI;
+    $('#detail-content').innerHTML = '<p class="details-identity">'+safe(identity(c))+' · '+safe(c.game)+'</p>'+art(c)+
+      '<div class="metrics"><div class="metric">'+safe(quoteLabel(c))+'<b>'+(c.price===null?'No exact quote':money(c.price)+' per copy')+'</b><small>'+safe(prettyDate(c.observed))+'</small></div>'+
+      '<div class="metric">You paid · demo<b>'+money(l.costCents)+(l.costCents===null?'':' per copy')+'</b></div></div>'+
+      '<p><b>'+l.quantity+' owned in demo</b> · '+(c.price===null?'Not included in market total':money(l.quantity*c.price)+' estimated lot value')+'</p>'+
+      (c.price===null?'':'<p class="muted">Dated guide, not a sale. '+sourceLink(c.quoteSource,'Open estimate source')+'</p>')+detailHistory(c,range)+stageUI;
+    syncArt();
     const form=$('#stage-form');
     if (form) form.addEventListener('submit',event=>{
       event.preventDefault();
@@ -147,14 +214,14 @@
       renderCollection();
       detail(lotId,true);
       echo('stage-status',saved ? quantity+' '+(quantity===1?'copy':'copies')+' staged. You still own '+lv.quantity+'.' : 'Browser storage is unavailable. The reservation is only in this view.');
-      const link=$('#detail-content a');
+      const link=$('#detail-content a[href="./vendor.html"]');
       if(link) link.focus();
     });
     if(!reopen) $('#detail-dialog').showModal();
   }
   function syncPrinting() {
     const p=byId[$('#printing-choice').value];
-    echo('printing-note',p?(p.price===null?'No exact market quote. ':'Estimated market: '+money(p.price)+' per copy. ')+'Confirm the set, number, finish and language.':$('#printing-choice').options.length>1?'Choose the exact printing before adding.':'No sample printings match that search.');
+    echo('printing-note',p?(p.price===null?'No exact market quote. ':quoteLabel(p)+': '+money(p.price)+' per copy · '+prettyDate(p.observed)+'. ')+'Confirm the set, number, finish and language.':$('#printing-choice').options.length>1?'Choose the exact printing before adding.':'No sample printings match that search.');
     $('#confirm-add').disabled=!p;
   }
   function filterCatalog() {
@@ -220,7 +287,7 @@
     renderCollection();
   }
   const wants=new Set(['eevee-first-en','ahri-sig-en']);
-  const sampleRows=[{card:'eevee-first-en',ask:1200},{card:'eevee-mirror-en',ask:1050},{card:'ahri-sig-en',ask:2700},{card:'joltik-first-en',ask:500},{card:'eevee-first-en',ask:1100,unverified:true}];
+  const sampleRows=[{card:'eevee-first-en',ask:1200},{card:'eevee-mirror-en',ask:1050},{card:'ahri-sig-en',ask:2700},{card:'luffy-std-en',ask:500},{card:'eevee-first-en',ask:1100,unverified:true}];
   function renderMatches() {
     const only=$('#matches-only').checked;
     const matches=sampleRows.filter(x=>!x.unverified && wants.has(x.card));
@@ -228,8 +295,9 @@
     echo('match-heading',matches.length+' exact matches');
     $('#match-list').innerHTML=found.map(x=>{
       const c=byId[x.card], match=!x.unverified && wants.has(x.card);
-      return '<div class="match-row"><div><h3>'+safe(c.name)+'</h3><small>'+safe(x.unverified?[c.set,c.num,'Finish unspecified',c.lang].join(' · '):identity(c))+'</small>'+(match?'<div><span class="tag">On your list</span></div>':x.unverified?'<div><span class="tag">Possible · check finish</span></div>':'')+'</div><b>'+money(x.ask)+'</b></div>';
+      return '<div class="match-row">'+(!x.unverified?art(c):'')+'<div><h3>'+safe(c.name)+'</h3><small>'+safe(x.unverified?[c.set,c.num,'Finish unspecified',c.lang].join(' · '):identity(c))+'</small>'+(match?'<div><span class="tag">On your list</span></div>':x.unverified?'<div><span class="tag">Possible · check finish</span></div>':'')+'</div><b>'+money(x.ask)+'<small class="demo-ask">Demo ask</small></b></div>';
     }).join('');
+    syncArt();
   }
   function startShow() {
     const date=$('#show-date');
@@ -269,6 +337,7 @@
     });
     $('#matches-only').addEventListener('change',renderMatches);
   }
+  syncArt();
   if(document.body.dataset.view==='collector')startCollector();
   else startShow();
 })();

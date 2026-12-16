@@ -66,3 +66,19 @@ dialog::backdrop{background:#0b252788}
 
 @media(max-width:600px){.hero{margin-bottom:13px;gap:9px}.hero .desc{margin-top:5px}.summary{margin-bottom:16px;padding:11px;gap:1px}.chart-axis{font-size:.62rem}.trend-visual{height:48px}.periods{margin-top:4px}.section-title{margin-bottom:8px}.toolbar{gap:5px}.toolbar label{font-size:.72rem}.toolbar input,.toolbar select{padding-inline:7px}.toolbar label:first-child{flex-basis:100%}.toolbar label:not(:first-child){flex:1}.toolbar select{width:100%}.wrap{padding-top:16px}}
 
+
+/* Actual artwork appears only online. The underlying slot does not resize. */
+.card-art{position:relative;display:grid;place-items:center;overflow:hidden;background:var(--inset);height:142px}
+.card-art .art-placeholder{display:grid;place-items:center;gap:3px;text-align:center;color:var(--muted);padding:4px}
+.art-placeholder b{width:30px;height:30px;border:1px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:.76rem}
+.art-placeholder small{font-size:.62rem}
+.card-art img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;visibility:hidden}
+.card-art.has-art img{visibility:visible}
+.card-art.has-art .art-placeholder{visibility:hidden}
+html[data-art-connectivity=offline] .card-art img{visibility:hidden!important}
+html[data-art-connectivity=offline] .card-art .art-placeholder{visibility:visible!important}
+#detail-content>.card-art{height:166px;border-radius:10px}
+.match-row .card-art{width:50px;height:66px;flex:0 0 50px;border-radius:5px}
+.match-row .card-art+div{flex:1}
+.demo-ask{display:block;font-size:.69em}
+@media(max-width:600px){.card-art{height:120px}}
