@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 
 const evals = [
   'scripts/evals/security-runtime.mjs',
+  'scripts/smoke/browser-startup-test.mjs',
   ['python3', 'scripts/evals/meta-deck-resolver.py'],
   ['python3', 'scripts/test_build_en_prices.py'],
   ['python3', 'scripts/test_build_name_index.py'],
