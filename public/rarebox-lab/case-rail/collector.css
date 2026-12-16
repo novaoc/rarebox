@@ -34,7 +34,7 @@ h3{font-size:1.03rem;letter-spacing:-.025em;line-height:1.2} .muted{color:var(--
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,260px);gap:18px;align-items:start}
 .toolbar{margin-bottom:12px}.toolbar label:first-child{flex:1 1 min(100%,195px)} .toolbar label{min-width:0}
 label{font-size:.83rem;font-weight:750;display:grid;gap:4px;color:var(--muted)}
-input,select{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:9px 10px;min-width:0;min-height:44px;max-width:100%}
+input,select{font-size:1rem;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:9px 10px;min-width:0;min-height:44px;max-width:100%}
 input::placeholder{color:var(--muted);opacity:1}.toolbar input{width:100%}
 .layout .summary-side{padding:16px}.rail-panel{display:grid;gap:9px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,148px),1fr));gap:11px}
@@ -82,3 +82,32 @@ html[data-art-connectivity=offline] .card-art .art-placeholder{visibility:visibl
 .match-row .card-art+div{flex:1}
 .demo-ask{display:block;font-size:.69em}
 @media(max-width:600px){.card-art{height:120px}}
+
+/* Charts lead both the collection and the exact-printing detail. */
+.summary.chart-hero{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch;padding:clamp(14px,3vw,24px)}
+.chart-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.summary.chart-hero .number{display:block}
+.summary.chart-hero .number .caption{margin-top:4px}
+.chart-header .periods{margin:0}
+.chart-hero .eyebrow,.detail-history .eyebrow{margin-bottom:5px}
+.chart-surface{background:var(--inset);border:1px solid var(--line);border-radius:13px;padding:clamp(9px,2vw,16px);overflow:hidden}
+.chart-plot{position:relative;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:stretch;gap:8px}
+.chart-hero .trend-visual,.detail-history .trend-visual{height:clamp(220px,36vw,312px);min-width:0;overflow:visible}
+.chart-price-axis{position:relative;min-width:9.5ch;white-space:nowrap;color:var(--muted);font-size:clamp(.63rem,1.5vw,.77rem);font-variant-numeric:tabular-nums}
+.chart-price-axis span{position:absolute;right:0;transform:translateY(-50%)}
+.chart-price-axis span:first-child{top:19.57%}.chart-price-axis span:last-child{top:90.22%}
+.chart-axis{margin-top:5px;padding-inline-start:10ch;font-variant-numeric:tabular-nums}
+.chart-notes{display:grid;gap:3px}.chart-notes .caption{margin:0}
+.chart-empty{display:none;position:absolute;inset:0;place-content:center;text-align:center;margin:0;padding:10px}
+#trend-chart[data-empty=true]~.chart-empty{display:grid}
+.detail-history{display:grid;gap:9px;min-width:0}
+.detail-history .trend-visual{height:clamp(218px,42vw,272px)}
+.detail-quote{font-size:clamp(1.8rem,6vw,2.65rem);font-weight:850;line-height:1.13;letter-spacing:-.045em}
+.detail-chart-empty{display:grid;min-height:155px;place-content:center;text-align:center}
+.detail-owned{display:grid;grid-template-columns:65px minmax(0,1fr);align-items:center;gap:12px;padding-top:7px}
+.detail-owned>.card-art{height:88px;border-radius:6px}
+.detail-owned p{margin:4px 0}
+#detail-dialog{max-width:min(620px,100% - 20px)}
+@media(max-width:400px){.chart-plot{gap:5px}.chart-price-axis{min-width:9.5ch}.chart-axis{padding-inline-start:10ch}#detail-dialog{padding:14px}}
+
+@media(max-width:600px){.bar{gap:2px;padding-block:5px}.bar nav{display:grid;width:100%;grid-template-columns:1fr 1fr 1fr auto;gap:3px}.bar nav a,.bar nav .theme{font-size:.82rem;line-height:1.2;padding-inline:3px;white-space:nowrap}}

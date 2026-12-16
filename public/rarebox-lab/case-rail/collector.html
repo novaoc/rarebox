@@ -18,34 +18,44 @@
 <a href="./collector.html" aria-current="page">Collection</a>
 <a href="./show.html">Show Mode</a>
 <a href="./vendor.html">Vendor</a>
-</nav>
 <button type="button" id="theme" class="btn theme" aria-label="Toggle color theme">Theme</button>
+</nav>
 </div></header>
-<main id="main" class="wrap">
+<main id="main" class="wrap" tabindex="-1">
 <section class="hero" aria-labelledby="title">
 <div class="hero-fixed"><p class="eyebrow">Collector <span class="tag">Public prices · Demo holdings</span></p><h1 id="title">My collection</h1>
 <p class="muted desc">See what you own, what it’s worth and what changed.</p></div>
 <button id="open-add" class="btn primary" type="button">+ Add cards</button>
 </section>
-<section class="panel summary" aria-label="Estimated collection guide">
+<section class="panel summary chart-hero" aria-labelledby="collection-chart-title">
+<header class="chart-header">
 <div class="number">
-<p class="caption muted">Estimated market guide</p>
+<p class="eyebrow" id="collection-chart-title">Collection price history</p>
 <output id="collection-total" class="stat">—</output>
-<output id="collection-change" class="change">—</output>
-<p class="caption"><small id="price-coverage"></small><br><small id="snapshot-date"></small><br><small id="trend-coverage"></small></p>
+<p class="caption muted">Estimated market value · demo holdings</p>
 </div>
-<div>
-<svg id="trend-chart" class="trend-visual" role="img" aria-label="Observed collection value trend" viewBox="0 0 400 92" preserveAspectRatio="none">
-<path d="M0 18H400 M0 48H400 M0 78H400" stroke="currentColor" opacity=".17" stroke-dasharray="4 5"/>
-<polygon id="trend-fill" points="" fill="currentColor" opacity=".10"/>
-<polyline id="trend-line" points="" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-</svg>
-<div class="chart-axis"><span id="chart-start">30 days ago</span><span id="chart-end">—</span></div>
 <div class="periods" role="group" aria-label="Chart time range">
 <button type="button" class="chip" data-range="7" aria-pressed="false">7D</button>
 <button type="button" class="chip" data-range="30" aria-pressed="true">30D</button>
 <button type="button" class="chip" data-range="90" aria-pressed="false">90D</button>
 </div>
+</header>
+<div class="chart-surface">
+<div class="chart-plot">
+<div class="chart-price-axis" aria-hidden="true"><span id="trend-upper">—</span><span id="trend-lower">—</span></div>
+<svg id="trend-chart" class="trend-visual" role="img" aria-label="Observed collection value trend" viewBox="0 0 400 92" preserveAspectRatio="none">
+<path d="M0 18H400 M0 50.5H400 M0 83H400" stroke="currentColor" opacity=".20" stroke-dasharray="4 5"/>
+<polygon id="trend-fill" points="" fill="currentColor" opacity=".12"/>
+<polyline id="trend-line" points="" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+</svg>
+<p class="chart-empty muted">Not enough shared dates in this range.</p>
+</div>
+<div class="chart-axis"><span id="chart-start">—</span><span id="chart-end">—</span></div>
+</div>
+<div class="chart-notes">
+<output id="collection-change" class="change">—</output>
+<p class="caption"><small id="trend-coverage"></small></p>
+<p class="caption muted"><small id="price-coverage"></small> <small id="snapshot-date"></small></p>
 </div>
 </section>
 <div class="layout">

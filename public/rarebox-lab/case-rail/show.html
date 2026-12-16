@@ -18,10 +18,10 @@
 <a href="./collector.html" data-exit-show>Collection</a>
 <a href="./show.html" aria-current="page">Show Mode</a>
 <a href="./vendor.html">Vendor</a>
-</nav>
 <button type="button" id="theme" class="btn theme" aria-label="Toggle color theme">Theme</button>
+</nav>
 </div></header>
-<main id="main" class="wrap">
+<main id="main" class="wrap" tabindex="-1">
 <section class="hero" aria-labelledby="title">
 <div class="hero-fixed"><p class="eyebrow">Collector <span class="tag">Public data preview</span></p><h1 id="title">Show Mode</h1>
 <p class="muted desc">Bring your wants. Check a table. Keep on walking.</p></div>
@@ -30,7 +30,7 @@
 <div class="show-layout">
 <section class="panel stack" aria-labelledby="lookup-title">
 <div><p class="eyebrow">At a table</p><h2 id="lookup-title">Check against your wants</h2></div>
-<p class="muted">Paste a demo QR payload, or use the sample below. No camera, network request or live booth lookup.</p>
+<p class="muted">Paste a demo QR payload, or use the sample below. No camera or live booth lookup. Card art may load from public image hosts.</p>
 <form id="qr-form" class="form-stack">
 <label>Sample QR payload<input id="qr-input" type="text" placeholder="rarebox-demo:park-table" autocomplete="off"></label>
 <div class="actions"><button type="submit" class="btn primary">Check this table</button><button type="button" class="btn" id="sample-qr">Use sample table</button></div>

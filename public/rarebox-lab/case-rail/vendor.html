@@ -54,6 +54,16 @@ const listing=s=>s.stages.find(x=>x.id===LISTING)||{id:LISTING,lotId:LOT,quantit
 function setListing(s,t){s.stages=[...s.stages.filter(x=>x.id!==LISTING),t]}
 function totals(s){return s.entries.reduce((a,e)=>({count:a.count+(e.kind==='sale'?1:-1),paid:a.paid+e.paidCents,cash:a.cash+e.cashCents,external:a.external+e.externalCents,gross:a.gross+e.grossCents}),{count:0,paid:0,cash:FLOAT,external:0,gross:0})}
 function announce(m='',e=false){$('#status').textContent=m;$('#status').dataset.error=String(e)}
+// Bind each tender form to the draft and stock values it actually showed.
+// A different tab can save before its storage event reaches this page.
+function tenderVersion(s){
+ const l=lot(s),t=listing(s),d=s.draft;
+ return JSON.stringify([d?.id,d?.amount,d?.cash,d?.external,l.quantity,l.costCents,t.quantity,t.askCents])
+}
+function currentTender(f,s){
+ if(s.draft&&f.dataset.version===tenderVersion(s))return true;
+ editing=false;display();announce('Stock or draft changed. Review the current sale again.',true);return false
+}
 function display(){
  const s=read(),l=lot(s),t=listing(s),sum=totals(s),d=s.draft;
  const enabled=loadError?'disabled':'';
@@ -77,12 +87,12 @@ function display(){
  $('#surface').innerHTML=tab==='log'?left:'<div class="work">'+left+deal+'</div>';
  if($('#search'))$('#search').value=query;
  const inputs=$('#tender')?.elements;
- if(inputs){for(const k of ['amount','cash','external']){inputs[k].value=d[k];inputs[k].readOnly=editing}}
+ if(inputs){$('#tender').dataset.version=tenderVersion(s);for(const k of ['amount','cash','external']){inputs[k].value=d[k];inputs[k].readOnly=editing}}
 }
 function saveDraftFields(f){
- const s=read();if(!s.draft)return;
- for(const k of ['amount','cash','external'])s.draft[k]=String(f.elements[k].value).slice(0,10);
- persist(s);
+ const s=read();if(!currentTender(f,s))return;
+ for(const k of ['amount','cash','external'])s.draft[k]=f.elements[k].value;
+ if(persist(s))f.dataset.version=tenderVersion(s);
 }
 window.addEventListener('storage',e=>{if(e.key===KEY){editing=false;display()} if(e.key===THEME){if(['light','dark'].includes(e.newValue))document.documentElement.dataset.theme=e.newValue;else delete document.documentElement.dataset.theme}});
 document.addEventListener('input',e=>{
@@ -122,11 +132,12 @@ document.addEventListener('submit',e=>{
   const n=f.elements.quantity.valueAsNumber, ask=parse(f.elements.ask.value.trim());
   if(!qty(n,l.quantity)||ask===null){announce('Enter available copies and a valid asking price.',true);return}
   setListing(s,{...t,quantity:n,askCents:ask});
-  if(n===0){s.draft=null;editing=false}
-  if(persist(s)){announce(n?('Staged '+n+' '+(n===1?'copy':'copies')+'. Your shelf still owns '+l.quantity+'.'):'All copies released from this show. Your shelf did not change.');tab='table';display();$('#table-heading')?.focus()}
+  if(n===0)s.draft=null;
+  if(persist(s)){editing=false;announce(n?('Staged '+n+' '+(n===1?'copy':'copies')+'. Your shelf still owns '+l.quantity+'.'):'All copies released from this show. Your shelf did not change.');tab='table';display();$('#table-heading')?.focus()}
  }
  if(f.id==='tender'){
-  const d=s.draft;if(!d){announce('There is no draft to confirm.',true);return}
+  if(!currentTender(f,s))return;
+  const d=s.draft;
   const [paid,cash,external]=['amount','cash','external'].map(k=>parse(f.elements[k].value.trim()));
   if(paid===null||cash===null||external===null||cash+external!==paid){announce('Cash and external payment must add up to the actual amount.',true);return}
   if(t.quantity<1||l.quantity<1){announce('That copy is no longer staged.',true);return}
@@ -134,6 +145,9 @@ document.addEventListener('submit',e=>{
    for(const k of ['amount','cash','external'])d[k]=f.elements[k].value.trim();
    if(persist(s)){editing=true;announce('Review: '+fmt(paid)+' actual · '+fmt(cash)+' cash · '+fmt(external)+' external. Stock has not changed.');display();$('#tender button[type=submit], #tender button.primary')?.focus()}
    return;
+  }
+  if(['amount','cash','external'].some(k=>d[k]!==f.elements[k].value.trim())){
+   editing=false;display();announce('The payment changed. Review the sale again.',true);return
   }
   if(s.entries.some(e=>e.id===d.id)){announce('This sale was already recorded.',true);return}
   s.entries.push({id:d.id,kind:'sale',listingId:LISTING,lot:{id:l.id,costCents:l.costCents},askCents:t.askCents,paidCents:paid,cashCents:cash,externalCents:external,grossCents:paid-l.costCents});

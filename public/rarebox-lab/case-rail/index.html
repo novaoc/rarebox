@@ -58,7 +58,7 @@ html[data-art-connectivity="offline"] .sample-card img{visibility:hidden}
 .showcase-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.32rem .58rem;list-style:none;margin:0;padding:0}
 .showcase-list li{border-left:2px solid var(--stroke);padding-left:.34rem;font-size:clamp(.65rem,1vw,.76rem);font-weight:760;line-height:1.25;overflow-wrap:anywhere}
 .showcase-list small{display:block;margin-top:.14rem;line-height:1.25;color:var(--muted);font-size:.66rem;font-weight:540}
-.art-status{min-height:1.35em;font-size:.72rem;color:var(--muted);line-height:1.35}
+.art-status{min-height:2.7em;font-size:.72rem;color:var(--muted);line-height:1.35}
 .sorrel{--cardBg:#ceacdb;--cardMark:#634b88}
 .kelp{--cardBg:#8bc0a6;--cardMark:#2a725f}
 .ember{--cardBg:#edbe75;--cardMark:#92533c}
@@ -106,10 +106,10 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 <nav class="main-nav" aria-label="Landing"><a href="#roles">Collector &amp; Vendor</a><a href="#features">Features</a><a href="#privacy">Privacy</a></nav>
 <div class="controls"><button class="theme" data-theme-toggle aria-label="Switch to dark mode" type="button"><span aria-hidden="true" data-theme-icon></span></button><a class="btn quiet head-cta" href="#roles">Explore Rarebox</a></div>
 </div></header>
-<main id="main">
+<main id="main" tabindex="-1">
 <div class="wrap">
 <section class="hero" aria-labelledby="hero-title">
-<div><p class="meta">TCG collection and card shows</p><h1 id="hero-title">Your cards.<span>In good order.</span></h1>
+<div><p class="meta">Rarebox design preview</p><h1 id="hero-title">Your cards.<span>In good order.</span></h1>
 <p class="lead">Keep the cards you collect in <strong>Binder</strong>. Run the table you sell from in <strong>Booth</strong>. Two ways to use Rarebox, one collection.</p>
 <div class="actions"><a class="btn primary" href="#roles">Find your workspace <span aria-hidden="true">↓</span></a><a class="btn text" href="#features">See all features <span aria-hidden="true">↗</span></a></div>
 <p class="promise">Free and open source. No account needed.</p></div>
@@ -118,7 +118,7 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 <div class="art-stack" aria-hidden="true">
 <span class="sample-card" data-card-art data-art-src="https://images.pokemontcg.io/sv10/231.png"><span class="card-code">DRI #231</span><span class="card-name">Mewtwo ex</span></span>
 <span class="sample-card" data-card-art data-art-src="https://optcgapi.com/media/static/Card_Images/OP05-119_r2.jpg"><span class="card-code">OP05-119</span><span class="card-name">Luffy Manga</span></span>
-<span class="sample-card" data-card-art data-art-src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e5fe571a8f09c0a9e76345ec32b446480f54617c-1488x2078.png?w=384&amp;auto=format"><span class="card-code">OGN #303*</span><span class="card-name">Ahri Signature</span></span>
+<span class="sample-card" data-card-art data-art-src="https://cmsassets.rgpub.io/sanity/images/dsfx7636/game_data_live/e5fe571a8f09c0a9e76345ec32b446480f54617c-1488x2078.png?w=384"><span class="card-code">OGN #303*</span><span class="card-name">Ahri Signature</span></span>
 </div>
 <div class="shelf-strip">
 <h2>Three games, three exact printings</h2>
@@ -138,7 +138,7 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 <article class="role" id="binder" aria-labelledby="binder-title">
 <div class="rail-label"><span>Collector workspace</span><span class="index">01</span></div>
 <div class="role-label"><h3 id="binder-title">Binder</h3><small>For collectors</small></div>
-<p>See what’s on your shelves, what it’s worth, and what you’re still hunting. Scan or search for the right printing and add it without leaving your collection.</p>
+<p>Search nine exact printings, compare dated market estimates, and add a copy to a sample shelf.</p>
 <div class="mini-screen" aria-label="Example collector shelf, with three exact printing labels"><div class="mini-heading"><span>Recent additions</span><span class="tag">Example</span></div><div class="minigrid">
 <div class="minisleeve sorrel"><span></span><b>#231 · EN</b></div><div class="minisleeve kelp"><span></span><b>OP05-119 · Manga</b></div><div class="minisleeve ember"><span></span><b>#303* · Signature</b></div>
 </div></div>
@@ -147,20 +147,20 @@ details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.3
 <article class="role vendor" id="booth" aria-labelledby="booth-title">
 <div class="rail-label"><span>Vendor workspace</span><span class="index">02</span></div>
 <div class="role-label"><h3 id="booth-title">Booth</h3><small>For vendors</small></div>
-<p>Set up for a show, find what’s at your table, share your stock by QR, and record sales and trades as they happen.</p>
-<div class="mini-screen seller" aria-label="Example vendor stock with quantities and asking prices"><div class="mini-heading"><span>Table 07 · Stock</span><span>Example stock</span></div>
+<p>Reserve a copy, enter what the buyer paid, and undo a sample sale.</p>
+<div class="mini-screen seller" role="group" aria-label="Example vendor stock with quantities and availability"><div class="mini-heading"><span>Table 07 · Stock</span><span>Example stock</span></div>
 <div class="seller-row"><span>Ahri · #303*</span><span>×1</span><strong>Listed</strong></div>
 <div class="seller-row"><span>Luffy · OP05-119</span><span>×2</span><strong>Reserved</strong></div></div>
 <a class="btn" href="#show-features" data-demo="vendor">Explore Booth <span aria-hidden="true">↗</span></a>
 </article>
 </div>
 <aside class="show-callout" id="show-mode" aria-labelledby="show-mode-title">
-<div><span class="tag">Concept preview · not in production</span><h3 id="show-mode-title">Going to a show to buy?</h3><p>Show Mode is a temporary Collector view for your show day. Open your wants, scan a vendor’s booth QR, and see the cards on your list. Then go back to your shelves.</p></div>
+<div><span class="tag">Concept preview · not in production</span><h3 id="show-mode-title">Going to a show to buy?</h3><p>Try a sample booth to see exact and possible matches, then go back to your shelves. No camera needed.</p></div>
 <a class="btn quiet" href="#show-features" data-demo="show">Explore buyer tools <span aria-hidden="true">↗</span></a></aside>
 </section>
 
 <section class="feature-zone" id="features" aria-labelledby="features-title">
-<div class="section-head"><div><p class="meta">From first pull to show day</p><h2 id="features-title">Everything Rarebox does.</h2></div><p>For the cards you keep, the decks you play, and the deals you make in person.</p></div>
+<div class="section-head"><div><p class="meta">In the full Rarebox app</p><h2 id="features-title">Everything Rarebox does.</h2></div><p>For the cards you keep, the decks you play, and the deals you make in person.</p></div>
 <div class="feature-grid">
 <section class="feature-panel" id="collect-features">
 <h3>Collect &amp; track</h3><p>Build shelves for singles, sealed products, and graded cards. Know what you own and see how prices have changed.</p>
@@ -215,7 +215,7 @@ function syncCatalogArt() {
    if (prior) { prior.remove(); prior.removeAttribute('src'); }
  }
  if (offline) {
-   artStatus.textContent = 'Offline · Printing labels are still available.';
+   artStatus.textContent = 'Offline · Printing labels shown.';
    return;
  }
  artStatus.textContent = 'Loading card art…';
@@ -228,12 +228,12 @@ function syncCatalogArt() {
    image.referrerPolicy = 'no-referrer';
    image.decoding = 'async';
    const finish = (success) => {
-     if (revision !== artRevision || !navigator.onLine || image.parentNode !== slot) return;
+     if (revision !== artRevision || navigator.onLine === false || image.parentNode !== slot) return;
      if (success && image.naturalWidth > 0) { loaded++; slot.classList.add('has-art'); }
      if (--pending === 0) {
        artStatus.textContent = loaded === artSlots.length ? 'Card artwork from the Rarebox catalog.' :
-         loaded ? 'Some artwork is unavailable · Printing labels are still available.' :
-         'Card artwork unavailable · Printing labels are still available.';
+         loaded ? 'Some images unavailable · Labels shown.' :
+         'Artwork unavailable · Labels shown.';
      }
    };
    image.addEventListener('load', () => finish(true), { once:true });

@@ -13,13 +13,67 @@
   const money = (cents) => cents === null || cents === undefined ? 'Not recorded' : USD.format(cents / 100);
   const toCents = (s) => Math.round(Number(s) * 100);
   const echo = (id, message) => { const target = document.getElementById(id); if (target) target.textContent = message; };
+  // Absent storage is a first visit. Unreadable or invalid data is not.
+  const lastRead = new Map();
+  function validState(key, s) {
+    const cents = n => Number.isSafeInteger(n) && n >= 0 && n <= 10000000;
+    if (key === LOCAL) {
+      if (!Array.isArray(s?.extra) || !['showDate','showZone','dismissedShow'].every(k => s[k] === undefined || typeof s[k] === 'string')) return false;
+      const ids = new Set([LOT]);
+      for (const row of s.extra) {
+        if (typeof row?.id !== 'string' || !row.id.trim() || ids.has(row.id) ||
+            typeof row.card !== 'string' || !Object.hasOwn(byId, row.card) ||
+            !Number.isInteger(row.quantity) || row.quantity < 1 || row.quantity > 99 ||
+            row.reserved !== undefined || !(row.costCents === null || cents(row.costCents))) return false;
+        ids.add(row.id);
+      }
+      return true;
+    }
+    // This preview shares exactly one lot and at most one reservation with Vendor.
+    const qty = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
+    if (!Array.isArray(s?.lots) || s.lots.length !== 1 || !Array.isArray(s.stages) || s.stages.length > 1 || !Array.isArray(s.entries)) return false;
+    const lot = s.lots[0];
+    return lot?.id === LOT && qty(lot.quantity, 3) && cents(lot.costCents) &&
+      s.stages.every(t => t?.id === LISTING && t.lotId === LOT && qty(t.quantity, lot.quantity) && cents(t.askCents)) &&
+      s.entries.every(e => ['sale','reversal'].includes(e?.kind) && typeof e.id === 'string' &&
+        ['paidCents','cashCents','externalCents','grossCents'].every(k => Number.isSafeInteger(e[k]))) &&
+      (s.draft == null || (s.draft.listingId === LISTING && ['id','amount','cash','external'].every(k => typeof s.draft[k] === 'string')));
+  }
   function read(key, fallback) {
-    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : (memory[key] || fallback()); }
-    catch { return memory[key] || fallback(); }
+    const id = key === LOCAL ? 'collector-storage-alert' : 'stock-storage-alert';
+    try {
+      const raw = localStorage.getItem(key);
+      const state = raw === null ? fallback() : JSON.parse(raw);
+      if (!validState(key, state)) throw new Error('Invalid preview state');
+      lastRead.set(key, raw);
+      document.getElementById(id)?.remove();
+      return state;
+    } catch {
+      lastRead.delete(key);
+      if (!document.getElementById(id)) {
+        const warning = document.createElement('p');
+        warning.id = id;
+        warning.className = 'status';
+        warning.setAttribute('role','alert');
+        warning.textContent = (key === LOCAL ? 'Saved collection' : 'Vendor stock') + ' unavailable. These holdings are hidden and changes are paused. No saved data was replaced.';
+        $('#main').prepend(warning);
+      }
+      return key === LOCAL ? {...fallback(), extra:[], showDate:''} : {lots:[], stages:[], entries:[]};
+    }
   }
   function write(key, value) {
+    // Do not overwrite malformed data or a newer snapshot from another tab.
+    if (!lastRead.has(key) || !validState(key, value)) return false;
+    try { if (localStorage.getItem(key) !== lastRead.get(key)) return false; }
+    catch { return false; }
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch {
+      // A reservation is shared with Vendor or it did not happen.
+      if (key !== SHARED) memory[key] = value;
+      return false;
+    }
     memory[key] = value;
-    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+    return true;
   }
   const systemTheme = matchMedia('(prefers-color-scheme: dark)');
   const actualTheme = () => document.documentElement.dataset.theme || (systemTheme.matches ? 'dark' : 'light');
@@ -122,24 +176,42 @@
       days=next;
       cohort.push(row);
     }
-    return {covered:cohort.length,values:days.map(d=>[d,cohort.reduce((sum,row)=>sum+row.data.get(d)*row.l.quantity,0)])};
+    const coveredCents=cohort.reduce((sum,{l})=>sum+l.quantity*byId[l.card].price,0);
+    return {covered:cohort.length,coveredCents,values:days.map(d=>[d,cohort.reduce((sum,row)=>sum+row.data.get(d)*row.l.quantity,0)])};
   }
   function renderTrend(all) {
-    const priced = all.filter(l => byId[l.card].price !== null);
+    const priced = all.filter(l => Number.isFinite(byId[l.card].price));
     const total=priced.reduce((n,l)=>n+l.quantity * byId[l.card].price,0);
     const range=selectedRange();
-    const {values:history,covered}=summarySeries(priced,range);
+    const {values:history,covered,coveredCents=0}=summarySeries(priced,range);
     const first=history[0], last=history.at(-1);
     const points=xy(history);
     $('#trend-fill').setAttribute('points',points?'0,92 '+points+' 400,92':'');
     $('#trend-line').setAttribute('points',points);
     echo('collection-total',priced.length?money(total):'—');
-    echo('collection-change',history.length>1?((last[1]-first[1]<0?'−':'+')+money(Math.abs(last[1]-first[1]))+' over '+history.length+' shared observations'):'Not enough shared dates for this range');
-    echo('trend-coverage',covered?('Trend covers '+covered+' of '+all.length+' holdings on shared archive dates. No estimated gaps.'):'The archive does not have enough shared dates in this range.');
+    const span=(a,b)=>{
+      if(a===b || !a || !b)return prettyDate(a);
+      const start=a.slice(0,4)===b.slice(0,4)?prettyDate(a).split(',')[0]:prettyDate(a);
+      return start+' – '+prettyDate(b);
+    };
+    const amounts=history.map(([,v])=>v);
+    echo('trend-upper',points?money(Math.max(...amounts)):'—');
+    echo('trend-lower',points?money(Math.min(...amounts)):'—');
+    $('#trend-chart').dataset.empty=points?'false':'true';
+    const share=total>0?' · '+(100*coveredCents/total).toFixed(1)+'% of priced value':'';
+    const delta=points ? last[1]-first[1] : 0;
+    echo('collection-change',points
+      ? 'Archive change '+(delta<0?'−':delta>0?'+':'')+money(Math.abs(delta))+' · '+span(first[0],last[0])
+      : 'Archive change unavailable');
+    echo('trend-coverage',points
+      ? covered+' of '+all.length+' holdings'+share+' · '+history.length+' dates'
+      : 'Not enough shared archive dates for this range.');
     echo('chart-start',first?prettyDate(first[0]):'—');
     echo('chart-end',last?prettyDate(last[0]):'—');
-    echo('price-coverage',priced.length+' of '+all.length+' holdings priced'+(priced.length < all.length?' · Missing quotes excluded':'')+'.');
-    echo('snapshot-date','Most recent included snapshot: '+prettyDate(priced.map(l=>String(byId[l.card].observed||'').slice(0,10)).sort().at(-1))+' (USD).');
+    const archived=priced.filter(l=>byId[l.card].quoteType==='archive').length;
+    const dates=priced.map(l=>String(byId[l.card].observed||'').slice(0,10)).sort();
+    echo('price-coverage',priced.length+' of '+all.length+' holdings priced'+(archived?' · '+archived+' from archive':'')+(priced.length<all.length?' · Missing quotes excluded':'')+'.');
+    echo('snapshot-date',priced.length?'Rarebox snapshot (USD) · '+span(dates[0],dates.at(-1)):'No quotes available.');
     $('#trend-chart').setAttribute('aria-label',points?'Guide estimate change for '+covered+' current demo holdings on shared archived dates from '+prettyDate(first[0])+' to '+prettyDate(last[0]):'Not enough comparable archive observations for this range');
     document.querySelectorAll('[data-range]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.range)===range?'true':'false'));
   }
@@ -149,17 +221,25 @@
     const observed=Date.parse(c.observed);
     return Number.isFinite(observed) && Date.now()-observed > 36*3600000 ? 'Older Rarebox snapshot' : 'Rarebox market estimate';
   };
-  const sourceLink=(url,label)=>'<a href="'+safe(url)+'" rel="noreferrer" referrerpolicy="no-referrer" target="_blank">'+safe(label)+'</a>';
   function detailHistory(c, range) {
     const points=pointsInRange(c.history||[],range);
-    const last=c.history?.at(-1);
+    const first=points[0], last=points.at(-1);
     const line=xy(points);
-    const msg=last?'Latest archive: '+money(last[1])+' · '+prettyDate(last[0])+'.':'No exact archive observations.';
-    return '<div><p class="eyebrow">'+range+'-day recorded price history</p>'+
-      (line?'<svg class="trend-visual" role="img" aria-label="Archived prices from '+safe(prettyDate(points[0][0]))+' to '+safe(prettyDate(points.at(-1)[0]))+'" viewBox="0 0 400 92" preserveAspectRatio="none"><polyline points="'+line+'" stroke="currentColor" stroke-width="3" fill="none" vector-effect="non-scaling-stroke"/></svg><p class="muted">'+points.length+' recorded dates · '+safe(prettyDate(points[0][0]))+' to '+safe(prettyDate(points.at(-1)[0]))+'</p>':'<p class="muted">Fewer than two recorded dates in this range.</p>')+
-      '<p class="muted">'+safe(msg)+' '+sourceLink(c.historySource,'Rarebox archive')+'</p></div>';
+    const latest=c.history?.at(-1);
+    const lo=line?Math.min(...points.map(p=>p[1])):null, hi=line?Math.max(...points.map(p=>p[1])):null;
+    const labels=line?'<div class="chart-price-axis" aria-hidden="true"><span>'+money(hi)+'</span><span>'+money(lo)+'</span></div>':'';
+    const dates=first?'<div class="chart-axis"><span>'+safe(prettyDate(first[0]))+'</span><span>'+safe(prettyDate(last[0]))+'</span></div>':'';
+    return '<section class="detail-history" aria-label="Recorded price history">'+
+      '<div class="chart-header"><div><p class="eyebrow">Price history</p><b>'+safe(quoteLabel(c))+'</b><div class="detail-quote">'+(c.price===null?'No exact quote':money(c.price))+'</div><small class="muted">'+safe(c.observed?prettyDate(c.observed)+' · USD per copy':'Date unavailable')+'</small></div><span class="tag">'+range+'D</span></div>'+
+      '<div class="chart-surface">'+(line?'<div class="chart-plot">'+labels+'<svg class="trend-visual" role="img" aria-label="Archived prices from '+safe(prettyDate(first[0]))+' to '+safe(prettyDate(last[0]))+'" viewBox="0 0 400 92" preserveAspectRatio="none"><path d="M0 18H400 M0 50.5H400 M0 83H400" stroke="currentColor" opacity=".20" stroke-dasharray="4 5"/><polygon points="0,92 '+line+' 400,92" fill="currentColor" opacity=".12"/><polyline points="'+line+'" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none" vector-effect="non-scaling-stroke"/></svg></div>':'<p class="detail-chart-empty muted">Fewer than two recorded dates in this range.</p>')+dates+'</div>'+
+      '<p class="caption muted">'+points.length+' recorded dates'+(latest?' · Latest archived: '+money(latest[1])+' on '+safe(prettyDate(latest[0])):'')+'</p></section>';
   }
-  const findText = (c,q) => (c.name+' '+identity(c)+' '+c.game).toLowerCase().includes(q);
+  const normalizeSearch = value => String(value).normalize('NFKD')
+    .replace(/\p{M}/gu, '').replace(/\p{Pd}/gu, '-').toLowerCase().trim();
+  const findText = (c, query) => {
+    const label = normalizeSearch([c.name, identity(c), c.game].join(' '));
+    return normalizeSearch(query).split(/\s+/).filter(Boolean).every(term => label.includes(term));
+  };
   function renderCollection() {
     const all = getHoldings();
     renderTrend(all);
@@ -174,7 +254,10 @@
     echo('holdings-count',found.reduce((n,l)=>n+l.quantity,0)+' copies');
     $('#holdings').innerHTML = found.length ? found.map(l=>{
       const c = byId[l.card];
-      return '<button type="button" class="card" data-lot="'+safe(l.id)+'" aria-label="'+safe(c.name+', '+identity(c)+', '+l.quantity+' copies')+'">'+art(c)+'<span class="cardmeta"><strong>'+safe(c.name)+'</strong><small>'+safe(c.print)+' · '+safe(c.lang)+' · ×'+l.quantity+(l.reserved?' ('+l.reserved+' staged)':'')+'</small><b>'+(c.price===null?'No quote':money(l.quantity*c.price))+'</b></span></button>';
+      const label=[c.name, identity(c), l.quantity+(l.quantity===1?' copy':' copies')];
+      if(l.reserved) label.push(l.reserved+' staged');
+      label.push(c.price===null?'No quote':money(l.quantity*c.price)+' estimated value');
+      return '<button type="button" class="card" data-lot="'+safe(l.id)+'" aria-label="'+safe(label.join(', '))+'">'+art(c)+'<span class="cardmeta"><strong>'+safe(c.name)+'</strong><small>'+safe(c.print)+' · '+safe(c.lang)+' · ×'+l.quantity+(l.reserved?' ('+l.reserved+' staged)':'')+'</small><b>'+(c.price===null?'No quote':money(l.quantity*c.price))+'</b></span></button>';
     }).join('') : '<p class="empty">No cards match. Try another name or switch to All games.</p>';
     syncArt();
   }
@@ -194,11 +277,9 @@
       if(l.reserved) stageUI += '<a class="btn" href="./vendor.html">Open Vendor table</a>';
       stageUI += '<p id="stage-status" class="status" role="status"></p><small>Staging reserves this lot. Switching roles alone moves nothing.</small>';
     }
-    $('#detail-content').innerHTML = '<p class="details-identity">'+safe(identity(c))+' · '+safe(c.game)+'</p>'+art(c)+
-      '<div class="metrics"><div class="metric">'+safe(quoteLabel(c))+'<b>'+(c.price===null?'No exact quote':money(c.price)+' per copy')+'</b><small>'+safe(prettyDate(c.observed))+'</small></div>'+
-      '<div class="metric">You paid · demo<b>'+money(l.costCents)+(l.costCents===null?'':' per copy')+'</b></div></div>'+
-      '<p><b>'+l.quantity+' owned in demo</b> · '+(c.price===null?'Not included in market total':money(l.quantity*c.price)+' estimated lot value')+'</p>'+
-      (c.price===null?'':'<p class="muted">Dated guide, not a sale. '+sourceLink(c.quoteSource,'Open estimate source')+'</p>')+detailHistory(c,range)+stageUI;
+    $('#detail-content').innerHTML = '<p class="details-identity">'+safe(identity(c))+' · '+safe(c.game)+'</p>'+detailHistory(c,range)+
+      '<div class="detail-owned">'+art(c)+'<div><p><b>'+l.quantity+' owned in demo</b> · '+(c.price===null?'Not included in market total':money(l.quantity*c.price)+' estimated lot value')+'</p>'+
+      '<p><small class="muted">You paid · demo</small><br><b>'+money(l.costCents)+(l.costCents===null?'':' per copy')+'</b></p></div></div>'+stageUI;
     syncArt();
     const form=$('#stage-form');
     if (form) form.addEventListener('submit',event=>{
@@ -211,9 +292,13 @@
       const old=s.stages.find(x=>x.id===LISTING && x.lotId===LOT);
       const detailAfter={id:LISTING,lotId:LOT,quantity:(old ? old.quantity : 0)+quantity,askCents};
       const saved=write(SHARED,{...s,stages:old?s.stages.map(x=>x===old?detailAfter:x):[...s.stages,detailAfter]});
+      if (!saved) {
+        echo('stage-status','Could not save the reservation. No stock changed. Try again when browser storage is available.');
+        return;
+      }
       renderCollection();
       detail(lotId,true);
-      echo('stage-status',saved ? quantity+' '+(quantity===1?'copy':'copies')+' staged. You still own '+lv.quantity+'.' : 'Browser storage is unavailable. The reservation is only in this view.');
+      echo('stage-status',quantity+' '+(quantity===1?'copy':'copies')+' staged. You still own '+lv.quantity+'.');
       const link=$('#detail-content a[href="./vendor.html"]');
       if(link) link.focus();
     });
@@ -256,7 +341,16 @@
     }));
     $('#holdings').addEventListener('click',e=>{
       const hit=e.target.closest('[data-lot]');
-      if(hit) detail(hit.dataset.lot);
+      if(!hit) return;
+      const id=hit.dataset.lot;
+      detail(id);
+      const dialog=$('#detail-dialog');
+      if(dialog.open) dialog.addEventListener('close',()=>{
+        // Staging replaces the grid, so the original trigger may be detached.
+        if(document.querySelector('dialog[open]')) return;
+        const card=Array.from($('#holdings').querySelectorAll('[data-lot]')).find(button=>button.dataset.lot===id);
+        (card || $('#filter-search')).focus();
+      },{once:true});
     });
     $('#open-add').addEventListener('click',()=>{
       $('#add-form').reset();
@@ -274,13 +368,20 @@
       const rawCost=$('#add-cost').value, costCents=rawCost===''?null:toCents(rawCost);
       if(!c||!Number.isInteger(quantity)||quantity<1||quantity>99||(costCents!==null&&(!Number.isInteger(costCents)||costCents<0))) return;
       const curr=local(), id='added-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,6);
-      const saved=write(LOCAL,{...curr,extra:[{id,card:c.id,quantity,costCents},...curr.extra]});
+      if (!write(LOCAL,{...curr,extra:[{id,card:c.id,quantity,costCents},...curr.extra]})) {
+        memory[LOCAL]=curr;
+        const note=$('#printing-note');
+        note.textContent='Cards were not added. Browser storage is unavailable. Your entries are still here; try again.';
+        note.tabIndex=-1;
+        note.focus();
+        return;
+      }
       $('#add-dialog').close();
       $('#filter-search').value='';
       $('#filter-game').value='';
       $('#sort-cards').value='recent';
       renderCollection();
-      echo('collection-status',quantity+' '+c.name+' · '+c.print+(saved?' added.':' added for this view only; storage is unavailable.'));
+      echo('collection-status',quantity+' '+c.name+' · '+c.print+' added.');
       $('#open-add').focus();
     });
     addEventListener('pageshow',renderCollection);
@@ -308,7 +409,11 @@
       const state=local();
       try {
         if (state.showZone && state.showDate && state.showDate === todayIn(state.showZone)) {
-          write(LOCAL,{...state,dismissedShow:state.showDate});
+          // A readable schedule may outlast a storage quota. Never redirect an
+          // explicit exit back into Show Mode when dismissal cannot be saved.
+          if (!write(LOCAL,{...state,dismissedShow:state.showDate})) {
+            link.href='./collector.html?from-show=1';
+          }
         }
       } catch { /* an unsupported zone must not block navigation */ }
     }));
