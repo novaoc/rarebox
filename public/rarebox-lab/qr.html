@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; frame-src 'none'">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="A private, offline trade-show demo: public booth inventory goes in, private wantlist matches stay here.">
+<title>Trade table • Rarebox Lab</title>
+<style>
+:root{font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--bg:#111510;--surface:#1b2019;--soft:#22291f;--line:#363f32;--ink:#faf4e5;--muted:#bdc6b4;--lime:#ddf98c;--deep:#18220f;--warm:#ffc58d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}h1,h2,h3,p{margin:0}button,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.6}[hidden]{display:none!important}.inventory-field{margin:0;padding:0;border:0;min-width:0}.inventory-field legend{margin-bottom:8px}a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.shell{max-width:1140px;margin:auto;padding:0 28px 48px}.mast{height:73px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line)}.logo{font-size:1.16rem;font-weight:850;letter-spacing:-.06em;display:flex;align-items:center;gap:.6rem}.mark{width:22px;height:22px;display:grid;place-items:center;rotate:-12deg;background:var(--lime);color:var(--deep);border-radius:5px;font-size:14px}.cap,.eyebrow{font:700 .72rem/1.2 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase}.cap{color:var(--muted)}.demo{border:1px solid var(--line);padding:7px 10px;border-radius:999px;white-space:nowrap}.eyebrow{color:var(--lime)}.head{padding:47px 0 28px}.head h1{font-size:clamp(2.9rem,7vw,5.2rem);line-height:.94;letter-spacing:-.078em;font-weight:800;margin:12px 0 18px}.head p:last-child{color:var(--muted);max-width:53ch;font-size:1.04rem}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.panel{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:22px;min-width:0}.panel h2{font-size:1.42rem;letter-spacing:-.04em;margin:7px 0 4px}.sub,.note{color:var(--muted);font-size:.88rem}.sub{margin-bottom:16px}.roster{list-style:none;padding:0;margin:0;display:grid;gap:7px}.roster li label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:11px;align-items:center;min-height:54px;border:1px solid var(--line);border-radius:12px;background:var(--soft);padding:7px 11px;cursor:pointer}.roster li:has(input:checked) label{border-color:#738450}.roster input{height:18px;width:18px;margin:0;accent-color:var(--lime)}.card-name{display:block;font-weight:720;font-size:.88rem;overflow-wrap:anywhere}.card-meta{display:block;font:600 .72rem/1.45 ui-monospace,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}.amount{font-weight:690;font-size:.85rem;white-space:nowrap}.action{min-height:44px;border:1px solid #4d5a46;border-radius:10px;padding:8px 13px;font-weight:750;background:var(--soft);color:var(--ink)}.action:hover:not(:disabled){background:#374431}.primary{background:var(--lime);color:var(--deep);border-color:var(--lime)}.primary:hover:not(:disabled){background:#e6ffac}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.qrcard{display:flex;align-items:center;gap:16px;margin-top:20px;padding:13px;background:var(--bg);border:1px solid var(--line);border-radius:14px}.qrcard canvas{background:white;flex:none;width:min(43%,240px);height:auto;aspect-ratio:1;padding:0;image-rendering:pixelated}.qrcard h3{font-size:1rem;letter-spacing:-.02em;margin:4px 0}.note{margin-top:8px}.error{color:var(--warm);font-size:.85rem;margin-top:9px}.tag,.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;font-size:.72rem;font-weight:780;padding:3px 8px}.tag{color:var(--muted)}.pill.exact{color:var(--lime);border-color:#657649}.pill.near{color:var(--warm);border-color:#77553c}details{margin:11px 0 0}summary{cursor:pointer;min-height:40px;display:list-item;padding:9px 0;font-size:.89rem;color:var(--ink);font-weight:700}textarea{width:100%;min-height:90px;border:1px solid #586450;border-radius:9px;padding:9px;color:var(--ink);background:var(--bg);font-family:ui-monospace,monospace;font-size:.77rem;resize:vertical}.details-note{color:var(--muted);font-size:.81rem;margin-bottom:7px}.want{display:grid;gap:5px;padding:0;list-style:none;margin:0 0 12px}.want li{background:var(--soft);border-radius:9px;padding:7px 10px}.counter{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.results{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}.results article{display:grid;gap:3px;background:var(--soft);border-radius:11px;padding:10px;margin-top:6px}.results article header{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}.results .reason{font-size:.78rem;color:var(--warm)}.footer{margin-top:22px;display:flex;gap:8px 18px;flex-wrap:wrap;font-size:.82rem;color:var(--muted)}code{overflow-wrap:anywhere;color:#dee4d5}
+@media(max-width:730px){.shell{padding:0 15px 32px}.grid{grid-template-columns:1fr}.head{padding:31px 0 22px}.head h1{font-size:clamp(2.8rem,10vw,3.8rem)}.panel{padding:16px}.mast{height:60px}.qrcard{gap:12px}.qrcard .note{font-size:.77rem}}
+@media(prefers-color-scheme:light){:root{--bg:#f3f0e5;--surface:#fffdf7;--soft:#f3f4e9;--line:#cfd5c3;--ink:#1a2514;--muted:#495840;--lime:#305713;--deep:#f6ffea;--warm:#804217}.mark{color:var(--deep)}.primary:hover:not(:disabled){background:#294a10}.action:hover:not(:disabled):not(.primary){background:#e2e8d8}.pill.exact,.pill.near{border-color:var(--line)}code{color:var(--muted)}}
+</style>
+</head>
+<body>
+<a href="index.html" style="position:relative;z-index:1;display:block;padding:8px 16px;background:#16161d;color:#ffd34c;font:700 12px system-ui;text-decoration:none">← Compare designs · Rarebox Lab</a>
+<main class="shell">
+<header class="mast"><div class="logo"><span class="mark" aria-hidden="true">✦</span> rarebox lab</div><p class="cap demo">Synthetic event demo</p></header>
+<div class="head"><p class="eyebrow">Trade table / 01</p><h1>Find your chase.</h1><p>Scan a booth’s public stock to see what’s on your wantlist. The booth shares its cards. You keep your list.</p></div>
+<div class="grid" aria-label="Two sides of a trade table">
+<section class="panel" aria-labelledby="vendor-title">
+<p class="eyebrow">01 / Vendor</p><h2 id="vendor-title">Publish a booth card</h2><p class="sub">Choose the sample stock you’re comfortable showing. Unselected rows do not go into the QR.</p>
+<fieldset class="inventory-field"><legend class="cap">North Star Cards · Booth B12</legend><ul id="roster" class="roster"></ul></fieldset>
+<div class="actions"><button id="generate" class="action primary">Generate stock QR</button><button id="copy" class="action">Copy public manifest</button></div>
+<p id="vendor-status" class="note" role="status"></p>
+<div id="qrcard" class="qrcard">
+<canvas id="qr" width="256" height="256" role="img" aria-label="QR encoding public vendor stock"></canvas>
+<div><p class="cap">Scan to read</p><h3>Public stock only</h3><p class="note">This QR holds the stock text itself, not a link or a tracking token.</p></div>
+</div>
+<details><summary>Inspect the public manifest</summary><label for="public" class="details-note">Portable stock JSON. No account or special link needed.</label><textarea id="public" readonly spellcheck="false"></textarea></details>
+</section>
+<section class="panel" aria-labelledby="collector-title">
+<p class="eyebrow">02 / Collector</p><h2 id="collector-title">Match on this device</h2><p class="sub">Your sample wantlist stays in this page. Nothing is sent to the vendor or saved when you leave.</p>
+<details open><summary>View private sample wantlist</summary><ul id="want" class="want"></ul></details>
+<div class="actions"><button id="scan" class="action primary">Simulate QR scan</button><button id="paste-toggle" class="action" aria-controls="paste" aria-expanded="false">Paste manifest</button></div>
+<p class="note">The demo scanner reads the generated stock text. No camera permission.</p>
+<form id="paste" hidden>
+<div class="actions"><label for="incoming" class="details-note">Paste stock JSON from a scanner or another device.</label><textarea id="incoming" placeholder='{"schema":"rarebox.stock/v1", ...}' maxlength="3000" spellcheck="false"></textarea><button class="action" type="submit">Match pasted stock</button></div>
+</form>
+<p id="error" class="error" role="alert" hidden></p>
+<div id="results" class="results" aria-live="polite" aria-atomic="true"><p class="note">Exact matches compare game, release set, card number, language, and printing.</p></div>
+</section>
+</div>
+<footer class="footer"><span>No account · No uploads · No camera</span><span>Illustrative prices and availability only.</span><span>Open payload: <code>rarebox.stock/v1</code></span></footer>
+</main>
+<script src="qr-1.js"></script>
+<script src="qr-2.js"></script>
+</body>
+</html>
