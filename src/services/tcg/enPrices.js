@@ -45,6 +45,7 @@ function toDurable(asset) {
 function normalizeAsset(raw) {
   const asset = { stamp: raw.stamp ?? null, prices: raw.prices }
   if (raw.schema === 2 && raw.variants && typeof raw.variants === 'object') {
+    asset.schema = 2 // keep the discriminator through IndexedDB round-trips
     asset.variants = raw.variants
   }
   return asset

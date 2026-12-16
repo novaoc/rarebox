@@ -53,3 +53,22 @@ assert.equal(await matchImportedEnglishCard('Mega Charizard X ex', '125', {}), n
 assert.equal(await matchImportedEnglishCard('Mega Charizard X ex', '125', { name: 'Wrong set' }), null)
 assert.equal(await matchImportedEnglishCard('Mega Charizard X ex', 'TG125', { id: 'me2' }), null, 'keep collector number prefixes')
 console.log('PASS exact imported identity without guessing a printing or set')
+
+// Reload the service with an empty memory cache and an offline network.
+// This catches a missing schema discriminator in the persisted v2 asset.
+const { default: db } = await import('../../src/db.js')
+let saved
+db.state.put = async row => { saved = structuredClone(row) }
+db.state.get = async key => saved?.key === key ? saved : undefined
+const online = await import('../../src/services/tcg/enPrices.js?online')
+await online.getEnPriceAsset()
+globalThis.fetch = async () => { throw new Error('offline') }
+const offline = await import('../../src/services/tcg/enPrices.js?offline')
+const restored = await offline.getEnPriceAsset()
+assert.equal(restored.schema, 2)
+assert.deepEqual(restored.variants, asset.variants)
+const cachedCard = offline.attachExactEnPrices(rows[0], restored)
+assert.equal(getRefreshMarketPrice(cachedCard, 'reverseHolofoil', Date.parse('2026-12-16T19:00:00Z')), 0)
+assert.equal(getRefreshMarketPrice(cachedCard, 'normal', Date.parse('2026-12-16T19:00:00Z')), null)
+assert.equal(getRefreshMarketPrice(cachedCard, 'holofoil', Date.parse('2026-12-18T19:00:00Z')), null)
+console.log('PASS offline price cache keeps exact printings and still rejects stale and asking-only quotes')

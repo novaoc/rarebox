@@ -72,9 +72,22 @@ export function resolveHistoryKey(ref) {
     return { game, setKey: String(ref.setId), cardKey: normNumber(ref.number) }
   }
   if (game === 'one-piece') {
-    const num = String(ref.number || ref.cardId || '').split('#')[0]
-    if (!ref.setId || !num) return null
-    return { game, setKey: String(ref.setId).toUpperCase(), cardKey: num.split('/')[0].trim().toUpperCase() }
+    // Printed numbers are shared by ordinary, manga, parallel and other
+    // printings. Preserve the exact suffix carried by browse and shelf IDs.
+    // The archive currently covers English One Piece only.
+    if (!ref.setId || ref.lang === 'ja' || ref._lang === 'ja') return null
+    const [num, numberVariant] = String(ref.number || ref.cardId || '').split('#')
+    const [id, idVariant] = String(ref.cardId || '').split('#')
+    const base = num.split('/')[0].trim().toUpperCase()
+    if (!base || (idVariant && id.trim().toUpperCase() !== base)) return null
+    const slug = value => {
+      const key = String(value || '').trim().toLowerCase().replace(/\s+/g, '-')
+      return key === 'spr' ? 'sp' : key
+    }
+    if (numberVariant && idVariant && slug(numberVariant) !== slug(idVariant)) return null
+    const variant = slug(idVariant || numberVariant)
+    const cardKey = variant ? `${base}#${variant}` : base
+    return { game, setKey: String(ref.setId).toUpperCase(), cardKey }
   }
   if (game === 'riftbound') {
     if (!ref.setId || !ref.tcgplayerId) return null
