@@ -10,7 +10,7 @@
 // legacy callers) or a ref object:
 //   { game, setId, setName, number, cardId, lang, tcgplayerId }
 
-import db from '../db'
+import db from '../db.js'
 
 const HIST_BASE = 'https://raw.githubusercontent.com/novaoc/rarebox-price-history/main/data'
 const LEGACY_BASE = 'https://raw.githubusercontent.com/tcgdex/price-history/master/en'
@@ -169,12 +169,14 @@ export async function fetchPriceHistory(ref) {
   if (!k) return null
 
   const variants = {}
+  const sources = {}
   const setFile = await fetchSetHistory(k.game, k.setKey)
   const card = setFile && !setFile.__miss ? setFile.cards?.[k.cardKey] : null
   if (card) {
     for (const [sub, pts] of Object.entries(card)) {
       const key = camelKey(sub)
       variants[key] = pts.map(([d, p]) => ({ date: dayToDate(d), price: p }))
+      if (pts.length) sources[key] = 'rarebox'
     }
   }
 
@@ -185,20 +187,31 @@ export async function fetchPriceHistory(ref) {
       for (const [vk, pts] of Object.entries(legacy)) {
         const cur = variants[vk]
         if (!cur || !cur.length) {
-          if (!variants[vk]) variants[vk] = pts
+          if (pts.length) {
+            variants[vk] = pts
+            sources[vk] = 'tcgdex'
+          }
           continue
         }
         const firstNew = cur[0].date
         const older = pts.filter(p => p.date < firstNew)
-        if (older.length) variants[vk] = [...older, ...cur]
+        if (older.length) {
+          variants[vk] = [...older, ...cur]
+          sources[vk] = 'mixed'
+        }
       }
     }
   }
 
-  return Object.keys(variants).length ? { variants } : null
+  return Object.keys(variants).length ? { variants, sources } : null
 }
 
 // ── Chart helpers (API unchanged for existing callers) ─────────────────────
+
+/** The public history chart uses recorded points only, without shelf values. */
+export function buildRecordedChartSeries(historyData, variantKey = null) {
+  return buildChartSeries(historyData, null, variantKey)
+}
 
 export function buildChartSeries(historyData, currentPrice, variantKey = null) {
   const available = historyData?.variants ? Object.keys(historyData.variants) : []

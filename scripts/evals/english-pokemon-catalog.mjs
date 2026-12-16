@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+const sid = 'me2'
+const stamp = '2026-12-15T20:10:36+0000'
+const asset = { schema: 2, stamp, prices: { 'me2-125': 536.48, 'me2-126': 3 },
+  variants: { 'me2-125': { holofoil: {market:536.48}, reverseHolofoil: {market:0}, normal:{mid:20} }, 'me2-126': { normal: {market:3} } } }
+const rows = [
+  { id: 'me2-125', name: 'Mega Charizard X ex', number: '125', set: { id: sid, name: 'Phantasmal Flames' } },
+  { id: 'me2-126', name: 'Other Card', number: '126', set: { id: sid, name: 'Phantasmal Flames' } },
+]
+const index = { cards: rows.map(c => ['pokemon', sid, c.number, c.name, c.id]) }
+let setLoads=0
+let assetLoads=0
+globalThis.fetch = async input => {
+  const url=String(input)
+  assert.ok(!url.includes('api.pokemontcg.io'), 'primary paths must not call the retired API')
+  if (url === '/name-index.json') return { ok:true, json:async()=>index }
+  if (url === '/en-prices.json') {
+    assetLoads++
+    return { ok:true, json:async()=>asset }
+  }
+  if (url.endsWith('/catalog/pokemon/sets/me2.json')) {
+    setLoads++
+    return { ok:true, json:async()=>rows }
+  }
+  throw new Error(url)
+}
+
+const { searchCards, getCardsBySet, getCard, getRefreshMarketPrice, getAllVariants } =
+  await import('../../src/services/pokemonApi.js')
+const [found, browse, existing] = await Promise.all([
+  searchCards('mega charizard'), getCardsBySet('me2', 1, 1), getCard('me2-125')
+])
+assert.equal(found.totalCount, 1)
+assert.equal(found.data[0].id, 'me2-125')
+assert.equal(browse.totalCount, 2)
+assert.equal(browse.data[0].id, 'me2-125')
+assert.equal(existing.id, 'me2-125')
+assert.equal(setLoads, 1, 'reuse one set request')
+assert.equal(assetLoads, 1, 'reuse one spot asset request')
+assert.deepEqual(getAllVariants(existing).map(x => [x.key,x.market]),
+  [['normal',null],['holofoil',536.48],['reverseHolofoil',0]])
+assert.equal(getRefreshMarketPrice(existing,'reverseHolofoil', Date.parse('2026-12-16T19:00:00Z')), 0)
+assert.equal(getRefreshMarketPrice(existing,'normal', Date.parse('2026-12-16T19:00:00Z')), null)
+assert.equal(getRefreshMarketPrice(existing,'holofoil', Date.parse('2026-12-18T19:00:00Z')), null)
+console.log('PASS Pokémon search, browse, and printing-specific price refresh with the old API blocked')

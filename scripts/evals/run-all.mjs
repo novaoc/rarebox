@@ -20,6 +20,8 @@ const evals = [
   'scripts/evals/jp-secret-heal.mjs',
   'scripts/evals/en-extras.mjs',
   'scripts/evals/dataset-fallback.mjs',
+  'scripts/evals/recorded-price-chart.mjs',
+  'scripts/evals/english-pokemon-catalog.mjs',
   ['python3', 'scripts/evals/pricecharting_full_grades.py'],
 ]
 

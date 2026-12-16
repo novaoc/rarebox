@@ -141,7 +141,8 @@
 <script setup>
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
-import { getMarketPrice } from '../services/pokemonApi'
+import { getMarketPrice, getSets } from '../services/pokemonApi'
+import { searchEnglishCatalog } from '../services/englishPokemonCatalog.js'
 import { getEnPriceMap, enrichPokemonCard } from '../services/tcg/enPrices'
 
 const props = defineProps({
@@ -229,6 +230,26 @@ async function lookupCard(entry) {
   }
 
   if (cache.has(q)) return cache.get(q)
+
+  try {
+    let filters = { pageSize: 1, exactName: true }
+    let query = entry.name
+    if (entry.setCode && entry.number) {
+      const code = entry.setCode.toLowerCase()
+      const sets = await getSets()
+      const setIds = sets.some(s => s.id === code) ? [code]
+        : sets.filter(s => s.ptcgoCode?.toLowerCase() === code).map(s => s.id)
+      // Shared set codes (e.g. Classic Collection) need the printed name too.
+      if (!setIds.length) throw new Error('unknown set code')
+      filters = { pageSize: 1, setIds, number: entry.number, exactName: setIds.length > 1 }
+      if (setIds.length === 1) query = ''
+    }
+    const card = (await searchEnglishCatalog(query, filters)).data[0]
+    if (card) {
+      cache.set(q, card)
+      return card
+    }
+  } catch { /* legacy fallback while still available */ }
 
   try {
     const res = await fetch(`${BASE}?q=${encodeURIComponent(q)}&pageSize=1`, { signal: AbortSignal.timeout(15000) })

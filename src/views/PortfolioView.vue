@@ -591,7 +591,7 @@ import { tokenMatch } from '../utils/search.js'
 import { useRoute, useRouter } from 'vue-router'
 import { usePortfolioStore } from '../stores/portfolio'
 import { exportPortfolioToExcel } from '../utils/excel'
-import { getCard, getMarketPrice, formatVariantLabel } from '../services/pokemonApi'
+import { getCard, getMarketPrice, getRefreshMarketPrice, formatVariantLabel } from '../services/pokemonApi'
 // (master-set helpers from pokemonApi/providers/cardCache imported below)
 import { fetchPrice } from '../services/priceServer'
 import { itemHistoryRef } from '../services/priceHistory'
@@ -1333,8 +1333,7 @@ async function refreshPrices() {
       mapPool(cardItems.filter(i => !store.isJPCard(i)), REFRESH_CONCURRENCY, async item => {
         try {
           const card = await getCard(item.cardId, item._lang)
-          const priceResult = getMarketPrice(card, item.priceVariant)
-          const price = priceResult?.price ?? priceResult
+          const price = getRefreshMarketPrice(card, item.priceVariant)
           // Price when valid + backfill of missing images/set/name — the
           // fetched card has them, so faceless items heal on refresh
           const updates = refreshUpdates(item, card, price)

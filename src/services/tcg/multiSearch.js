@@ -8,7 +8,7 @@
 
 import { searchCache, isGameCached } from './cardCache.js'
 import { getProvider, getOpPriceMap, opPriceFor, opVariantSlug, getYgoPriceMap, ygoPriceFor } from './providers.js'
-import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from './enPrices.js'
+import { getCard, searchCards } from '../pokemonApi.js'
 import { tokenMatch } from '../../utils/search.js'
 
 const TIMEOUT = 8000
@@ -29,23 +29,9 @@ function num(v) {
 }
 
 // ── Pokémon ─────────────────────────────────────────────────────────────────
-// Live pokemontcg.io results, with missing tcgplayer.prices (me2pt5 and later
-// sets) filled from the static TCGplayer fallback asset — live prices always
-// win, so old sets are untouched. Keeps `_raw` enriched for the synchronous
-// getMarketPrice consumers (AddItemModal, SearchView, deck import).
-async function enrichPokemonResults(raw) {
-  if (!Array.isArray(raw) || raw.length === 0) return raw
-  if (raw.every(c => hasLivePrices(c?.tcgplayer))) return raw
-  const priceMap = await getEnPriceMap()
-  for (const c of raw) enrichPokemonCard(c, priceMap)
-  return raw
-}
-
 async function searchPokemon(query, page, pageSize) {
-  const term = query.replace(/\s+/g, '*')
-  const url = `https://api.pokemontcg.io/v2/cards?q=name:${encodeURIComponent(term)}*&page=${page}&pageSize=${pageSize}&orderBy=-set.releaseDate&select=id,name,number,set,supertype,rarity,tcgplayer,images`
-  const d = await fetchJson(url)
-  const raw = await enrichPokemonResults(d.data || [])
+  const d = await searchCards(query, page, pageSize)
+  const raw = d.data || []
   return {
     cards: raw.map(c => ({
       id: c.id,
@@ -433,20 +419,12 @@ async function searchYugioh(query) {
 // ── Card resolve (for deck price refresh) ─────────────────────────────────────
 
 async function resolvePokemonCard(cardId) {
-  const url = `https://api.pokemontcg.io/v2/cards/${encodeURIComponent(cardId)}`
-  const d = await fetchJson(url)
-  if (!d.data) return null
-  await enrichPokemonResults([d.data])
+  const c = await getCard(cardId)
+  if (!c) return null
   return {
-    id: d.data.id,
-    name: d.data.name,
-    number: d.data.number || '',
-    set: d.data.set?.name || '',
-    image: d.data.images?.small || '',
-    price: extractPokemonPrice(d.data),
-    rarity: d.data.rarity || '',
-    game: 'pokemon',
-    _raw: d.data,
+    id: c.id, name: c.name, number: c.number || '', set: c.set?.name || '',
+    image: c.images?.small || '', price: extractPokemonPrice(c), rarity: c.rarity || '',
+    game: 'pokemon', _raw: c,
   }
 }
 

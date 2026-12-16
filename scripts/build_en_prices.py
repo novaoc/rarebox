@@ -42,6 +42,7 @@ Same tcgcsv etiquette as the other build scripts: CI-only, custom UA,
 """
 
 import json
+import math
 import re
 import sys
 import time
@@ -60,6 +61,21 @@ HEADERS = {
 }
 
 # tcgcsv subTypeName (lowercased) in the app's getMarketPrice priority order
+# Keys already used by saved shelves. Do not synthesize a normal price from a
+# holo or silently assign a subtype the current card doesn't actually carry.
+VARIANT_KEYS = {
+    "normal": "normal",
+    "holofoil": "holofoil",
+    "reverse holofoil": "reverseHolofoil",
+    "1st edition normal": "1stEditionNormal",
+    "1st edition holofoil": "1stEditionHolofoil",
+    "unlimited normal": "unlimitedNormal",
+    "unlimited holofoil": "unlimitedHolofoil",
+    "shadowless normal": "shadowlessNormal",
+    "shadowless holofoil": "shadowlessHolofoil",
+}
+SCHEMA = 2
+
 VARIANT_PRIORITY = [
     "holofoil",
     "1st edition holofoil",
@@ -157,7 +173,8 @@ def main() -> int:
     stamp = fetch("https://tcgcsv.com/last-updated.txt").strip()
     if OUT.exists():
         try:
-            if json.loads(OUT.read_text()).get("stamp") == stamp:
+            asset = json.loads(OUT.read_text())
+            if asset.get("stamp") == stamp and asset.get("schema") == SCHEMA:
                 print(f"up to date ({stamp}), nothing to do")
                 return 0
         except (ValueError, OSError):
@@ -175,6 +192,7 @@ def main() -> int:
     print(f"{len(groups)} English Pokemon groups")
 
     prices: dict[str, float] = {}
+    variants: dict[str, dict] = {}
     covered: dict[str, int] = {}
     skipped = []
     failed = []
@@ -202,12 +220,22 @@ def main() -> int:
             continue
 
         by_pid: dict[int, dict] = {}
+        variants_by_pid: dict[int, dict] = {}
         for r in rows:
             p = r.get("marketPrice")
             if p is None:
                 p = r.get("midPrice")
             cur = by_pid.setdefault(r["productId"], {})
-            cur[(r.get("subTypeName") or "Normal").lower()] = p
+            subtype = (r.get("subTypeName") or "Normal").strip().lower()
+            cur[subtype] = p
+            key = VARIANT_KEYS.get(subtype)
+            if key:
+                actual = {out: round(float(r[field]), 2) for out, field in
+                          (("market", "marketPrice"), ("mid", "midPrice"))
+                          if isinstance(r.get(field), (int, float))
+                          and math.isfinite(r[field]) and r[field] >= 0}
+                if actual:
+                    variants_by_pid.setdefault(r["productId"], {})[key] = actual
 
         # Two passes: base products claim their Number first; parenthesized
         # products fill only Numbers that have NO base product. This keeps
@@ -231,6 +259,9 @@ def main() -> int:
                 key = card_key(set_id, number)
                 if key not in prices:
                     prices[key] = round(float(price), 2)
+                    exact = variants_by_pid.get(p["productId"])
+                    if exact:
+                        variants[key] = exact
                     covered[set_id] = covered.get(set_id, 0) + 1
         time.sleep(0.1)  # tcgcsv asks for ~10 req/s max
 
@@ -254,7 +285,7 @@ def main() -> int:
     if bad:
         return 1
     pending = OUT.with_suffix(".json.tmp")
-    pending.write_text(json.dumps({"stamp": stamp, "prices": prices}, separators=(",", ":")))
+    pending.write_text(json.dumps({"schema": SCHEMA, "stamp": stamp, "prices": prices, "variants": variants}, separators=(",", ":")))
     pending.replace(OUT)
     print(f"wrote {OUT.name}: {len(prices)} priced cards "
       f"({OUT.stat().st_size // 1024}KB, stamp {stamp})")

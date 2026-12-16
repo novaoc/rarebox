@@ -390,7 +390,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
-import { getCard, getMarketPrice, getSets } from '../services/pokemonApi'
+import { getCard, getMarketPrice, getRefreshMarketPrice, getSets } from '../services/pokemonApi'
 import { getPrice as getTcgPrice } from '../services/priceFeedService'
 import { checkAlerts, notifyTriggered } from '../utils/alerts'
 import { refreshUpdates } from '../utils/refreshHeal'
@@ -781,8 +781,7 @@ async function refreshAllPrices() {
     if (!store.isPriceStale(item) && !faceless(item)) continue // 24h staleness window — was refetching everything every visit
     try {
       const card = await getCard(item.cardId, item._lang)
-      const result = getMarketPrice(card, item.priceVariant)
-      const price = result?.price ?? result
+      const price = getRefreshMarketPrice(card, item.priceVariant)
       const updates = refreshUpdates(item, card, price)
       if (updates) store.updateItem(item.portfolioId, item.id, updates)
     } catch (e) {

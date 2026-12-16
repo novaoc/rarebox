@@ -1,6 +1,7 @@
 import db from '../db.js'
 import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from './tcg/enPrices.js'
 import { dsPokemonSets, dsPokemonSetCards, dsJapaneseSetCards, dsCardById } from './datasetFallback.js'
+import { englishCardById, englishCardsWithPrices, englishCatalogSetList, englishSetCards, searchEnglishCatalog } from './englishPokemonCatalog.js'
 const BASE_URL = 'https://api.pokemontcg.io/v2'
 
 const cache = new Map()
@@ -80,13 +81,15 @@ function toDurableUrl(url, data) {
 }
 
 export async function searchCards(query, page = 1, pageSize = 20) {
-  // Replace spaces with * wildcards so "mega charizard" → "mega*charizard"
-  const term = query.replace(/\s+/g, '*')
-  const encoded = encodeURIComponent(term)
-  const url = `${BASE_URL}/cards?q=name:${encoded}*&page=${page}&pageSize=${pageSize}&orderBy=-set.releaseDate&select=id,name,number,set,supertype,rarity,tcgplayer,images`
-  const data = await fetchWithCache(url, { durable: false })
-  await enrichEnCards(data?.data)
-  return data
+  try {
+    return await searchEnglishCatalog(query, { page, pageSize })
+  } catch {
+    const term = query.replace(/\s+/g, '*')
+    const url = `${BASE_URL}/cards?q=name:${encodeURIComponent(term)}*&page=${page}&pageSize=${pageSize}&orderBy=-set.releaseDate&select=id,name,number,set,supertype,rarity,tcgplayer,images`
+    const data = await fetchWithCache(url, { durable: false })
+    await enrichEnCards(data?.data)
+    return data
+  }
 }
 
 export async function getCard(id, lang = null) {
@@ -102,6 +105,7 @@ export async function getCard(id, lang = null) {
     if (card) return card
     throw new Error('extra card not in supplement')
   }
+  try { return await englishCardById(id) } catch { /* last-resort legacy cache/API */ }
   const url = `${BASE_URL}/cards/${id}`
   let data
   try {
@@ -137,13 +141,13 @@ export async function getSets() {
   const url = `${BASE_URL}/sets?orderBy=-releaseDate&select=id,name,series,ptcgoCode,total,printedTotal,releaseDate,images`
   let sets
   try {
-    sets = (await fetchWithCache(url)).data
+    sets = await englishCatalogSetList(dsPokemonSets)
   } catch (e) {
     // stale localStorage beats an error; the dataset snapshot beats both
     try {
       if (cached) return JSON.parse(cached)
     } catch { /* corrupt — try the dataset */ }
-    sets = await dsPokemonSets().catch(() => null)
+    sets = (await fetchWithCache(url)).data
     if (!sets) throw e
   }
   localStorage.setItem(LS_KEY, JSON.stringify(sets))
@@ -152,6 +156,11 @@ export async function getSets() {
 }
 
 export async function getCardsBySet(setId, page = 1, pageSize = 36) {
+  try {
+    const all = await englishSetCards(setId)
+    const start = (page - 1) * pageSize
+    return { data: await englishCardsWithPrices(all.slice(start, start + pageSize)), totalCount: all.length }
+  } catch { /* try the legacy source or a cached result */ }
   // orderBy=id, NOT number: the API's number sort is unstable across pages —
   // page 2 of a >250-card set overlaps page 1 and silently drops the tail
   // (verified on me2pt5: number→250 unique of 295, id→295). Ids embed the
@@ -190,6 +199,7 @@ export function getMarketPrice(card, variantKey = null) {
   if (!prices) return null
   const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
+  if (variantKey && card._exactEnPrices && !prices[variantKey]) return null
   if (variantKey && prices[variantKey]) {
     return num(prices[variantKey].market) ?? num(prices[variantKey].mid)
   }
@@ -208,6 +218,27 @@ export function getMarketPrice(card, variantKey = null) {
     if (p != null) return { price: p, variant: key }
   }
   return null
+}
+
+// Never give a stale bundled observation a new shelf-refresh timestamp.
+export function getRefreshMarketPrice(card, variantKey = null, now = Date.now()) {
+  if (card?._exactEnPrices) {
+    const observed = Date.parse(card._priceStamp)
+    if (!Number.isFinite(observed) || observed > now || now - observed > 36 * 60 * 60 * 1000) return null
+    const prices = card.tcgplayer?.prices || {}
+    // A median asking price is useful for display, but must not replace
+    // an existing market quote as if it came from completed sales.
+    if (variantKey) return prices[variantKey]?.market ?? null
+    const marketOnly = Object.fromEntries(Object.entries(prices)
+      .filter(([, v]) => v.market != null)
+      .map(([key, v]) => [key, { market: v.market }]))
+    return getMarketPrice({ tcgplayer: { prices: marketOnly } })?.price ?? null
+  } else if (card?._dataset && !card._lang) {
+    // A v1 scalar fallback has no known printing or observation on the card.
+    return null
+  }
+  const r = getMarketPrice(card, variantKey)
+  return typeof r === 'number' ? r : r?.price ?? null
 }
 
 export function getAllVariants(card) {

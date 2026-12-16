@@ -23,6 +23,7 @@ import { searchSealed } from '../services/sealedIndex'
 import { searchJapanese } from '../services/jpSearch'
 import { searchEnExtras } from '../services/enExtras'
 import { getSets as getPokemonSets, getJapaneseSets, JP_EN_NAMES, getMarketPrice } from '../services/pokemonApi'
+import { searchEnglishCatalog } from '../services/englishPokemonCatalog.js'
 import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from '../services/tcg/enPrices'
 import { getProvider } from '../services/tcg/providers'
 
@@ -391,18 +392,23 @@ async function searchPokemonInSets(text, setIds, pageSize, number = null) {
   if (setIds?.length) clauses.push('(' + setIds.map(id => `set.id:${id}`).join(' OR ') + ')')
   if (number) clauses.push(`number:${String(number).replace(/[^0-9a-zA-Z]/g, '')}`)
   if (!clauses.length) return []
-  const url = `https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(clauses.join(' '))}&page=1&pageSize=${pageSize}&orderBy=id&select=id,name,number,set,rarity,tcgplayer,images`
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
-  if (!res.ok) throw new Error(`http_${res.status}`)
-  const d = await res.json()
-  const raw = d.data || []
-  // Shared EN fallback (services/tcg/enPrices.js): exact new-set/code/number
-  // searches hit me2pt5+ cards that arrive URL-only — fill from the static
-  // asset (a strict no-op for live-priced cards), then read the price
-  // through getMarketPrice's canonical priority. No fuzzy price matching.
-  if (raw.length && !raw.every(c => hasLivePrices(c?.tcgplayer))) {
-    const priceMap = await getEnPriceMap()
-    for (const c of raw) enrichPokemonCard(c, priceMap)
+  let raw
+  try {
+    raw = (await searchEnglishCatalog(safe, { setIds, pageSize, number })).data
+  } catch {
+    const url = `https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(clauses.join(' '))}&page=1&pageSize=${pageSize}&orderBy=id&select=id,name,number,set,rarity,tcgplayer,images`
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
+    if (!res.ok) throw new Error(`http_${res.status}`)
+    const d = await res.json()
+    raw = d.data || []
+    // Shared EN fallback (services/tcg/enPrices.js): exact new-set/code/number
+    // searches hit me2pt5+ cards that arrive URL-only — fill from the static
+    // asset (a strict no-op for live-priced cards), then read the price
+    // through getMarketPrice's canonical priority. No fuzzy price matching.
+    if (raw.length && !raw.every(c => hasLivePrices(c?.tcgplayer))) {
+      const priceMap = await getEnPriceMap()
+      for (const c of raw) enrichPokemonCard(c, priceMap)
+    }
   }
   return raw.map(c => ({
     id: c.id,
