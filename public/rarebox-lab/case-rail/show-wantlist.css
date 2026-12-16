@@ -1,0 +1,45 @@
+[data-view="show"] .wantlist-jump {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 750;
+}
+[data-view="show"] #wantlist-choice { width: 100%; text-overflow: ellipsis; }
+[data-view="show"] #wantlist-add:disabled { opacity: .65; cursor: default; }
+[data-view="show"] .wantlist-cards {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+[data-view="show"] .wantlist-cards:empty { display: none; }
+[data-view="show"] .wantlist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+[data-view="show"] .wantlist-identity,
+[data-view="show"] .match-identity { min-width: 0; overflow-wrap: anywhere; }
+[data-view="show"] .wantlist-identity small { display: block; }
+[data-view="show"] .match-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  justify-self: start;
+  cursor: pointer;
+}
+[data-view="show"] .match-filter input {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+[data-view="show"] .match-row > b { text-align: end; white-space: nowrap; }

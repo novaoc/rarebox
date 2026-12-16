@@ -98,6 +98,15 @@ html[data-art-connectivity=offline] .card-art .art-placeholder{visibility:visibl
 .chart-price-axis span:first-child{top:19.57%}.chart-price-axis span:last-child{top:90.22%}
 .chart-axis{margin-top:5px;padding-inline-start:10ch;font-variant-numeric:tabular-nums}
 .chart-notes{display:grid;gap:3px}.chart-notes .caption{margin:0}
+.chart-movers{border-top:1px solid var(--line)}
+.chart-movers summary{cursor:pointer;padding:10px 0;font-size:.86rem;font-weight:700}
+.chart-movers .caption{margin:0 0 4px}
+.chart-mover-list{list-style:none;margin:0;padding:0}
+.chart-mover-list[hidden]{display:none}
+.chart-mover{border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 0;align-items:center;font-size:.86rem}
+.chart-mover strong,.chart-mover small{display:block;overflow-wrap:anywhere}
+.chart-mover small{color:var(--muted);font-variant-numeric:tabular-nums}
+.chart-mover-amount{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .chart-empty{display:none;position:absolute;inset:0;place-content:center;text-align:center;margin:0;padding:10px}
 #trend-chart[data-empty=true]~.chart-empty{display:grid}
 .detail-history{display:grid;gap:9px;min-width:0}

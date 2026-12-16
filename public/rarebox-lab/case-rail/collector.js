@@ -5,7 +5,6 @@
   const SHARED = 'rarebox_case_rail_public_demo_v1';
   const LOT = 'lot-ahri-origins-signature-en';
   const LISTING = 'listing-ahri-origins-signature-en';
-  const SAMPLE_TABLE = 'rarebox-demo:park-table';
   const USD = new Intl.NumberFormat('en-US', {style:'currency', currency:'USD'});
   const memory = {};
   const $ = (s) => document.querySelector(s);
@@ -166,7 +165,7 @@
     return points.map(([d,v])=>[(day(d)-first)*400/span,hi===lo?46:83-(v-lo)*65/(hi-lo)].map(n=>n.toFixed(1)).join(',')).join(' ');
   }
   function summarySeries(priced, range) {
-    if(!priced.length) return {covered:0,values:[]};
+    if(!priced.length) return {covered:0,values:[],contributions:[]};
     const rows=priced.map(l=>({l, data:new Map(pointsInRange(byId[l.card].history||[],range))}))
       .sort((a,b)=>b.data.size-a.data.size);
     let days=[], cohort=[];
@@ -177,13 +176,34 @@
       cohort.push(row);
     }
     const coveredCents=cohort.reduce((sum,{l})=>sum+l.quantity*byId[l.card].price,0);
-    return {covered:cohort.length,coveredCents,values:days.map(d=>[d,cohort.reduce((sum,row)=>sum+row.data.get(d)*row.l.quantity,0)])};
+    const values=days.map(d=>[d,cohort.reduce((sum,row)=>sum+row.data.get(d)*row.l.quantity,0)]);
+    const contributions=cohort.map(({l,data})=>{
+      const start=data.get(days[0]), end=data.get(days.at(-1));
+      return {l,start,end,change:(end-start)*l.quantity};
+    }).sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
+    return {covered:cohort.length,coveredCents,values,contributions};
+  }
+  const signedMoney = cents => (cents<0?'−':cents>0?'+':'')+money(Math.abs(cents));
+  function renderTrendMovers(contributions,span) {
+    const list=$('#trend-mover-list');
+    if(!list) return;
+    list.hidden=!contributions.length;
+    echo('trend-mover-note',contributions.length
+      ? span+' · Applies your current quantities to both archive dates. Price movement only, not past holdings or sales.'
+      : 'Not enough shared archive dates to show which holdings moved this chart.');
+    list.innerHTML=contributions.map(({l,start,end,change})=>{
+      const card=byId[l.card];
+      return '<li class="chart-mover">'+
+        '<div><strong>'+safe(card.name)+'</strong><small>'+safe(identity(card))+' · ×'+l.quantity+'</small>'+
+        '<small>'+money(start)+' to '+money(end)+' per copy</small></div>'+
+        '<span class="chart-mover-amount"><b>'+signedMoney(change)+'</b><small>Chart impact</small></span></li>';
+    }).join('');
   }
   function renderTrend(all) {
     const priced = all.filter(l => Number.isFinite(byId[l.card].price));
     const total=priced.reduce((n,l)=>n+l.quantity * byId[l.card].price,0);
     const range=selectedRange();
-    const {values:history,covered,coveredCents=0}=summarySeries(priced,range);
+    const {values:history,covered,coveredCents=0,contributions}=summarySeries(priced,range);
     const first=history[0], last=history.at(-1);
     const points=xy(history);
     $('#trend-fill').setAttribute('points',points?'0,92 '+points+' 400,92':'');
@@ -201,11 +221,12 @@
     const share=total>0?' · '+(100*coveredCents/total).toFixed(1)+'% of priced value':'';
     const delta=points ? last[1]-first[1] : 0;
     echo('collection-change',points
-      ? 'Archive change '+(delta<0?'−':delta>0?'+':'')+money(Math.abs(delta))+' · '+span(first[0],last[0])
+      ? 'Archive change '+signedMoney(delta)+' · '+span(first[0],last[0])
       : 'Archive change unavailable');
     echo('trend-coverage',points
       ? covered+' of '+all.length+' holdings'+share+' · '+history.length+' dates'
       : 'Not enough shared archive dates for this range.');
+    renderTrendMovers(points?contributions:[],points?span(first[0],last[0]):'');
     echo('chart-start',first?prettyDate(first[0]):'—');
     echo('chart-end',last?prettyDate(last[0]):'—');
     const archived=priced.filter(l=>byId[l.card].quoteType==='archive').length;
@@ -387,19 +408,6 @@
     addEventListener('pageshow',renderCollection);
     renderCollection();
   }
-  const wants=new Set(['eevee-first-en','ahri-sig-en']);
-  const sampleRows=[{card:'eevee-first-en',ask:1200},{card:'eevee-mirror-en',ask:1050},{card:'ahri-sig-en',ask:2700},{card:'luffy-std-en',ask:500},{card:'eevee-first-en',ask:1100,unverified:true}];
-  function renderMatches() {
-    const only=$('#matches-only').checked;
-    const matches=sampleRows.filter(x=>!x.unverified && wants.has(x.card));
-    const found=only?matches:sampleRows;
-    echo('match-heading',matches.length+' exact matches');
-    $('#match-list').innerHTML=found.map(x=>{
-      const c=byId[x.card], match=!x.unverified && wants.has(x.card);
-      return '<div class="match-row">'+(!x.unverified?art(c):'')+'<div><h3>'+safe(c.name)+'</h3><small>'+safe(x.unverified?[c.set,c.num,'Finish unspecified',c.lang].join(' · '):identity(c))+'</small>'+(match?'<div><span class="tag">On your list</span></div>':x.unverified?'<div><span class="tag">Possible · check finish</span></div>':'')+'</div><b>'+money(x.ask)+'<small class="demo-ask">Demo ask</small></b></div>';
-    }).join('');
-    syncArt();
-  }
   function startShow() {
     const date=$('#show-date');
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -425,22 +433,6 @@
       echo('show-zone','Scheduled in '+zone+'. Opens from Collection on the saved date.');
       echo('date-status', saved ? 'Show date saved in this browser.' : 'Storage unavailable. The date was kept for this view only.');
     });
-    $('#sample-qr').addEventListener('click',()=>{
-      $('#qr-input').value=SAMPLE_TABLE;
-      $('#qr-form').requestSubmit();
-    });
-    $('#qr-form').addEventListener('submit',e=>{
-      e.preventDefault();
-      if($('#qr-input').value.trim()!==SAMPLE_TABLE) {
-        $('#match-results').hidden=true;
-        echo('show-status','This prototype accepts only the sample table. Try “Use sample table.”');
-        return;
-      }
-      $('#match-results').hidden=false;
-      renderMatches();
-      echo('show-status','Sample table checked against your private demo wants.');
-    });
-    $('#matches-only').addEventListener('change',renderMatches);
   }
   syncArt();
   if(document.body.dataset.view==='collector')startCollector();

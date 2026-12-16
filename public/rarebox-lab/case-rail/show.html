@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="img-src 'self'; connect-src 'none'; form-action 'none'">
 <title>Show Mode · Rarebox Case Rail</title>
 <script>try{const t=localStorage.getItem('rarebox_case_rail_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="./collector.css">
+<link rel="stylesheet" href="./show-wantlist.css">
 <script src="./public-catalog.js" defer></script>
 <script src="./collector.js" defer></script>
+<script src="./show-wantlist.js" defer></script>
 </head>
 <body data-view="show">
 <a href="#main" class="skip">Skip to content</a>
@@ -30,16 +34,18 @@
 <div class="show-layout">
 <section class="panel stack" aria-labelledby="lookup-title">
 <div><p class="eyebrow">At a table</p><h2 id="lookup-title">Check against your wants</h2></div>
-<p class="muted">Paste a demo QR payload, or use the sample below. No camera or live booth lookup. Card art may load from public image hosts.</p>
+<p class="muted">Paste a demo QR payload or try the sample table. No camera or live booth lookup. Matching runs on this device.</p>
+<a class="wantlist-jump" href="#wantlist-title">Edit your demo wantlist ↓</a>
 <form id="qr-form" class="form-stack">
-<label>Sample QR payload<input id="qr-input" type="text" placeholder="rarebox-demo:park-table" autocomplete="off"></label>
+<label>Sample QR payload<input id="qr-input" type="text" placeholder="rarebox-demo:park-table" maxlength="128" autocomplete="off"></label>
 <div class="actions"><button type="submit" class="btn primary">Check this table</button><button type="button" class="btn" id="sample-qr">Use sample table</button></div>
 </form>
 <p id="show-status" class="status" role="status"></p>
 <div id="match-results" class="stack" hidden>
 <div class="divider"></div>
 <div><p class="eyebrow">Park Table · demo snapshot</p><h3 id="match-heading">On your wants</h3></div>
-<label><span>Show matches only</span><input type="checkbox" id="matches-only" checked></label>
+<label class="match-filter"><input type="checkbox" id="matches-only" checked><span>Show exact matches only</span></label>
+<p id="possible-note" class="muted" hidden></p>
 <div id="match-list" class="match-list"></div>
 </div>
 </section>
@@ -51,9 +57,19 @@
 </form>
 <p id="date-status" class="status" role="status"></p>
 <div class="divider"></div>
-<div><p class="eyebrow">On your list · private fixture</p><ul><li>Eevee · Scarlet & Violet—151 #133 · Normal · EN</li><li>Ahri, Nine-Tailed Fox · Origins #303* · Signature · EN</li></ul></div>
+<section class="stack" aria-labelledby="wantlist-title">
+<div><p class="eyebrow">Preview only</p><h2 id="wantlist-title" tabindex="-1">Your demo wantlist</h2></div>
+<p class="muted">Start with two sample cards, or pick your own exact printings. This list stays in this browser and is separate from your real collection and wantlist.</p>
+<form id="wantlist-form" class="form-stack">
+<label>Exact printing<select id="wantlist-choice" required><option value="">Choose a printing</option></select></label>
+<button class="btn" id="wantlist-add" type="submit" disabled>Add to demo wantlist</button>
+</form>
+<p id="wantlist-status" class="status" role="status"></p>
+<ul id="wantlist-cards" class="wantlist-cards" aria-label="Selected demo printings"></ul>
+<p id="wantlist-empty" class="muted" hidden>No cards on your demo wantlist yet.</p>
+</section>
 </aside>
 </div>
-<p class="footer-note muted"><small>Case Rail review. Real printing identities; the table, asks and private wants are demo data only. Show Mode never lists, reserves or sells your collection.</small></p>
+<p class="footer-note muted"><small>Case Rail review. The printing identities are real; the table, asking prices and wantlist are for this demo. Card images are placeholders here so your matches don’t go to public image hosts. Show Mode never lists, reserves or sells your collection.</small></p>
 </main>
 </body></html>
