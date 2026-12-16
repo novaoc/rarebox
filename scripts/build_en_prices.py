@@ -21,7 +21,7 @@ matching, no release-date cutoff), from three maintained sources:
   1. history: rarebox-price-history `maps/groups.json` — the daily-maintained
      tcgcsv groupId → pokemontcg set id map that repo's ingest already uses
      (covers groups whose abbreviation disagrees with ptcgoCode).
-  2. live: pokemontcg.io's own set list — its `ptcgoCode` equals tcgcsv's
+  2. static: the upstream compatibility set list — its `ptcgoCode` equals tcgcsv's
      group abbreviation for modern sets (ASC → me2pt5, POR → me3,
      CRI → me4, BLK → zsv10pt5, …), normalized uppercase-alphanumeric.
 Precedence explicit > history (groupId-exact) > ptcgo; conflicts are logged.
@@ -50,7 +50,7 @@ from pathlib import Path
 
 TCGCSV = "https://tcgcsv.com/tcgplayer"
 EN_CATEGORY = 3  # "Pokemon" (English) on tcgcsv
-PKM_SETS = "https://api.pokemontcg.io/v2/sets?select=id,name,ptcgoCode,releaseDate&orderBy=-releaseDate&pageSize=250"
+PKM_SETS = "https://raw.githubusercontent.com/PokemonTCG/pokemon-tcg-data/master/sets/en.json"
 HIST_GROUPS = "https://raw.githubusercontent.com/novaoc/rarebox-price-history/main/maps/groups.json"
 OUT = Path(__file__).resolve().parent.parent / "public" / "en-prices.json"
 
@@ -75,18 +75,21 @@ VARIANT_PRIORITY = [
 # maps the group (the join self-heals). Verified 2026-07-18:
 #   24688 "Pitch Black" (tcgcsv abbrev ME05) → me5; pokemontcg
 #   ptcgoCode is PBL, so the ptcgo join can't match ME05.
-EXPLICIT_GROUPS = {"24688": "me5"}
+EXPLICIT_GROUPS = {
+    "24688": "me5",
+    "24722": "me55",   # 30th Celebration; shares abbreviation 30C with Classic
+    "24837": "me55c",  # 30th Celebration: Classic Collection
+}
 
 # Known-broken sets the join must cover (CI tripwire, not mapping logic —
 # mapping above is fully data-driven / explicit). me5 is covered by the
 # explicit override above and is now required coverage.
-REQUIRED_SETS = {"me2pt5": 100, "me3": 100, "me4": 100, "me5": 50}
-WARN_SETS = {}
+REQUIRED_SETS = {"me2pt5": 100, "me3": 100, "me4": 100, "me5": 50, "me55": 100, "me55c": 20, "me6": 80}
+MIN_PRICED_CARDS = 10000
 
 
 def fetch(url: str, timeout: int = 30, retries: int = 2):
-    """Small retry with backoff — pokemontcg.io set queries routinely take
-    30s+ and transient 5xx/429s should not fail a daily CI run."""
+    """Retry transient upstream failures with bounded backoff."""
     req = urllib.request.Request(url, headers=HEADERS)
     for attempt in range(retries + 1):
         try:
@@ -118,9 +121,9 @@ def card_key(set_id: str, number: str) -> str:
 
 
 def ptcgo_join(sets: list) -> dict:
-    """normalized ptcgoCode → pokemontcg set id (live mapping)."""
+    """Keep the old API's newest-first ordering for compatibility."""
     out = {}
-    for s in sets:
+    for s in sorted(sets, key=lambda row: row.get("releaseDate") or "", reverse=True):
         code = norm_code(s.get("ptcgoCode"))
         if not code:
             continue
@@ -130,6 +133,11 @@ def ptcgo_join(sets: list) -> dict:
             continue
         out[code] = s["id"]
     return out
+
+
+def load_pokemontcg_sets() -> list:
+    """Static compatibility data preserves the IDs already in shelves/history."""
+    return json.loads(fetch(PKM_SETS))
 
 
 def pick_variant_price(subtypes: dict):
@@ -156,13 +164,11 @@ def main() -> int:
             pass
 
     # ── mapping sources ──
-    sets = json.loads(fetch(PKM_SETS, timeout=90, retries=3))["data"]
-    by_ptcgo = ptcgo_join(sets)
-    try:
-        hist = json.loads(fetch(HIST_GROUPS)).get(str(EN_CATEGORY), {}) or {}
-    except Exception as e:  # noqa: BLE001
-        print(f"history groups.json fetch failed ({e}) — ptcgo join only", file=sys.stderr)
-        hist = {}
+    by_ptcgo = ptcgo_join(load_pokemontcg_sets())
+    hist = json.loads(fetch(HIST_GROUPS))[str(EN_CATEGORY)]
+    if len(by_ptcgo) < 50 or sum(bool(v) for v in hist.values()) < 50:
+        print("mapping sources look incomplete — keeping last snapshot", file=sys.stderr)
+        return 1
     print(f"mapping: {len(by_ptcgo)} ptcgo codes, {sum(1 for v in hist.values() if v)} history groups")
 
     groups = json.loads(fetch(f"{TCGCSV}/{EN_CATEGORY}/groups"))["results"]
@@ -171,6 +177,7 @@ def main() -> int:
     prices: dict[str, float] = {}
     covered: dict[str, int] = {}
     skipped = []
+    failed = []
     for g in sorted(groups, key=lambda g: g["groupId"]):
         gid = str(g["groupId"])
         e_set = EXPLICIT_GROUPS.get(gid)
@@ -190,7 +197,8 @@ def main() -> int:
             prods = json.loads(fetch(f"{TCGCSV}/{EN_CATEGORY}/{gid}/products"))["results"]
             rows = json.loads(fetch(f"{TCGCSV}/{EN_CATEGORY}/{gid}/prices"))["results"]
         except Exception as e:  # noqa: BLE001
-            print(f"  {set_id} ({g.get('abbreviation')}): fetch failed ({e}) — skipping", file=sys.stderr)
+            print(f"  {set_id} ({g.get('abbreviation')}): fetch failed ({e})", file=sys.stderr)
+            failed.append(gid)
             continue
 
         by_pid: dict[int, dict] = {}
@@ -230,7 +238,10 @@ def main() -> int:
       f"{len(skipped)} groups unmapped: {', '.join(skipped[:12])}")
 
     # ── guards: refuse to publish a bad pull ──
-    if len(prices) < 10000:  # English category is far bigger — bad pull
+    if failed:
+        print(f"{len(failed)} mapped group pulls failed — keeping last snapshot", file=sys.stderr)
+        return 1
+    if len(prices) < MIN_PRICED_CARDS:  # English category is far bigger — bad pull
         print(f"only {len(prices)} priced cards — refusing to overwrite", file=sys.stderr)
         return 1
     bad = False
@@ -242,13 +253,9 @@ def main() -> int:
             bad = True
     if bad:
         return 1
-    for sid, minimum in WARN_SETS.items():
-        n = covered.get(sid, 0)
-        if n < minimum:
-            print(f"warning: {sid} not covered yet (upstream group unmapped — self-heals "
-                  "once pokemontcg ptcgoCode or rarebox-price-history maps it)", file=sys.stderr)
-
-    OUT.write_text(json.dumps({"stamp": stamp, "prices": prices}, separators=(",", ":")))
+    pending = OUT.with_suffix(".json.tmp")
+    pending.write_text(json.dumps({"stamp": stamp, "prices": prices}, separators=(",", ":")))
+    pending.replace(OUT)
     print(f"wrote {OUT.name}: {len(prices)} priced cards "
       f"({OUT.stat().st_size // 1024}KB, stamp {stamp})")
     print("sanity: " + "  ".join(

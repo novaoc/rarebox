@@ -44,12 +44,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_en_prices import (  # noqa: E402
-    EN_CATEGORY, EXPLICIT_GROUPS, HEADERS, HIST_GROUPS, PKM_SETS, TCGCSV,
-    fetch, norm_code, pick_variant_price, ptcgo_join,
+    EN_CATEGORY, EXPLICIT_GROUPS, HIST_GROUPS, TCGCSV,
+    fetch, load_pokemontcg_sets, norm_code, pick_variant_price, ptcgo_join,
 )
-
-# Canonical data behind the API — the API 500s routinely; the repo doesn't.
-PKM_SETS_FALLBACK = "https://raw.githubusercontent.com/PokemonTCG/pokemon-tcg-data/master/sets/en.json"
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "en-extras.json"
 
@@ -71,14 +68,6 @@ EXTRA_GROUPS = {
     "22880": "Prize Pack Series Cards",
     "23323": "Trading Card Game Classic (abbrev CL false-joins to col1's ptcgoCode)",
 }
-
-
-def load_pokemontcg_sets() -> list:
-    try:
-        return json.loads(fetch(PKM_SETS, timeout=90, retries=2))["data"]
-    except Exception as e:  # noqa: BLE001
-        print(f"pokemontcg API sets failed ({e}) — using pokemon-tcg-data repo", file=sys.stderr)
-        return json.loads(fetch(PKM_SETS_FALLBACK, timeout=60, retries=2))
 
 
 def synth_set_id(g: dict) -> str:

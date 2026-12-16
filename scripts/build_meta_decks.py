@@ -17,9 +17,13 @@ import time
 import threading
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from functools import lru_cache
 
 import httpx
 from bs4 import BeautifulSoup
+
+from build_en_prices import OUT as EN_PRICE_ASSET, card_key, load_pokemontcg_sets, norm_code, norm_number
+from build_name_index import POKEMON_CATALOG
 
 # ── Cache (in-memory, per-instance, 24h TTL) ─────────────────────────────────
 _cache: dict = {}
@@ -96,41 +100,52 @@ PRIORITY_ORDER = {
     "Special Illustration Rare": 7, "Hyper Rare": 8, "Secret Rare": 9,
 }
 
-def resolve_pokemon_card(args):
-    """Look up a card on pokemontcg.io by set code + number."""
-    set_code, number, quantity = args
-    api_set = SET_CODE_MAP.get(set_code, set_code.lower())
-    url = f"https://api.pokemontcg.io/v2/cards?q=set.id:{api_set}+number:{number}&pageSize=5"
+@lru_cache(maxsize=1)
+def pokemon_set_codes():
+    codes = {}
+    for row in load_pokemontcg_sets():
+        if code := norm_code(row.get("ptcgoCode")):
+            codes.setdefault(code, set()).add(row["id"])
+    return {code: next(iter(ids)) for code, ids in codes.items() if len(ids) == 1}
+
+
+@lru_cache(maxsize=32)
+def pokemon_set_cards(set_id):
+    return fetch_json(f"{POKEMON_CATALOG}/sets/{set_id}.json", delay=0.1)
+
+
+@lru_cache(maxsize=1)
+def pokemon_prices():
     try:
-        data = fetch_json(url)
-        cards = data.get("data", [])
-        if not cards:
+        return json.loads(EN_PRICE_ASSET.read_text()).get("prices", {})
+    except (OSError, ValueError):
+        return {}
+
+
+def resolve_pokemon_card(args):
+    """Resolve Limitless set codes against Rarebox's canonical card IDs."""
+    set_code, number, quantity = args
+    try:
+        sid = SET_CODE_MAP.get(set_code)
+        if sid is None:
+            sid = pokemon_set_codes().get(norm_code(set_code), set_code.lower())
+        if not re.fullmatch(r"[a-z0-9-]+", sid):
             return None
-
-        cards.sort(key=lambda c: PRIORITY_ORDER.get(c.get("rarity", ""), 5))
-        card = cards[0]
-
-        price = None
-        prices = card.get("tcgplayer", {}).get("prices", {})
-        for key in ["holofoil", "normal", "reverseHolofoil"]:
-            if key in prices and prices[key].get("market"):
-                price = prices[key]["market"]
-                break
-        if price is None:
-            for v in prices.values():
-                if v.get("market"):
-                    price = v["market"]
-                    break
-
+        wanted = norm_number(number)
+        candidates = [row for row in pokemon_set_cards(sid)
+                      if norm_number(row.get("number")) == wanted]
+        if not candidates:
+            return None
+        card = min(candidates, key=lambda row: PRIORITY_ORDER.get(row.get("rarity"), 5))
         return {
             "cardId": card["id"],
             "name": card["name"],
             "setName": card.get("set", {}).get("name", ""),
-            "setCode": card.get("set", {}).get("id", api_set),
+            "setCode": card.get("set", {}).get("id", sid),
             "number": card.get("number", number),
             "quantity": quantity,
-            "price": price,
-            "image": card.get("images", {}).get("small", ""),
+            "price": pokemon_prices().get(card_key(sid, card["number"])),
+            "image": card.get("image") or "",
         }
     except Exception:
         return None
@@ -140,7 +155,7 @@ def resolve_cards_parallel(card_list, resolver=resolve_pokemon_card):
     """Resolve multiple cards in parallel using threads."""
     tasks = [(c["setCode"], c["number"], c["quantity"]) for c in card_list]
     results = []
-    with ThreadPoolExecutor(max_workers=10) as executor:
+    with ThreadPoolExecutor(max_workers=4) as executor:
         futures = {executor.submit(resolver, t): i for i, t in enumerate(tasks)}
         ordered = [None] * len(tasks)
         for future in as_completed(futures):
