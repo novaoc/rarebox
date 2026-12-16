@@ -1,6 +1,6 @@
 // Stable Rarebox IDs, with one bounded catalog load per set and a shared
 // compact search index. No queries to the retiring Pokémon TCG API here.
-import { dsPokemonSetCards } from './datasetFallback.js'
+import { dsPokemonSets, dsPokemonSetCards } from './datasetFallback.js'
 import { attachExactEnPrices, enrichPokemonCard, getEnPriceAsset, normEnNumber } from './tcg/enPrices.js'
 
 const TTL = 30 * 60 * 1000
@@ -112,4 +112,28 @@ export async function englishCatalogSetList(setsFromRarebox) {
     images: { logo: s.images.logo || extras.get(s.id)?.images?.logo || null,
       symbol: extras.get(s.id)?.images?.symbol || null },
   }))
+}
+
+
+// Imported printings are resolved only when the exact name and collector
+// number identify one catalog row in the declared set (if present).
+export async function matchImportedEnglishCard(name, number, set) {
+  const [wantedName, wantedNumber] = [fold(name), normEnNumber(number)]
+  if (!wantedName || !wantedNumber) return null
+  let setIds = null
+  if (set?.id || set?.name) {
+    const sets = (await dsPokemonSets()).filter(s => !s.id.startsWith('x-'))
+    const id = String(set.id || '').trim().toLowerCase()
+    const label = fold(set.name)
+    const match = sets.find(s => s.id.toLowerCase() === id)
+    setIds = match ? [match.id] : sets.filter(s =>
+      (label && (fold(s.name) === label || fold(s.id) === label))).map(s => s.id)
+    if (!setIds.length) return null
+  }
+  const normalized = (await englishIndex()).filter(row => row.key === wantedName
+    && normEnNumber(row.number) === wantedNumber && (!setIds || setIds.includes(row.sid)))
+  const unique = new Map(normalized.filter(row => row.id && !row.sid.startsWith('x-'))
+    .map(row => [row.id, row]))
+  if (unique.size !== 1) return null
+  return englishCardById(unique.keys().next().value)
 }

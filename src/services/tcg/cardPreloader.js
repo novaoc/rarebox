@@ -12,6 +12,8 @@ import { saveGameCards, isCacheFresh, getGameCards } from './cardCache.js'
 import { getOpPriceMap, opPriceFor, opVariantSlug, getYgoPriceMap, ygoPriceFor } from './providers.js'
 import { getEnPriceAsset, getEnPriceMap, enPriceForCardId } from './enPrices.js'
 import { getProvider } from './providers.js'
+import { dsPokemonSets } from '../datasetFallback.js'
+import { englishSetCards } from '../englishPokemonCatalog.js'
 
 const BULK_TIMEOUT = 300_000   // 5 min for large downloads
 const API_TIMEOUT = 30_000     // 30s for normal API calls
@@ -54,18 +56,7 @@ async function fetchWithRetry(fn, retries = 2, onProgress = () => {}) {
 }
 
 // ── Pokemon ─────────────────────────────────────────────────────────────────
-// Two-phase, mirroring the MTG bulk approach:
-//
-// Phase 1: card DATA from the official pokemon-tcg-data GitHub repo via the
-//   jsDelivr CDN — ~173 per-set JSON files fetched in parallel. Seconds, not
-//   minutes, and no rate limits. Cards become searchable immediately.
-// Phase 2: PRICES from api.pokemontcg.io (the bulk repo carries none) with a
-//   slim select=id,tcgplayer payload and parallel pages. That API averages
-//   7-30s per page, which is exactly why the old fully-sequential 82-page
-//   fetch took 10-45 minutes. Prices fill in in the background; a failure
-//   here still leaves a usable card database.
-
-const PKM_BULK = 'https://cdn.jsdelivr.net/gh/PokemonTCG/pokemon-tcg-data@master'
+// Current cards and prices come from Rarebox’s static catalog and price asset.
 
 // Mirrors getMarketPrice priority/fallback: market ?? mid per variant so
 // mid-only live data (accepted by hasLivePrices) resolves; $0 survives via
@@ -86,12 +77,8 @@ export function pickPokemonPrice(tcgplayer) {
   return null
 }
 
-// Static TCGplayer fallback (public/en-prices.json, CI-built — see
-// services/tcg/enPrices.js): pokemontcg.io omits tcgplayer.prices for
-// me2pt5 and later sets, so the live price pass leaves those cards
-// priceless forever. Fill ONLY still-null prices — live data (including a
-// live $0) stays authoritative — so cached search/browse gets real market
-// prices. priceMap is injectable for tests. Exported for the harness evals.
+// Fill unpriced browse rows without inventing a market quote.
+// Exported for the harness evals.
 export async function applyEnFallbackPrices(allCards, priceMap = null) {
   if (priceMap == null) {
     try { priceMap = await getEnPriceMap() } catch { return 0 }
@@ -105,33 +92,32 @@ export async function applyEnFallbackPrices(allCards, priceMap = null) {
   return filled
 }
 
-// Fill-only EN fallback for ALREADY-cached Pokémon rows, gated on the
-// fallback ASSET's stamp (rarebox_en_price_fill) — deliberately separate
-// from the rarebox_tcgp_price_merge daily stamp, which an older build may
-// already have set today, and from the >30% live-resume threshold below.
-// Either would strand priceless me2pt5+ rows until the next cache rebuild.
-// The asset stamp re-runs the fill when CI ships a new map (e.g. a new
-// set's mapping lands); a failed/empty asset load is NOT stamped, so the
-// next launch retries.
-const EN_FILL_KEY = 'rarebox_en_price_fill'
+// Refresh cached display prices only from a complete versioned asset. Keep
+// offline rows intact if the bundle is missing, unversioned or older.
+const EN_FILL_KEY = 'rarebox_en_catalog_price_stamp'
 let _enFillPromise = null
-function fillPokemonEnFallbackPrices(rows = null) {
+async function getCurrentEnAsset() {
+  const asset = await getEnPriceAsset()
+  const date = Date.parse(asset?.stamp)
+  if (!asset?.variants || !Number.isFinite(date) || date > Date.now()
+    || Date.now() - date > 36 * 60 * 60 * 1000 || !Object.keys(asset.prices).length) return null
+  return asset
+}
+
+function fillPokemonEnFallbackPrices() {
   if (_enFillPromise) return _enFillPromise
   _enFillPromise = (async () => {
     try {
-      const asset = await getEnPriceAsset()
-      const prices = asset?.prices || {}
-      if (!asset?.stamp || Object.keys(prices).length === 0) return 0 // failed/empty — retry next launch
-      if (localStorage.getItem(EN_FILL_KEY) === asset.stamp) return 0
-      const pkmRows = rows ?? await getGameCards('pokemon')
-      if (!pkmRows.length) return 0
+      const asset = await getCurrentEnAsset()
+      if (!asset || localStorage.getItem(EN_FILL_KEY) === asset.stamp) return 0
+      const rows = await getGameCards('pokemon')
+      if (!rows.length) return 0
       let changed = 0
-      for (const r of pkmRows) {
-        if (r.price != null) continue // live-derived price stays authoritative
-        const next = enPriceForCardId(prices, r.id)
-        if (next != null) { r.price = next; changed++ }
+      for (const r of rows) {
+        const next = enPriceForCardId(asset.prices, r.id)
+        if (next != null && next !== r.price) { r.price = next; changed++ }
       }
-      if (changed) await saveGameCards('pokemon', pkmRows)
+      if (changed) await saveGameCards('pokemon', rows)
       localStorage.setItem(EN_FILL_KEY, asset.stamp)
       return changed
     } finally {
@@ -141,184 +127,26 @@ function fillPokemonEnFallbackPrices(rows = null) {
   return _enFillPromise
 }
 
-/** Run `fn(item)` over items with a fixed concurrency. Failures are skipped. */
-async function parallelPool(items, concurrency, fn) {
-  const queue = [...items]
-  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
-    while (queue.length > 0) {
-      const item = queue.shift()
-      try { await fn(item) } catch { /* per-item failures are non-fatal */ }
-    }
-  }))
-}
-
-async function fetchPokemonBulk(onProgress) {
-  const sets = await fetchJson(`${PKM_BULK}/sets/en.json`)
-  if (!Array.isArray(sets) || sets.length === 0) throw new Error('bulk set index empty')
-
-  const allCards = []
-  let done = 0
-  onProgress({ game: 'pokemon', phase: `Downloading ${sets.length} sets…`, loaded: 0, total: sets.length })
-
-  await parallelPool(sets, 12, async (s) => {
-    const cards = await fetchJson(`${PKM_BULK}/cards/en/${s.id}.json`)
-    for (const c of (cards || [])) {
-      allCards.push({
-        id: c.id, name: c.name, set: s.name || '', number: c.number || '',
-        image: c.images?.small || '',
-        price: null, // bulk repo has no prices — phase 2 fills them in
-        rarity: c.rarity || '',
-      })
-    }
-    done++
-    onProgress({ game: 'pokemon', phase: `Sets ${done}/${sets.length} (${allCards.length.toLocaleString()} cards)`, loaded: done, total: sets.length })
-  })
-
-  if (allCards.length === 0) throw new Error('No cards fetched from bulk data')
-  return allCards
-}
-
-// Generation counter for the fire-and-forget price pass: a pass started by
-// an earlier preload keeps running for minutes and must never save its stale
-// card array over a newer run's freshly downloaded dataset.
-let pokemonPriceGen = 0
-
-async function fetchPokemonPrices(allCards, onProgress, isCurrent = () => true) {
-  const PAGE_SIZE = 250
-  const first = await fetchJson(
-    `https://api.pokemontcg.io/v2/cards?page=1&pageSize=${PAGE_SIZE}&select=id,tcgplayer`
-  )
-  const totalPages = first.totalCount ? Math.ceil(first.totalCount / PAGE_SIZE) : 90
-  const priceById = new Map()
-  for (const c of (first.data || [])) priceById.set(c.id, pickPokemonPrice(c.tcgplayer))
-
-  function applyPrices() {
-    let priced = 0
-    for (const card of allCards) {
-      const p = priceById.get(card.id)
-      if (p != null) { card.price = p; priced++ }
-    }
-    return priced
-  }
-
-  let fetched = 1
-  const pages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2)
-  // 4-way: pokemontcg.io rate-limits readily, and parallelPool silently
-  // skips failed pages — a 429 burst would leave them permanently unpriced
-  await parallelPool(pages, 4, async (page) => {
-    const d = await fetchJson(`https://api.pokemontcg.io/v2/cards?page=${page}&pageSize=${PAGE_SIZE}&select=id,tcgplayer`)
-    for (const c of (d.data || [])) priceById.set(c.id, pickPokemonPrice(c.tcgplayer))
-    fetched++
-    onProgress({ game: 'pokemon', phase: `Prices ${fetched}/${totalPages}`, loaded: fetched, total: totalPages })
-    // Persist progress every ~15 pages — the pass takes minutes and the user
-    // may close the tab; partial prices beat a priceless 24h cache.
-    if (fetched % 15 === 0) {
-      if (isCurrent() && applyPrices() > 0) await saveGameCards('pokemon', allCards)
-    }
-  })
-
-  const priced = applyPrices()
-  const filled = await applyEnFallbackPrices(allCards)
-  return priced + filled
-}
-
-// If the cached Pokémon DB is fresh but mostly priceless (the user closed the
-// tab before the price pass finished), resume the pass in the background.
-let _priceResumeStarted = false
-async function resumePokemonPricesIfNeeded() {
-  if (_priceResumeStarted) return
-  _priceResumeStarted = true
-  try {
-    const rows = await getGameCards('pokemon')
-    if (rows.length === 0) return
-    // Cheap fill-only EN fallback FIRST — the >30% live-resume threshold
-    // must not strand rows the static asset already covers (asset-stamp
-    // gated inside; a no-op once today's asset has been applied).
-    await fillPokemonEnFallbackPrices(rows)
-    const priced = rows.filter(c => c.price != null).length
-    if (priced / rows.length >= 0.3) return
-    const cards = rows.map(({ game, cachedAt, cid, ...c }) => c)
-    const gen = ++pokemonPriceGen
-    const isCurrent = () => gen === pokemonPriceGen
-    const n = await fetchPokemonPrices(cards, () => {}, isCurrent)
-    if (n > 0 && isCurrent()) await saveGameCards('pokemon', cards)
-  } catch (e) {
-    console.warn('Pokemon price resume failed:', e.message)
-  }
-}
-
 async function fetchPokemon(onProgress) {
-  let allCards
-  try {
-    // Phase 1 — bulk card data (seconds)
-    allCards = await fetchPokemonBulk(onProgress)
-  } catch (err) {
-    // Bulk source down — fall back to the slow paginated API with full fields
-    console.warn('Pokemon bulk fetch failed, falling back to paginated API:', err.message)
-    return fetchPokemonPaginated(onProgress)
-  }
-
-  // Cards are usable right now — save before the (slow) price pass
-  await saveGameCards('pokemon', allCards)
-
-  // Phase 2 — prices, fire-and-forget. pokemontcg.io takes minutes even in
-  // parallel; blocking the loader UI on it made the preload look stuck.
-  // Prices merge into the cache silently when they arrive.
-  const gen = ++pokemonPriceGen
-  const isCurrent = () => gen === pokemonPriceGen
-  fetchPokemonPrices(allCards, () => {}, isCurrent)
-    .then(priced => { if (priced > 0 && isCurrent()) return saveGameCards('pokemon', allCards) })
-    .catch(err => console.warn('Pokemon price pass failed (cards remain usable):', err.message))
-
-  return allCards.length
-}
-
-// Legacy fallback: sequential paginated fetch with full fields.
-async function fetchPokemonPaginated(onProgress) {
-  const PAGE_SIZE = 250
+  const sets = (await dsPokemonSets()).filter(s => !s.id.startsWith('x-') && s.total !== 0)
+  if (!sets.length) throw new Error('pokemon_catalog_empty')
   const allCards = []
-  let consecutiveErrors = 0
-
-  const first = await fetchJson(
-    `https://api.pokemontcg.io/v2/cards?page=1&pageSize=${PAGE_SIZE}&select=id,name,number,set,rarity,tcgplayer,images`
-  )
-  const totalPages = first.totalCount ? Math.ceil(first.totalCount / PAGE_SIZE) : 100
-  onProgress({ game: 'pokemon', phase: 'Fetching cards…', loaded: 0, total: first.totalCount || 0 })
-
-  const mapCard = c => ({
-    id: c.id, name: c.name, set: c.set?.name || '', number: c.number || '',
-    image: c.images?.small || '',
-    price: pickPokemonPrice(c.tcgplayer),
-    rarity: c.rarity || '',
-  })
-  for (const c of (first.data || [])) allCards.push(mapCard(c))
-
-  for (let page = 2; page <= totalPages; page++) {
-    try {
-      const d = await fetchJson(
-        `https://api.pokemontcg.io/v2/cards?page=${page}&pageSize=${PAGE_SIZE}&select=id,name,number,set,rarity,tcgplayer,images`
-      )
-      const cards = d.data || []
-      if (cards.length === 0) break
-      for (const c of cards) allCards.push(mapCard(c))
-      consecutiveErrors = 0
-      onProgress({
-        game: 'pokemon',
-        phase: `Page ${page}/${totalPages} (${allCards.length.toLocaleString()} cards)`,
-        loaded: allCards.length,
-        total: first.totalCount || 0,
+  const asset = await getCurrentEnAsset()
+  let done = 0
+  // Bound traffic and save only a complete catalog. Keep a prior offline cache
+  // if even one set failed instead of replacing it with an incomplete set list.
+  for (let i = 0; i < sets.length; i += 6) {
+    await Promise.all(sets.slice(i, i + 6).map(async s => {
+      const cards = await englishSetCards(s.id)
+      if (!cards.length) throw new Error('pokemon_set_empty')
+      for (const c of cards) allCards.push({
+        id: c.id, name: c.name, set: s.name || '', number: c.number || '',
+        image: c.images?.small || '', rarity: c.rarity || '',
+        price: enPriceForCardId(asset?.prices, c.id),
       })
-      await sleep(100)
-    } catch (err) {
-      consecutiveErrors++
-      console.warn(`Pokemon page ${page} failed (${consecutiveErrors} consecutive): ${err.message}`)
-      if (consecutiveErrors >= 3) throw err
-      await sleep(500)
-    }
+      onProgress({ game: 'pokemon', phase: 'Downloading sets…', loaded: ++done, total: sets.length })
+    }))
   }
-
-  if (allCards.length === 0) throw new Error('No cards fetched')
-  await applyEnFallbackPrices(allCards)
   await saveGameCards('pokemon', allCards)
   return allCards.length
 }
@@ -443,10 +271,7 @@ async function fetchOnePiece(onProgress) {
 
 /** Daily price refresh for ALREADY-downloaded card caches — the cards don't
  *  change, the market does. TCGplayer-asset games only; stamp-gated.
- *  (Named for its first game; also merges Yu-Gi-Oh!. Priceless EN Pokémon
- *  rows are handled by fillPokemonEnFallbackPrices above — fill-only, gated
- *  on the fallback asset's own stamp so it runs promptly after deploy even
- *  when today's tcgp merge stamp is already set.) */
+ *  Also refreshes Yu-Gi-Oh! and Pokémon cache rows. */
 export async function refreshOnePiecePrices() {
   try { await fillPokemonEnFallbackPrices() } catch { /* best effort */ }
   try {
@@ -609,7 +434,7 @@ export async function preloadGames(games, onProgress = () => {}, { force = false
     // Skip if already cached and fresh (< 24h old) — unless forced
     if (!force && await isCacheFresh(game)) {
       onProgress({ game, phase: 'Already cached', loaded: 0, total: 0 })
-      if (game === 'pokemon') resumePokemonPricesIfNeeded()
+      if (game === 'pokemon') fillPokemonEnFallbackPrices().catch(() => {})
       return
     }
 

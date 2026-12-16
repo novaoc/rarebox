@@ -7,7 +7,8 @@ const rows = [
   { id: 'me2-125', name: 'Mega Charizard X ex', number: '125', set: { id: sid, name: 'Phantasmal Flames' } },
   { id: 'me2-126', name: 'Other Card', number: '126', set: { id: sid, name: 'Phantasmal Flames' } },
 ]
-const index = { cards: rows.map(c => ['pokemon', sid, c.number, c.name, c.id]) }
+const index = { cards: [...rows.map(c => ['pokemon', sid, c.number, c.name, c.id]),
+  ['pokemon', 'other', '125', 'Mega Charizard X ex', 'other-125']] }
 let setLoads=0
 let assetLoads=0
 globalThis.fetch = async input => {
@@ -18,6 +19,9 @@ globalThis.fetch = async input => {
     assetLoads++
     return { ok:true, json:async()=>asset }
   }
+  if (url.endsWith('/catalog/pokemon/sets.json')) return { ok:true, json:async()=>[
+    { id:sid, name:'Phantasmal Flames', total:2 }, { id:'other', name:'Reprint', total:1 },
+  ] }
   if (url.endsWith('/catalog/pokemon/sets/me2.json')) {
     setLoads++
     return { ok:true, json:async()=>rows }
@@ -30,7 +34,7 @@ const { searchCards, getCardsBySet, getCard, getRefreshMarketPrice, getAllVarian
 const [found, browse, existing] = await Promise.all([
   searchCards('mega charizard'), getCardsBySet('me2', 1, 1), getCard('me2-125')
 ])
-assert.equal(found.totalCount, 1)
+assert.equal(found.totalCount, 2)
 assert.equal(found.data[0].id, 'me2-125')
 assert.equal(browse.totalCount, 2)
 assert.equal(browse.data[0].id, 'me2-125')
@@ -43,3 +47,9 @@ assert.equal(getRefreshMarketPrice(existing,'reverseHolofoil', Date.parse('2026-
 assert.equal(getRefreshMarketPrice(existing,'normal', Date.parse('2026-12-16T19:00:00Z')), null)
 assert.equal(getRefreshMarketPrice(existing,'holofoil', Date.parse('2026-12-18T19:00:00Z')), null)
 console.log('PASS Pokémon search, browse, and printing-specific price refresh with the old API blocked')
+const { matchImportedEnglishCard } = await import('../../src/services/englishPokemonCatalog.js')
+assert.equal((await matchImportedEnglishCard('Mega Charizard X ex', '0125/094', { name: 'Phantasmal Flames' })).id, 'me2-125')
+assert.equal(await matchImportedEnglishCard('Mega Charizard X ex', '125', {}), null, 'ambiguous imports remain untouched')
+assert.equal(await matchImportedEnglishCard('Mega Charizard X ex', '125', { name: 'Wrong set' }), null)
+assert.equal(await matchImportedEnglishCard('Mega Charizard X ex', 'TG125', { id: 'me2' }), null, 'keep collector number prefixes')
+console.log('PASS exact imported identity without guessing a printing or set')
