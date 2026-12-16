@@ -82,6 +82,9 @@ export function resolveHistoryKey(ref) {
     if (!base || (idVariant && id.trim().toUpperCase() !== base)) return null
     const slug = value => {
       const key = String(value || '').trim().toLowerCase().replace(/\s+/g, '-')
+      // OPTCG browse historically included collector-number suffixes
+      // (e.g. OP13-118#118); these are not separate printings.
+      if (/^\d+$/.test(key)) return ''
       return key === 'spr' ? 'sp' : key
     }
     if (numberVariant && idVariant && slug(numberVariant) !== slug(idVariant)) return null

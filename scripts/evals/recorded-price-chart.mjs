@@ -38,6 +38,7 @@ for (const [cardId, record] of Object.entries(sample)) {
   assert.equal(buildRecordedChartSeries(actual, 'foil').series[0].y, record.foil[0][1])
 }
 assert.equal(resolveHistoryKey({ ...onePiece, number: manga }).cardKey, manga)
+assert.equal(resolveHistoryKey({ ...onePiece, cardId: 'OP13-118#118' }).cardKey, 'OP13-118')
 assert.equal(resolveHistoryKey({ ...onePiece, cardId: 'OP13-118#SPR' }).cardKey, 'OP13-118#sp')
 assert.equal(resolveHistoryKey({ ...onePiece, cardId: 'OP13-119#parallel' }), null)
 assert.equal(resolveHistoryKey({ ...onePiece, cardId: manga, lang: 'ja' }), null)
