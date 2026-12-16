@@ -7,20 +7,27 @@ const HOST = '127.0.0.1'
 const PORT = Number(process.env.RAREBOX_SMOKE_PORT || 4173)
 const BASE = `http://${HOST}:${PORT}`
 
-const ROUTES = [
-  '/',
-  '/search',
-  '/sets',
-  '/sets/pokemon',
-  '/sets/one-piece',
-  '/sets/yugioh',
-  '/settings',
-  '/trade',
-]
+// Check the routed view, not just the shared shell, title or navigation.
+const ROUTES = {
+  '/': { selector: '.dashboard' },
+  '/search': { selector: '.search-view input.search-input' },
+  '/sets': { selector: '.browse-view .tcg-grid' },
+  '/sets/pokemon': { selector: '.sets-view .lang-tabs' },
+  '/sets/one-piece': { selector: '.sets-view .tcg-crumb-name', text: 'One Piece Card Game' },
+  '/sets/yugioh': { selector: '.sets-view .tcg-crumb-name', text: 'Yu-Gi-Oh!' },
+  '/settings': { selector: '.settings-view h2', text: 'Settings' },
+  '/trade': { selector: '.trade-landing h1', text: 'Trade Analyzer' },
+}
 
 function findChrome() {
+  const configured = process.env.PUPPETEER_EXECUTABLE_PATH
+  if (configured) {
+    try { fs.accessSync(configured, fs.constants.X_OK) } catch {
+      throw new Error('PUPPETEER_EXECUTABLE_PATH is not executable: ' + configured)
+    }
+    return configured
+  }
   const candidates = [
-    process.env.PUPPETEER_EXECUTABLE_PATH,
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/Applications/Chromium.app/Contents/MacOS/Chromium',
     '/usr/bin/chromium',
@@ -40,7 +47,7 @@ function waitForHttp(url, timeoutMs = 20_000) {
     const tick = () => {
       const req = http.get(url, res => {
         res.resume()
-        if (res.statusCode && res.statusCode < 500) return resolve()
+        if (res.statusCode >= 200 && res.statusCode < 300) return resolve()
         retry()
       })
       req.on('error', retry)
@@ -93,8 +100,17 @@ async function assertPage(page, route) {
   // Rarebox intentionally starts background data work from first render; waiting
   // for network-idle turns a healthy app into a flaky smoke test. The smoke
   // contract is app-shell render + route resolution + no mobile overflow.
-  await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded', timeout: 30_000 })
-  await page.waitForSelector('#app', { timeout: 10_000 })
+  const response = await page.goto(`${BASE}${route}`, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+  if (!response?.ok()) throw new Error(`${route}: expected a successful HTTP response`)
+  const { selector, text } = ROUTES[route]
+  try {
+    await page.waitForSelector(selector, { visible: true, timeout: 10_000 })
+  } catch (err) {
+    throw new Error(`${route}: expected routed view (${selector}) did not render`, { cause: err })
+  }
+  if (text && await page.$eval(selector, el => el.textContent.trim()) !== text) {
+    throw new Error(`${route}: routed view did not show "${text}"`)
+  }
   await page.waitForFunction(() => (document.body.innerText || '').trim().length > 20, { timeout: 10_000 })
   const result = await page.evaluate(() => {
     const app = document.querySelector('#app')
@@ -1134,29 +1150,28 @@ async function assertShelfABTransition(page, shelves) {
 async function main() {
   const executablePath = findChrome()
   if (!executablePath) {
-    console.log('⚠ No Chrome found — skipping browser smoke test (common in some CI environments)')
-    return
+    throw new Error('Browser smoke did not run: install Chrome or set PUPPETEER_EXECUTABLE_PATH')
   }
 
-  const server = startPreview()
+  let browser
   try {
-    await waitForHttp(`${BASE}/`)
-    let browser
+    browser = await puppeteer.launch({
+      executablePath,
+      headless: true,
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    })
+  } catch (e) {
+    throw new Error(`Browser smoke did not run: could not launch ${executablePath}\n${e.message}`, { cause: e })
+  }
+  let server
+  try {
     try {
-      browser = await puppeteer.launch({
-        executablePath,
-        headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-      })
-    } catch (e) {
-      console.log('⚠ Failed to launch Chrome in this environment — skipping browser smoke test')
-      return
-    }
-    try {
+      server = startPreview()
+      await waitForHttp(`${BASE}/`)
       const page = await browser.newPage()
 
       await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 })
-      for (const route of ROUTES) await assertPage(page, route)
+      for (const route of Object.keys(ROUTES)) await assertPage(page, route)
 
       // Missing shelf: after store init, both route shapes show explicit not-found
       // (no IDB seeding — unknown ids are never in local collection).
