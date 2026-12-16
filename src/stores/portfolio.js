@@ -5,8 +5,8 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { loadState, saveState, isStale as _isStale, hasNeverPriced as _hasNeverPriced } from '../db'
-import { findSafeRiftboundGradedMatch } from '../utils/riftboundVariant'
+import { loadState, saveState, isStale as _isStale, hasNeverPriced as _hasNeverPriced } from '../db.js'
+import { findSafeRiftboundGradedMatch } from '../utils/riftboundVariant.js'
 
 /** Finite shelf display value; $0 is valid (never collapse with ||). */
 function finiteMoney(v) {
@@ -63,10 +63,10 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
   // Debounced save to IDB
   function persist() {
-    if (typeof window !== 'undefined' && window.__rareboxImporting) return
+    if (!initialized.value || (typeof window !== 'undefined' && window.__rareboxImporting)) return
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(async () => {
-      if (typeof window !== 'undefined' && window.__rareboxImporting) return
+      if (!initialized.value || (typeof window !== 'undefined' && window.__rareboxImporting)) return
       try {
         await saveState(getState())
       } catch (e) {
@@ -77,37 +77,27 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
   // Immediate save (for beforeunload, reset, critical paths)
   async function persistNow() {
-    if (typeof window !== 'undefined' && window.__rareboxImporting) return
+    if (!initialized.value || (typeof window !== 'undefined' && window.__rareboxImporting)) return
     if (debounceTimer) {
       clearTimeout(debounceTimer)
       debounceTimer = null
     }
-    await saveState(getState())
+    return saveState(getState())
   }
 
   // ── Init (async — loads from IDB, migrates from localStorage) ────────
 
   async function init() {
-    // 1. Try IDB first
+    // No delayed save or pagehide flush may run until storage is verified.
+    initialized.value = false
     const idbState = await loadState()
 
-    if (idbState && idbState.portfolios) {
-      // IDB has data — use it
+    if (idbState) {
+      // Existing IDB state does not prove any leftover legacy data was migrated.
       applyState(idbState)
-      // Clean up legacy localStorage if it still exists (migration leftover)
-      try { localStorage.removeItem(LEGACY_PORTFOLIOS_KEY) } catch {}
-      try { localStorage.removeItem(LEGACY_SETTINGS_KEY) } catch {}
-      try { localStorage.removeItem(LEGACY_SNAPSHOTS_KEY) } catch {}
     } else {
-      // 2. IDB empty — try migrating from localStorage
       const migrated = migrateFromLocalStorage()
-      if (migrated) {
-        await persistNow()
-        // Clear legacy keys after successful migration
-        try { localStorage.removeItem(LEGACY_PORTFOLIOS_KEY) } catch {}
-        try { localStorage.removeItem(LEGACY_SETTINGS_KEY) } catch {}
-        try { localStorage.removeItem(LEGACY_SNAPSHOTS_KEY) } catch {}
-      } else {
+      if (!migrated) {
         // 3. Fresh start — create default portfolio
         const defaultPortfolio = {
           id: generateId(),
@@ -118,7 +108,15 @@ export const usePortfolioStore = defineStore('portfolio', () => {
         }
         portfolios.value = [defaultPortfolio]
         activePortfolioId.value = defaultPortfolio.id
-        await persistNow()
+      }
+      if ((typeof window !== 'undefined' && window.__rareboxImporting) || !await saveState(getState())) {
+        throw new Error('Could not save initial collection')
+      }
+      if (migrated) {
+        // Delete the source only after the IndexedDB write committed.
+        for (const key of [LEGACY_PORTFOLIOS_KEY, LEGACY_SETTINGS_KEY, LEGACY_SNAPSHOTS_KEY]) {
+          try { localStorage.removeItem(key) } catch {}
+        }
       }
     }
 
@@ -140,29 +138,19 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   }
 
   function migrateFromLocalStorage() {
-    try {
-      const raw = localStorage.getItem(LEGACY_PORTFOLIOS_KEY)
-      if (!raw) return false
-      const saved = JSON.parse(raw)
-      if (!saved.portfolios || saved.portfolios.length === 0) return false
-
-      portfolios.value = saved.portfolios
-      activePortfolioId.value = saved.activePortfolioId || (saved.portfolios[0]?.id ?? null)
-
-      try {
-        const savedSettings = localStorage.getItem(LEGACY_SETTINGS_KEY)
-        if (savedSettings) settings.value = { ...settings.value, ...JSON.parse(savedSettings) }
-      } catch {}
-
-      try {
-        const rawSnapshots = localStorage.getItem(LEGACY_SNAPSHOTS_KEY)
-        if (rawSnapshots) snapshots.value = JSON.parse(rawSnapshots)
-      } catch {}
-
-      return true
-    } catch {
-      return false
-    }
+    // Unreadable or malformed data is not an empty collection. Let init fail
+    // without writing defaults or deleting the original recovery data.
+    const raw = localStorage.getItem(LEGACY_PORTFOLIOS_KEY)
+    if (raw === null) return false
+    const saved = JSON.parse(raw)
+    if (!Array.isArray(saved?.portfolios)) throw new Error('Invalid legacy collection')
+    const savedSettings = localStorage.getItem(LEGACY_SETTINGS_KEY)
+    const rawSnapshots = localStorage.getItem(LEGACY_SNAPSHOTS_KEY)
+    portfolios.value = saved.portfolios
+    activePortfolioId.value = saved.activePortfolioId || (saved.portfolios[0]?.id ?? null)
+    if (savedSettings !== null) settings.value = { ...settings.value, ...JSON.parse(savedSettings) }
+    if (rawSnapshots !== null) snapshots.value = JSON.parse(rawSnapshots)
+    return true
   }
 
   // ── Getters ──────────────────────────────────────────────────────────

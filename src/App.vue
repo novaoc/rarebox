@@ -6,6 +6,11 @@
 <template>
   <!-- Design prototypes render without app chrome -->
   <router-view v-if="$route.meta.bare" />
+  <main v-else-if="storageUnavailable" class="storage-error" role="alert">
+    <h1>Rarebox couldn’t open your collection</h1>
+    <p>Check your browser’s storage permissions and available space, then try again. Don’t clear site data: your shelves are stored on this device.</p>
+    <button class="btn btn-primary" @click="retryStartup">Try again</button>
+  </main>
   <div v-else class="app-layout">
     <!-- TCG selection modal (first visit only, app renders behind it) -->
     <transition name="fade">
@@ -454,8 +459,19 @@ function startBackgroundPreload() {
   }).catch(() => indicator.finish())
 }
 
+const storageUnavailable = ref(false)
+function retryStartup() {
+  window.location.reload()
+}
+
 onMounted(async () => {
-  await store.init()
+  try {
+    await store.init()
+  } catch (err) {
+    console.error('Collection startup failed:', err)
+    storageUnavailable.value = true
+    return
+  }
   store.autoSnapshot()
 
   if (!isCardDatabaseReady()) {
@@ -483,6 +499,13 @@ onErrorCaptured((err, instance, info) => {
 </script>
 
 <style scoped>
+.storage-error {
+  max-width: 36rem;
+  margin: 10vh auto;
+  padding: 1.5rem;
+}
+.storage-error p { margin: 1rem 0; }
+
 .app-layout {
   min-height: 100vh;
   display: flex;
