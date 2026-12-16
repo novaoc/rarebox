@@ -29,7 +29,7 @@ async function fromDurable() {
     const v = (await db.state.get(DURABLE_KEY))?.value
     if (!v) return null
     // Current shape { stamp, prices }; the first deploy stored the bare map.
-    if (v.prices && typeof v.prices === 'object') return { stamp: v.stamp ?? null, prices: v.prices }
+    if (v.prices && typeof v.prices === 'object') return normalizeAsset(v)
     return { stamp: null, prices: v }
   } catch { return null }
 }
@@ -42,6 +42,16 @@ function toDurable(asset) {
  *  prices {} when unavailable. In-flight dedup: a shelf refresh fires many
  *  getCard calls at once, and they must share ONE fetch of the asset, not
  *  race a burst of them. */
+function normalizeAsset(raw) {
+  const asset = { stamp: raw.stamp ?? null, prices: raw.prices }
+  if (raw.schema === 2 && raw.variants && typeof raw.variants === 'object') {
+    asset.schema = 2 // keep the discriminator through IndexedDB round-trips
+    asset.variantRevision = raw.variantRevision ?? null
+    asset.variants = raw.variants
+  }
+  return asset
+}
+
 let _enAssetPromise = null
 export async function getEnPriceAsset() {
   if (_enAsset) return _enAsset
@@ -53,7 +63,7 @@ export async function getEnPriceAsset() {
         const d = await res.json()
         const prices = d?.prices || {}
         if (Object.keys(prices).length > 0) {
-          _enAsset = { stamp: d?.stamp ?? null, prices }
+          _enAsset = normalizeAsset(d)
           toDurable(_enAsset)
           return _enAsset
         }
@@ -148,4 +158,33 @@ export function enrichPokemonCard(card, priceMap = {}) {
     prices: { normal: { market: price, low: null, mid: price } },
   }
   return card
+}
+
+const EXACT_VARIANTS = [
+  'normal', 'holofoil', 'reverseHolofoil', '1stEditionNormal',
+  '1stEditionHolofoil', 'unlimitedNormal', 'unlimitedHolofoil',
+  'shadowlessNormal', 'shadowlessHolofoil',
+]
+
+/** Variant records for a catalog card; never manufacture a normal price. */
+export function attachExactEnPrices(card, asset) {
+  if (!card || card._lang === 'ja' || !asset?.variants) return card
+  const key = card.set?.id != null && card.number != null
+    ? enPriceKey(card.set.id, card.number)
+    : enPriceKeyFromCardId(card.id)
+  const variants = asset.variants[key]
+  const prices = {}
+  for (const variant of EXACT_VARIANTS) {
+    const num = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? v : null
+    const quote = variants?.[variant]
+    const market = num(quote?.market)
+    const mid = num(quote?.mid)
+    if (market != null || mid != null) prices[variant] = { market, low: null, mid, high: null }
+  }
+  return {
+    ...card,
+    tcgplayer: { ...card.tcgplayer, prices },
+    _exactEnPrices: true,
+    _priceStamp: asset.stamp,
+  }
 }

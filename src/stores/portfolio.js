@@ -283,11 +283,13 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   function addItem(portfolioId, item) {
     const portfolio = portfolios.value.find(p => p.id === portfolioId)
     if (!portfolio) return null
+    const quote = finiteMoney(item.type === 'card' ? item.currentMarketPrice : item.currentValue)
     const newItem = {
       ...item,
       id: generateId(),
       addedAt: new Date().toISOString(),
-      lastPriceUpdate: new Date().toISOString()
+      // A purchase cost or an empty form is not an observed quote. $0 is.
+      lastPriceUpdate: quote == null ? null : (item.lastPriceUpdate ?? new Date().toISOString())
     }
     portfolio.items.push(newItem)
     persist()
@@ -520,10 +522,6 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
     if (tasks.length === 0) return 0
 
-    // ── Pokemon EN: pokemontcg.io ────────────────────────────────────
-    const PKM_BASE = 'https://api.pokemontcg.io/v2/cards'
-    const pkmCache = new Map()
-
     // ── MTG: Scryfall ────────────────────────────────────────────────
     const SCRY_BASE = 'https://api.scryfall.com/cards/named'
     const mtgCache = new Map()
@@ -571,10 +569,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
     // Hoist dynamic import to avoid redundant module loading inside the loop
     const { multiSearch } = await import('../services/tcg/multiSearch.js')
-    const { enrichPokemonCard, getEnPriceMap } = await import('../services/tcg/enPrices.js')
+    const { getRefreshMarketPrice } = await import('../services/pokemonApi.js')
+    const { matchImportedEnglishCard } = await import('../services/englishPokemonCatalog.js')
 
-    // Process all cards with concurrent workers (pokemontcg.io is the bottleneck,
-    // averaging ~2s per request — sequential would be unusably slow)
     const CONCURRENCY = 5
     let completed = 0
     const taskQueue = [...tasks]
@@ -589,69 +586,28 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
       try {
         if (game === 'pokemon' && !isJP) {
-          // ── Pokemon EN via pokemontcg.io ──────────────────────────
-          const name = item.cardData.name.trim()
-          // "015/165" → "15" (pokemontcg.io numbers are unpadded);
-          // keep letter prefixes ("TG15", "SWSH284") — they're real numbers there
-          const rawNum = item.cardData.number.replace(/\/.*/, '').trim()
-          const number = /^\d+$/.test(rawNum) ? String(parseInt(rawNum, 10)) : rawNum
-
-          async function pkmSearch(q) {
-            if (!pkmCache.has(q)) {
-              const res = await fetch(`${PKM_BASE}?q=${encodeURIComponent(q)}&pageSize=5`, { signal: AbortSignal.timeout(15000) })
-              pkmCache.set(q, res.ok ? (await res.json()).data || [] : [])
-            }
-            return pkmCache.get(q) || []
-          }
-
-          let candidates = await pkmSearch(`name:"${name}" number:${number}`)
-          // Letter-prefixed numbers that didn't match: retry with digits only
-          if (candidates.length === 0 && /^[A-Z]+\d+$/i.test(number)) {
-            const digits = String(parseInt(number.replace(/^[A-Z]+/i, ''), 10))
-            candidates = await pkmSearch(`name:"${name}" number:${digits}`)
-          }
-          // Last resort: name only (e.g. promo numbering schemes). On this
-          // path the number didn't match, so only accept a candidate whose
-          // set matches — otherwise we'd silently rewrite the card's identity.
-          let nameOnly = false
-          if (candidates.length === 0) {
-            candidates = await pkmSearch(`name:"${name}"`)
-            nameOnly = true
-          }
-          const setName = (item.cardData.set?.name || '').toLowerCase()
-          let match = candidates.find(c =>
-            c.set?.name?.toLowerCase() === setName ||
-            c.set?.id?.toLowerCase() === setName.replace(/\s+/g, '')
+          const match = await matchImportedEnglishCard(
+            item.cardData.name, item.cardData.number, item.cardData.set,
           )
-          if (!match && candidates.length > 0 && !nameOnly) match = candidates[0]
-
           if (match) {
-            // me2pt5 and later sets return the tcgplayer URL only from
-            // pokemontcg.io — fill the missing price from the static
-            // fallback asset (strict no-op when live prices exist).
-            enrichPokemonCard(match, await getEnPriceMap())
             const updates = {
               cardId: match.id,
               _lang: null,
               cardData: {
+                ...item.cardData,
                 name: match.name,
                 number: match.number,
                 images: match.images || { small: '', large: '' },
                 set: { id: match.set?.id, name: match.set?.name },
                 rarity: match.rarity || item.cardData.rarity,
               },
-              lastPriceUpdate: new Date().toISOString(),
             }
-            if (match.tcgplayer?.prices) {
-              const variant = item.priceVariant || 'holofoil'
-              const prices = match.tcgplayer.prices[variant] ||
-                             match.tcgplayer.prices.normal ||
-                             match.tcgplayer.prices['reverse holofoil'] ||
-                             Object.values(match.tcgplayer.prices)[0]
-              // $0 is a real market price — use finite checks, not truthiness.
-              const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-              const mp = num(prices?.market) ?? num(prices?.mid)
-              if (mp != null) updates.currentMarketPrice = mp
+            // Identity repair must not reprice an unknown or different printing.
+            const market = item.priceVariant
+              ? getRefreshMarketPrice(match, item.priceVariant) : null
+            if (market != null) {
+              updates.currentMarketPrice = market
+              updates.lastPriceUpdate = new Date(Date.parse(match._priceStamp)).toISOString()
             }
             updateItem(portfolioId, item.id, updates)
             resolved++

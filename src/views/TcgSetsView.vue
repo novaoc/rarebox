@@ -118,7 +118,7 @@
               <div class="card-name">{{ card.name }}</div>
               <div class="card-num text-muted">#{{ card.number }}</div>
               <div class="card-price-row">
-                <span v-if="card.price != null" class="card-price">${{ card.price.toFixed(2) }}</span>
+                <span v-if="card.price != null" class="card-price">${{ card.price.toFixed(2) }}<small v-if="card.priceSource === 'guide'"> guide</small></span>
                 <span v-else class="text-muted" style="font-size:11px">—</span>
                 <span v-if="card.rarity" class="card-rarity badge badge-accent">{{ card.rarity }}</span>
               </div>
@@ -150,7 +150,7 @@
             </div>
             <PriceChart
               :cardRef="{ game: gameId, setId: selectedSet?.id, setName: selectedSet?.name, number: detailCard.number, cardId: detailCard.id, tcgplayerId: detailCard.tcgplayerId, lang: detailCard._lang || selectedSet?._lang || activeLang }"
-              :currentPrice="detailCard.price"
+              :currentPrice="browseMarketPrice(detailCard)"
               :height="240"
             />
           </div>
@@ -211,7 +211,7 @@
                   <div class="bulk-card-name">{{ card.name }}</div>
                   <div class="bulk-card-meta text-muted">#{{ card.number }}<template v-if="card.rarity"> · {{ card.rarity }}</template></div>
                 </div>
-                <span v-if="card.price != null" class="bulk-card-price">${{ card.price.toFixed(2) }}</span>
+                <span v-if="card.price != null" class="bulk-card-price">${{ card.price.toFixed(2) }}<small v-if="card.priceSource === 'guide'"> guide</small></span>
                 <span v-else class="bulk-card-price text-muted">—</span>
               </div>
             </div>
@@ -234,7 +234,7 @@ import RbIcon from '../components/icons/RbIcon.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { tokenMatch } from '../utils/search.js'
 import { useRoute } from 'vue-router'
-import { getProvider, TCGS } from '../services/tcg/providers'
+import { browseMarketPrice, getProvider, TCGS } from '../services/tcg/providers'
 import { usePortfolioStore } from '../stores/portfolio'
 import AddItemModal from '../components/AddItemModal.vue'
 import PriceChart from '../components/PriceChart.vue'
@@ -361,7 +361,10 @@ function addCard(card) {
     setId: selectedSet.value?.id || '',
     number: card.number,
     image: card.image,
-    price: card.price,
+    price: browseMarketPrice(card),
+    priceStamp: card.priceStamp,
+    priceSource: card.priceSource,
+    tcgplayerId: card.tcgplayerId,
     rarity: card.rarity,
     _lang: lang,
   }
@@ -448,6 +451,7 @@ async function confirmBulkAdd() {
       // cardId + set.id are what master-set detection and the Hunt gallery
       // match on — without them grouping never finds these items
       cardId: card.id,
+      tcgplayerId: card.tcgplayerId,
       cardData: {
         name: card.name,
         number: card.number,
@@ -457,7 +461,8 @@ async function confirmBulkAdd() {
         _lang: card._lang || selectedSet.value?._lang || activeLang.value,
       },
       pcUrl: '',
-      currentMarketPrice: card.price,
+      currentMarketPrice: browseMarketPrice(card),
+      lastPriceUpdate: browseMarketPrice(card) == null ? null : card.priceStamp,
     })
   }
   bulkAdding.value = false

@@ -1,0 +1,139 @@
+// Stable Rarebox IDs, with one bounded catalog load per set and a shared
+// compact search index. No queries to the retiring Pokémon TCG API here.
+import { dsPokemonSets, dsPokemonSetCards } from './datasetFallback.js'
+import { attachExactEnPrices, enrichPokemonCard, getEnPriceAsset, normEnNumber } from './tcg/enPrices.js'
+
+const TTL = 30 * 60 * 1000
+const SET_LIMIT = 64
+const sets = new Map()
+let indexPromise = null
+let indexExpires = 0
+
+const fold = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+function englishIndex() {
+  if (indexPromise && indexExpires > Date.now()) return indexPromise
+  indexExpires = Date.now() + TTL
+  indexPromise = (async () => {
+    const res = await fetch('/name-index.json', { signal: AbortSignal.timeout(8000) })
+    if (!res.ok) throw new Error('pokemon_index_unavailable')
+    const { cards } = await res.json()
+    const rows = (cards || []).filter(row => row[0] === 'pokemon')
+      .map(([, sid, number, name, id]) => ({ sid, number, name, id, key: fold(name) }))
+    if (!rows.length) throw new Error('pokemon_index_empty')
+    return rows
+  })()
+  indexPromise.catch(() => { indexExpires = 0 })
+  return indexPromise
+}
+
+export function englishSetCards(setId) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,39}$/.test(setId)) return Promise.reject(new Error('pokemon_bad_set'))
+  const hit = sets.get(setId)
+  if (hit && hit.expires > Date.now()) return hit.promise
+  if (sets.size >= SET_LIMIT && !sets.has(setId)) sets.delete(sets.keys().next().value)
+  const promise = dsPokemonSetCards(setId)
+  sets.set(setId, { promise, expires: Date.now() + TTL })
+  promise.catch(() => { if (sets.get(setId)?.promise === promise) sets.delete(setId) })
+  return promise
+}
+
+function withPrices(card, asset) {
+  return asset.variants
+    ? attachExactEnPrices(card, asset)
+    : enrichPokemonCard({ ...card }, asset.prices)
+}
+
+export async function englishCardsWithPrices(cards) {
+  const asset = await getEnPriceAsset()
+  return cards.map(card => withPrices(card, asset))
+}
+
+export async function englishCardById(id) {
+  const split = String(id).lastIndexOf('-')
+  if (split <= 0) throw new Error('pokemon_bad_id')
+  const [rows, asset] = await Promise.all([englishSetCards(id.slice(0, split)), getEnPriceAsset()])
+  const card = rows.find(c => c.id === id)
+  if (!card) throw new Error('pokemon_card_missing')
+  return withPrices(card, asset)
+}
+
+export async function searchEnglishCatalog(query, { page = 1, pageSize = 20,
+  setIds = null, number = null, exactName = false } = {}) {
+  const normalized = fold(query)
+  if (!normalized && !setIds?.length && !number) return { data: [], totalCount: 0 }
+  const words = normalized.split(' ').filter(Boolean)
+  const allowed = setIds?.length ? new Set(setIds) : null
+  const wanted = number ? normEnNumber(number) : null
+  const index = await englishIndex()
+  const matches = index.filter(c => (!allowed || allowed.has(c.sid))
+    && (!wanted || normEnNumber(c.number) === wanted)
+    && (exactName ? c.key === normalized : words.every(w => c.key.includes(w))))
+  // Keep catalog release order within equally relevant hits.
+  if (normalized && !exactName) matches.sort((a, b) =>
+    Number(b.key.startsWith(normalized)) - Number(a.key.startsWith(normalized)))
+  const size = Math.max(1, Math.min(50, pageSize))
+  const start = Math.max(0, page - 1) * size
+  const found = matches.slice(start, start + size)
+  if (!found.length) return { data: [], totalCount: matches.length }
+  const [asset, bySet] = await Promise.all([getEnPriceAsset(), (async () => {
+    const rows = new Map()
+    const ids = [...new Set(found.map(c => c.sid))]
+    for (let i = 0; i < ids.length; i += 4) {
+      await Promise.all(ids.slice(i, i + 4).map(async sid => rows.set(sid, await englishSetCards(sid).catch(() => null))))
+    }
+    return rows
+  })()])
+  const data = found.map(row => {
+    const set = bySet.get(row.sid) || []
+    const card = (row.id && set.find(c => c.id === row.id))
+      || set.find(c => c.number === row.number && c.name === row.name)
+    return card && withPrices(card, asset)
+  }).filter(Boolean)
+  if (!data.length) throw new Error('pokemon_catalog_unavailable')
+  return { data, totalCount: matches.length }
+}
+
+export async function englishCatalogSetList(setsFromRarebox) {
+  // Keep exact existing set-code aliases (for typed searches/imports) and set
+  // symbols. The static compatibility file is not the retiring JSON API.
+  const [rows, compatibility] = await Promise.all([setsFromRarebox(), (async () => {
+    try {
+      const res = await fetch('https://raw.githubusercontent.com/PokemonTCG/pokemon-tcg-data/master/sets/en.json',
+        { signal: AbortSignal.timeout(4500) })
+      return res.ok ? await res.json() : []
+    } catch { return [] }
+  })()])
+  const extras = new Map((Array.isArray(compatibility) ? compatibility : []).map(s => [s.id, s]))
+  return rows.filter(s => !s.id.startsWith('x-')).map(s => ({
+    ...s,
+    ptcgoCode: extras.get(s.id)?.ptcgoCode,
+    images: { logo: s.images.logo || extras.get(s.id)?.images?.logo || null,
+      symbol: extras.get(s.id)?.images?.symbol || null },
+  }))
+}
+
+
+// Imported printings are resolved only when the exact name and collector
+// number identify one catalog row in the declared set (if present).
+export async function matchImportedEnglishCard(name, number, set) {
+  const [wantedName, wantedNumber] = [fold(name), normEnNumber(number)]
+  if (!wantedName || !wantedNumber) return null
+  let setIds = null
+  if (set?.id || set?.name) {
+    const sets = (await dsPokemonSets()).filter(s => !s.id.startsWith('x-'))
+    const id = String(set.id || '').trim().toLowerCase()
+    const label = fold(set.name)
+    const match = sets.find(s => s.id.toLowerCase() === id)
+    setIds = match ? [match.id] : sets.filter(s =>
+      (label && (fold(s.name) === label || fold(s.id) === label))).map(s => s.id)
+    if (!setIds.length) return null
+  }
+  const normalized = (await englishIndex()).filter(row => row.key === wantedName
+    && normEnNumber(row.number) === wantedNumber && (!setIds || setIds.includes(row.sid)))
+  const unique = new Map(normalized.filter(row => row.id && !row.sid.startsWith('x-'))
+    .map(row => [row.id, row]))
+  if (unique.size !== 1) return null
+  return englishCardById(unique.keys().next().value)
+}

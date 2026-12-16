@@ -44,7 +44,7 @@
           <div class="card-preview-info">
             <div class="card-preview-name">{{ tcgCard.name }}</div>
             <div class="card-preview-set">{{ tcgCard.set }} · #{{ tcgCard.number }}</div>
-            <div class="card-preview-price" v-if="itemType === 'card' && tcgCard.price != null">
+            <div class="card-preview-price" v-if="itemType === 'card' && browseMarketPrice(tcgCard) != null">
               Market: <span class="text-accent font-bold">${{ Number(tcgCard.price).toFixed(2) }}</span>
             </div>
           </div>
@@ -261,7 +261,8 @@
 import RbIcon from './icons/RbIcon.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
-import { getAllVariants, getMarketPrice } from '../services/pokemonApi'
+import { browseMarketPrice } from '../services/tcg/providers'
+import { getAllVariants, getMarketPrice, getRefreshMarketPrice } from '../services/pokemonApi'
 import { searchSealed, fetchPrice } from '../services/priceServer'
 import { SUPPORTED_GAMES, searchProducts } from '../services/priceFeedService'
 import {
@@ -501,9 +502,12 @@ const variants = computed(() => {
   return getAllVariants(props.card)
 })
 
-const currentPrice = computed(() => {
+function pokemonMarket() {
   if (!props.card) return null
   const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  if (props.card._exactEnPrices || (props.card._dataset && !props.card._lang)) {
+    return num(getRefreshMarketPrice(props.card, form.value.priceVariant))
+  }
   if (form.value.priceVariant) {
     const v = variants.value.find(v => v.key === form.value.priceVariant)
     // market ?? mid so mid-only variants still show; $0 market wins over mid
@@ -514,7 +518,8 @@ const currentPrice = computed(() => {
   // Flat search shapes (JP index results) carry price top-level instead of
   // tcgplayer.prices — without this fallback they saved with NO price.
   return num(result?.price) ?? (typeof result === 'number' ? num(result) : null) ?? num(props.card.price)
-})
+}
+const currentPrice = computed(pokemonMarket)
 
 const canSubmit = computed(() => {
   if (!isPokemon.value) return form.value.name.trim().length > 0
@@ -535,13 +540,11 @@ function submit() {
   }
 
   if (!isPokemon.value) {
-    // Non-Pokémon TCG item. Graded slabs use currentValue only (never raw
-    // market as a silent default when the user left value blank after a
-    // failed graded fetch — fall back to purchase price or 0).
+    // A missing market stays unknown. Store purchase cost separately.
     // Explicit itemType==='graded' always wins over a stale selectedIsSealed
     // flag (sealed→graded tab switch must never save a slab as sealed).
     const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-    const value = num(form.value.currentValue) ?? num(form.value.purchasePrice) ?? 0
+    const value = num(form.value.currentValue)
     const kind = resolveNonPokemonSubmitType(itemType.value, selectedIsSealed.value)
     if (kind === 'graded') {
       item = {
@@ -578,10 +581,14 @@ function submit() {
         currentValue: value,
       }
     } else {
+      // Recheck the source on submit in case the modal was left open.
+      // An explicitly edited value is a new observation, not the old feed.
+      const fromFeed = props.tcgCard && value != null && value === props.tcgCard.price
       item = {
         ...item,
         type: 'card',
         game: game.value,
+        tcgplayerId: props.tcgCard?.tcgplayerId || undefined,
         _lang: props.tcgCard?._lang || null,
         cardId: props.tcgCard?.id || undefined,
         cardData: {
@@ -593,7 +600,8 @@ function submit() {
           _lang: props.tcgCard?._lang || null,
         },
         pcUrl: form.value.pcUrl,
-        currentMarketPrice: value,
+        currentMarketPrice: fromFeed ? browseMarketPrice(props.tcgCard) : value,
+        lastPriceUpdate: fromFeed ? props.tcgCard.priceStamp : undefined,
       }
     }
   } else if (itemType.value === 'card') {
@@ -612,7 +620,8 @@ function submit() {
         subtypes: c.subtypes,
       },
       priceVariant: form.value.priceVariant,
-      currentMarketPrice: currentPrice.value,
+      currentMarketPrice: pokemonMarket(),
+      lastPriceUpdate: c._exactEnPrices ? c._priceStamp : undefined,
     }
   } else if (itemType.value === 'graded') {
     const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -662,7 +671,7 @@ onMounted(() => {
     form.value.imageUrl = props.tcgCard.image || ''
     // Raw market must never seed a graded slab value.
     if (itemType.value !== 'graded' && props.tcgCard.price != null) {
-      form.value.currentValue = props.tcgCard.price
+      form.value.currentValue = browseMarketPrice(props.tcgCard)
     }
     selectedIsSealed.value = false // singles from Browse
   }
@@ -723,7 +732,7 @@ watch(itemType, (t) => {
     }
     if (usesGradedPcFetch.value) gradingPcQuery.value = defaultGradedQuery()
   } else if (t === 'card' && props.tcgCard?.price != null && form.value.currentValue == null) {
-    form.value.currentValue = props.tcgCard.price
+    form.value.currentValue = browseMarketPrice(props.tcgCard)
   }
 })
 

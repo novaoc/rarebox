@@ -6,10 +6,10 @@
     <div v-else-if="noData" class="chart-nodata flex-center flex-col">
       <span style="opacity:0.45"><RbIcon name="chart" :size="36" /></span>
       <span class="text-muted mt-2" style="font-size:12px">No price history available for this card</span>
-      <span v-if="currentPrice" class="mt-2" style="font-size:14px;font-weight:700">
-        Current price: <span class="text-accent">${{ currentPrice?.toFixed(2) }}</span>
+      <span v-if="currentPrice != null" class="mt-2" style="font-size:14px;font-weight:700">
+        Price reference: <span class="text-accent">${{ currentPrice?.toFixed(2) }}</span>
       </span>
-      <span v-if="!currentPrice" class="text-muted mt-1" style="font-size:11px">Card may not be in the tcgdex price history dataset</span>
+      <span v-if="currentPrice == null" class="text-muted mt-1" style="font-size:11px">No recorded observations for this printing</span>
     </div>
     <div v-else>
       <div class="chart-header">
@@ -40,7 +40,7 @@
 
       <div class="price-stats" v-if="priceStats">
         <div class="price-stat">
-          <span class="stat-label">Current</span>
+          <span class="stat-label">Last recorded · {{ priceStats.date }}</span>
           <span class="stat-val">${{ priceStats.current?.toFixed(2) ?? '—' }}</span>
         </div>
         <div class="price-stat">
@@ -51,13 +51,17 @@
           <span class="stat-label">Low</span>
           <span class="stat-val text-danger">${{ priceStats.low?.toFixed(2) ?? '—' }}</span>
         </div>
-        <div class="price-stat">
+        <div class="price-stat" v-if="priceStats.hasChange">
           <span class="stat-label">{{ rangeLabel }} Change</span>
           <span class="stat-val" :class="priceStats.change >= 0 ? 'text-success' : 'text-danger'">
             {{ priceStats.change >= 0 ? '+' : '' }}{{ priceStats.changePct?.toFixed(1) }}%
           </span>
         </div>
       </div>
+      <p class="text-muted mt-2" style="font-size:11px">
+        {{ historySource }}. Historical references, not individual sales.
+        <template v-if="conflictDays"> Dates with conflicting prices are omitted.</template>
+      </p>
     </div>
   </div>
 </template>
@@ -65,12 +69,13 @@
 <script setup>
 import RbIcon from './icons/RbIcon.vue'
 import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
-import { fetchPriceHistory, buildChartSeries, getVariantLabel } from '../services/priceHistory'
+import { fetchPriceHistory, buildRecordedChartSeries, getVariantLabel } from '../services/priceHistory'
 
 const props = defineProps({
   cardId: { type: String, default: '' },
   // Full card reference for non-Pokémon games / JP: { game, setId, setName, number, cardId, lang, tcgplayerId }
   cardRef: { type: Object, default: null },
+  priceVariant: { type: String, default: null },
   currentPrice: { type: Number, default: null },
   height: { type: Number, default: 280 },
   compact: { type: Boolean, default: false }
@@ -80,9 +85,17 @@ const loading = ref(true)
 const noData = ref(false)
 const rawHistory = ref(null)
 const chartSeries = ref([])
+const conflictDays = ref(0)
 const availableVariants = ref([])
 const selectedVariant = ref(null)
 const activeRange = ref('7d')
+
+const historySource = computed(() => {
+  const source = rawHistory.value?.sources?.[selectedVariant.value]
+  if (source === 'tcgdex') return 'TCGdex archive'
+  if (source === 'mixed') return 'Rarebox and TCGdex archives. Rarebox uses TCGplayer via TCGCSV, with median listings where Market Price is missing'
+  return 'TCGplayer via TCGCSV. Median listings where Market Price is missing'
+})
 
 const rangeLabel = computed(() => {
   const map = { '7d': '7D', '1m': '1M', '6m': '6M', '1y': '1Y', '3y': '3Y' }
@@ -193,32 +206,44 @@ const priceStats = computed(() => {
   const change = current - first
   const changePct = first > 0 ? (change / first) * 100 : 0
 
-  return { current, high, low, change, changePct }
+  const date = new Date(data[data.length - 1].x).toISOString().slice(0, 10)
+  return { current, high, low, change, changePct, date, hasChange: prices.length > 1 }
 })
 
+let requestId = 0
 async function load() {
+  const id = ++requestId
   loading.value = true
   noData.value = false
+  rawHistory.value = null
+  chartSeries.value = []
+  availableVariants.value = []
+  selectedVariant.value = props.priceVariant || null
   try {
-    rawHistory.value = await fetchPriceHistory(props.cardRef || props.cardId)
-    if (rawHistory.value) {
-      availableVariants.value = Object.keys(rawHistory.value.variants)
-      selectedVariant.value = selectedVariant.value || availableVariants.value[0]
+    const history = await fetchPriceHistory(props.cardRef || props.cardId)
+    if (id !== requestId) return
+    rawHistory.value = history
+    availableVariants.value = Object.keys(history?.variants || {})
+    // Never substitute another finish when the saved printing is absent.
+    if (selectedVariant.value && !availableVariants.value.includes(selectedVariant.value)) {
+      noData.value = true
+      return
     }
     buildSeries()
-  } catch (e) {
-    noData.value = true
+  } catch {
+    if (id === requestId) noData.value = true
   } finally {
-    loading.value = false
+    if (id === requestId) loading.value = false
   }
 }
 
 function buildSeries() {
-  const result = buildChartSeries(rawHistory.value, props.currentPrice, selectedVariant.value)
+  const result = buildRecordedChartSeries(rawHistory.value, selectedVariant.value)
   if (!result || (Array.isArray(result) && result.length === 0)) {
     noData.value = true
     return
   }
+  conflictDays.value = result.conflictDays || 0
   const allSeries = Array.isArray(result) ? result : result.series
   selectedVariant.value = result.key || selectedVariant.value
   availableVariants.value = result.availableVariants || availableVariants.value
@@ -227,8 +252,9 @@ function buildSeries() {
 
 function setRange(range) {
   activeRange.value = range
-  const result = buildChartSeries(rawHistory.value, props.currentPrice, selectedVariant.value)
+  const result = buildRecordedChartSeries(rawHistory.value, selectedVariant.value)
   if (!result) return
+  conflictDays.value = result.conflictDays || 0
   const allSeries = Array.isArray(result) ? result : result.series
   applyRange(allSeries)
 }
@@ -244,34 +270,18 @@ function applyRange(allSeries) {
   const ms = rangeMap[activeRange.value] || 1095 * DAY
   const cutoff = Date.now() - ms
 
-  let filtered = allSeries.filter(p => p.x >= cutoff)
-
-  // FIX: Robust filtering anchor logic
-  // If we have fewer than 2 points in the requested range, but historical points exist,
-  // we must include the last known point before the cutoff to draw a valid line.
-  if (filtered.length < 2) {
-    const before = allSeries.filter(p => p.x < cutoff)
-    if (before.length > 0) {
-      const anchor = before[before.length - 1]
-      // Use the cutoff timestamp for the anchor point to bridge the gap perfectly
-      filtered = [{ x: cutoff, y: anchor.y }, ...filtered]
-    }
-  }
-
-  // If still less than 2 points (e.g. only 1 point exists in total), fallback to all data
-  // but ensure at least 2 points for ApexCharts area rendering (duplicate if needed)
-  let display = filtered.length >= 2 ? filtered : allSeries
-  if (display.length === 1) {
-    const p = display[0]
-    display = [{ x: p.x - DAY, y: p.y }, p]
-  }
+  const filtered = allSeries.filter(p => p.x >= cutoff)
+  // Keep the last actual point if the selected window has no records.
+  // Never relabel an old observation with the cutoff or today's date.
+  const display = filtered.length ? filtered : allSeries.slice(-1)
 
   if (display.length === 0) {
     noData.value = true
     return
   }
 
-  chartSeries.value = [{ name: 'Price', data: display }]
+  noData.value = false
+  chartSeries.value = [{ name: 'Price reference', data: display }]
 
   const color = display.length >= 2
     ? (display[display.length - 1].y >= display[0].y ? '#2fbf71' : '#e4434f')
@@ -284,6 +294,7 @@ function applyRange(allSeries) {
   chartOptions.value = {
     ...chartOptions.value,
     colors: [color],
+    markers: { ...chartOptions.value.markers, size: display.length === 1 ? 4 : 0 },
     xaxis: {
       ...chartOptions.value.xaxis,
       labels: {
@@ -295,12 +306,14 @@ function applyRange(allSeries) {
   }
 }
 
-watch(() => [props.cardId, props.cardRef], load, { immediate: false })
+// Shelf detail builds a fresh ref object on every render.
+watch(() => JSON.stringify([props.cardId, props.cardRef, props.priceVariant]), load)
 onMounted(() => {
   load()
   window.addEventListener('rarebox-theme', applyTheme)
 })
 onBeforeUnmount(() => {
+  ++requestId
   window.removeEventListener('rarebox-theme', applyTheme)
 })
 </script>

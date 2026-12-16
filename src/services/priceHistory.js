@@ -10,7 +10,7 @@
 // legacy callers) or a ref object:
 //   { game, setId, setName, number, cardId, lang, tcgplayerId }
 
-import db from '../db'
+import db from '../db.js'
 
 const HIST_BASE = 'https://raw.githubusercontent.com/novaoc/rarebox-price-history/main/data'
 const LEGACY_BASE = 'https://raw.githubusercontent.com/tcgdex/price-history/master/en'
@@ -32,8 +32,14 @@ function slugify(s) {
 }
 
 // "reverse holofoil" → "reverseHolofoil" (legacy tcgdex/app variant keys)
-function camelKey(sub) {
-  const parts = String(sub || 'normal').toLowerCase().split(/\s+/)
+function camelKey(sub, game) {
+  const normalized = String(sub || 'normal').trim().toLowerCase()
+  // Match the EN spot feed's exact names for vintage non-holo printings.
+  if (game === 'pokemon') {
+    if (normalized === '1st edition') return '1stEditionNormal'
+    if (normalized === 'unlimited') return 'unlimitedNormal'
+  }
+  const parts = (normalized || 'normal').split(/\s+/)
   return parts[0] + parts.slice(1).map(w => w[0].toUpperCase() + w.slice(1)).join('')
 }
 
@@ -72,9 +78,25 @@ export function resolveHistoryKey(ref) {
     return { game, setKey: String(ref.setId), cardKey: normNumber(ref.number) }
   }
   if (game === 'one-piece') {
-    const num = String(ref.number || ref.cardId || '').split('#')[0]
-    if (!ref.setId || !num) return null
-    return { game, setKey: String(ref.setId).toUpperCase(), cardKey: num.split('/')[0].trim().toUpperCase() }
+    // Printed numbers are shared by ordinary, manga, parallel and other
+    // printings. Preserve the exact suffix carried by browse and shelf IDs.
+    // The archive currently covers English One Piece only.
+    if (!ref.setId || ref.lang === 'ja' || ref._lang === 'ja') return null
+    const [num, numberVariant] = String(ref.number || ref.cardId || '').split('#')
+    const [id, idVariant] = String(ref.cardId || '').split('#')
+    const base = num.split('/')[0].trim().toUpperCase()
+    if (!base || (idVariant && id.trim().toUpperCase() !== base)) return null
+    const slug = value => {
+      const key = String(value || '').trim().toLowerCase().replace(/\s+/g, '-')
+      // OPTCG browse historically included collector-number suffixes
+      // (e.g. OP13-118#118); these are not separate printings.
+      if (/^\d+$/.test(key)) return ''
+      return key === 'spr' ? 'sp' : key
+    }
+    if (numberVariant && idVariant && slug(numberVariant) !== slug(idVariant)) return null
+    const variant = slug(idVariant || numberVariant)
+    const cardKey = variant ? `${base}#${variant}` : base
+    return { game, setKey: String(ref.setId).toUpperCase(), cardKey }
   }
   if (game === 'riftbound') {
     if (!ref.setId || !ref.tcgplayerId) return null
@@ -169,12 +191,17 @@ export async function fetchPriceHistory(ref) {
   if (!k) return null
 
   const variants = {}
+  const sources = {}
   const setFile = await fetchSetHistory(k.game, k.setKey)
   const card = setFile && !setFile.__miss ? setFile.cards?.[k.cardKey] : null
   if (card) {
     for (const [sub, pts] of Object.entries(card)) {
-      const key = camelKey(sub)
-      variants[key] = pts.map(([d, p]) => ({ date: dayToDate(d), price: p }))
+      const key = camelKey(sub, k.game)
+      // A source may use either an old or explicit label on different dates.
+      // Retain both histories when they normalize to the same printing.
+      const points = pts.map(([d, p]) => ({ date: dayToDate(d), price: p }))
+      variants[key] = (variants[key] || []).concat(points).sort((a, b) => a.date.localeCompare(b.date))
+      if (pts.length) sources[key] = 'rarebox'
     }
   }
 
@@ -185,20 +212,46 @@ export async function fetchPriceHistory(ref) {
       for (const [vk, pts] of Object.entries(legacy)) {
         const cur = variants[vk]
         if (!cur || !cur.length) {
-          if (!variants[vk]) variants[vk] = pts
+          if (pts.length) {
+            variants[vk] = pts
+            sources[vk] = 'tcgdex'
+          }
           continue
         }
         const firstNew = cur[0].date
         const older = pts.filter(p => p.date < firstNew)
-        if (older.length) variants[vk] = [...older, ...cur]
+        if (older.length) {
+          variants[vk] = [...older, ...cur]
+          sources[vk] = 'mixed'
+        }
       }
     }
   }
 
-  return Object.keys(variants).length ? { variants } : null
+  return Object.keys(variants).length ? { variants, sources } : null
 }
 
 // ── Chart helpers (API unchanged for existing callers) ─────────────────────
+
+/** The public history chart uses recorded points only, without shelf values. */
+export function buildRecordedChartSeries(historyData, variantKey = null) {
+  const availableVariants = Object.keys(historyData?.variants || {})
+  if (variantKey && !availableVariants.includes(variantKey)) {
+    return { series: [], key: variantKey, availableVariants, conflictDays: 0 }
+  }
+  const { series, key } = buildChartSeries(historyData, null, variantKey)
+  const observations = new Map()
+  const ambiguous = new Set()
+  for (const { x, y } of series) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || y < 0) continue
+    const day = Math.floor(x / 86_400_000) * 86_400_000
+    if (observations.has(day) && observations.get(day) !== y) ambiguous.add(day)
+    observations.set(day, y)
+  }
+  const safe = [...observations].filter(([day]) => !ambiguous.has(day))
+    .map(([x, y]) => ({ x, y })).sort((a, b) => a.x - b.x)
+  return { series: safe, key, availableVariants, conflictDays: ambiguous.size }
+}
 
 export function buildChartSeries(historyData, currentPrice, variantKey = null) {
   const available = historyData?.variants ? Object.keys(historyData.variants) : []
@@ -242,8 +295,10 @@ const VARIANT_LABELS = {
   reverseHolofoil: 'Reverse Holo',
   foil: 'Foil',
   '1stEdition': '1st Edition',
+  '1stEditionNormal': '1st Edition (non-holo)',
   '1stEditionHolofoil': '1st Ed Holo',
   unlimited: 'Unlimited',
+  unlimitedNormal: 'Unlimited (non-holo)',
   unlimitedHolofoil: 'Unlimited Holo',
 }
 

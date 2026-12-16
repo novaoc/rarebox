@@ -210,22 +210,70 @@ export function opVariantSlug(name) {
   return OP_VARIANT_ALIASES[slug] || slug
 }
 
-export async function getOpPriceMap(signal) {
+// Cache the original asset, not just the scalar map: browse must check
+// the observation date and distinguish verified markets from legacy guides.
+async function getOpPriceAsset(signal, lang = 'en') {
+  const jp = lang === 'ja'
   try {
-    return await cached('opt:tcgp-prices', 3600_000, async (sig) => {
-      const d = await getJson('/op-prices.json', { signal: sig })
-      return d.prices || {}
+    return await cached(jp ? 'opt-jp:tcgp-asset' : 'opt:tcgp-asset', 3600_000, async (sig) => {
+      const asset = await getJson(jp ? '/op-jp-prices.json' : '/op-prices.json', { signal: sig })
+      if (!asset?.prices || !Object.keys(asset.prices).length) throw new Error('op_prices_empty')
+      return asset
     }, { signal })
-  } catch { return {} }
+  } catch { return null }
+}
+
+export async function getOpPriceMap(signal) {
+  // Pre-upgrade devices may still have only a scalar map available offline.
+  const asset = await getOpPriceAsset(signal)
+  return asset?.prices ?? await fromDurable('opt:tcgp-prices') ?? {}
+}
+
+function freshOpStamp(stamp) {
+  const age = Date.now() - Date.parse(stamp)
+  return Number.isFinite(age) && age >= 0 && age <= 36 * 60 * 60 * 1000
+}
+
+// Recheck freshness when a set has been left open before adding a card.
+// Guides are for browsing only, not market observations.
+export function browseMarketPrice(card) {
+  if (card.priceSource === 'guide') return null
+  if (card.priceSource === 'market' && !freshOpStamp(card.priceStamp)) return null
+  return card.price ?? null
+}
+
+function opBrowseQuote(card, asset) {
+  // A missing exact key must never fall through to another printing or
+  // to optcgapi inventory. Older assets can only supply a labeled guide.
+  const quotes = asset?.market ?? asset?.prices
+  const value = freshOpStamp(asset?.stamp) && quotes ? opPriceFor(quotes, card.number, card.name, null) : null
+  const price = Number.isFinite(value) && value >= 0 ? value : null
+  return {
+    ...card, price,
+    priceSource: price == null ? null : asset.market ? 'market' : 'guide',
+    priceStamp: price == null ? null : asset.stamp,
+  }
+}
+
+// Search and scans also see old cached catalog rows. Ignore their embedded
+// price, which can be an undated inventory fallback or a different printing.
+export async function quoteOpMarkets(cards) {
+  const asset = await getOpPriceAsset()
+  return cards.map(card => {
+    const [id, suffix = ''] = String(card.id || '').split('#')
+    const variant = opVariantSlug(card.name)
+    const matches = card._lang !== 'ja' && id === card.number &&
+      (suffix ? opVariantSlug('(' + suffix + ')') === variant : !variant)
+    return opBrowseQuote(card, matches && asset?.market ? asset : null)
+  })
 }
 
 export async function getOpJpPriceMap(signal) {
-  try {
-    return await cached('opt-jp:tcgp-prices', 3600_000, async (sig) => {
-      const d = await getJson('/op-jp-prices.json', { signal: sig })
-      return d.prices || {}
-    }, { signal })
-  } catch { return {} }
+  const asset = await getOpPriceAsset(signal, 'ja')
+  // The builder refreshes only one shard per run. A new file stamp does
+  // not mean every card was checked; 'parallel' also pools unrelated art.
+  return Object.fromEntries(Object.entries(asset?.prices || {}).filter(([key]) =>
+    key.endsWith('|') && freshOpStamp(asset.updated?.[key])))
 }
 
 /** TCGplayer-first price for an optcgapi card row. */
@@ -334,16 +382,21 @@ const onePiece = {
   },
   async getSetCards(setId, { lang = 'en' } = {}) {
     if (lang === 'ja') {
-      return cached(`opt-ja:cards:${setId}`, 600_000, async (signal) => {
+      const catalog = cached(`opt-ja:cards:${setId}`, 600_000, async (signal) => {
         const idx = await fetchOpJpIndex(signal)
         const set = (idx.sets || []).find(s => s.id === setId || s.code === setId) || { id: setId }
-        // {} is truthy — check emptiness, or the EN-map fallback is dead code
-        let priceMap = await getOpJpPriceMap(signal)
-        if (!priceMap || Object.keys(priceMap).length === 0) priceMap = await getOpPriceMap(signal)
-        return (idx.cards?.[setId] || []).map(c => opNormalizeJapaneseCard(c, set, priceMap))
+        return (idx.cards?.[setId] || []).map(c => opNormalizeJapaneseCard(c, set))
+      })
+      // Japanese PriceCharting data is a guide, never an English market.
+      // Rejoin after reading cached cards to discard old embedded prices.
+      const [cards, prices] = await Promise.all([catalog, getOpJpPriceMap()])
+      return cards.map(card => {
+        const value = opNormalizeJapaneseCard({ ...card, price: null }, { id: setId }, prices).price
+        const price = Number.isFinite(value) && value >= 0 ? value : null
+        return { ...card, price, priceSource: price == null ? null : 'guide' }
       })
     }
-    return cached(`opt:cards:${setId}`, 600_000, async (signal) => {
+    const catalog = cached(`opt:cards:${setId}`, 600_000, async (signal) => {
       const allCards = await fetchAllOptCards(signal)
       return allCards
         .filter(c => c.set_id === setId)
@@ -356,11 +409,13 @@ const onePiece = {
             name: c.card_name,
             number: c.card_set_id,
             image: c.card_image || '',
-            price: c.market_price || c.inventory_price || null,
+            price: null, // reprice offline and newly fetched cards the same way
             rarity: c.rarity || '',
           }
         })
     })
+    const [cards, asset] = await Promise.all([catalog, getOpPriceAsset()])
+    return cards.map(card => opBrowseQuote(card, asset))
   },
 }
 

@@ -89,6 +89,7 @@ import { useRouter } from 'vue-router'
 import { usePortfolioStore } from '../stores/portfolio'
 import CameraViewfinder from './scanner/CameraViewfinder.vue'
 import AddItemModal from './AddItemModal.vue'
+import { searchHistoryRef } from '../utils/searchHistory'
 import { scanCard } from '../utils/scanPipeline'
 import { preloadScanIndexes } from '../utils/scanMatch'
 import { resolveCard } from '../services/tcg/multiSearch'
@@ -162,13 +163,7 @@ async function onCapture(imageData) {
   }
 
   const list = (result?.candidates || []).map(c => ({
-    id: c.id,
-    name: c.name,
-    set: c.setName || c.set || '',
-    number: c.number,
-    image: c.image,
-    price: c.price,
-    game: c.game,
+    ...c, set: searchHistoryRef(c).setName || '',
   }))
 
   if (list.length === 0) {
@@ -192,15 +187,16 @@ async function pick(c) {
   pokemonCard.value = null
   tcgCard.value = null
   if (c.game === 'pokemon') {
-    // The Pokémon add flow wants the rich pokemontcg.io card (variants,
-    // tcgplayer prices); fall back to the generic prefill if resolve fails.
+    // Even offline, pass a flat Pokémon result through the Pokémon form.
+    // A cached scalar alone does not identify a market or finish.
     const full = await resolveCard(c.id, 'pokemon').catch(() => null)
-    if (full?._raw || full?.tcgplayer || full?.images) {
-      pokemonCard.value = full._raw || full
+    pokemonCard.value = full?._raw || (full?.tcgplayer || full?.images ? full : { ...c, price: null })
+  } else {
+    const identity = searchHistoryRef(c)
+    tcgCard.value = {
+      ...c, set: identity.setName || '', setId: identity.setId,
+      tcgplayerId: identity.tcgplayerId, _lang: identity.lang, price: c.price ?? null,
     }
-  }
-  if (!pokemonCard.value) {
-    tcgCard.value = { game: c.game, name: c.name, set: c.set, number: c.number, image: c.image, price: c.price ?? null }
   }
   stage.value = 'add'
 }

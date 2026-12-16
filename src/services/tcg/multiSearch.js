@@ -7,8 +7,8 @@
 // Falls back to live APIs otherwise.
 
 import { searchCache, isGameCached } from './cardCache.js'
-import { getProvider, getOpPriceMap, opPriceFor, opVariantSlug, getYgoPriceMap, ygoPriceFor } from './providers.js'
-import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from './enPrices.js'
+import { getProvider, quoteOpMarkets, opVariantSlug, getYgoPriceMap, ygoPriceFor } from './providers.js'
+import { getCard, searchCards } from '../pokemonApi.js'
 import { tokenMatch } from '../../utils/search.js'
 
 const TIMEOUT = 8000
@@ -29,23 +29,9 @@ function num(v) {
 }
 
 // ── Pokémon ─────────────────────────────────────────────────────────────────
-// Live pokemontcg.io results, with missing tcgplayer.prices (me2pt5 and later
-// sets) filled from the static TCGplayer fallback asset — live prices always
-// win, so old sets are untouched. Keeps `_raw` enriched for the synchronous
-// getMarketPrice consumers (AddItemModal, SearchView, deck import).
-async function enrichPokemonResults(raw) {
-  if (!Array.isArray(raw) || raw.length === 0) return raw
-  if (raw.every(c => hasLivePrices(c?.tcgplayer))) return raw
-  const priceMap = await getEnPriceMap()
-  for (const c of raw) enrichPokemonCard(c, priceMap)
-  return raw
-}
-
 async function searchPokemon(query, page, pageSize) {
-  const term = query.replace(/\s+/g, '*')
-  const url = `https://api.pokemontcg.io/v2/cards?q=name:${encodeURIComponent(term)}*&page=${page}&pageSize=${pageSize}&orderBy=-set.releaseDate&select=id,name,number,set,supertype,rarity,tcgplayer,images`
-  const d = await fetchJson(url)
-  const raw = await enrichPokemonResults(d.data || [])
+  const d = await searchCards(query, page, pageSize)
+  const raw = d.data || []
   return {
     cards: raw.map(c => ({
       id: c.id,
@@ -140,7 +126,7 @@ async function getOptCards() {
 }
 
 async function searchOnePiece(query) {
-  const [cards, priceMap] = await Promise.all([getOptCards(), getOpPriceMap()])
+  const cards = await getOptCards()
   // Cap to avoid huge payloads — but generously: popular names ("Monkey.D.Luffy")
   // span 50+ printings, and smartSearch may post-filter to one set, so a tight
   // cap can drop the exact card the user asked for.
@@ -154,7 +140,8 @@ async function searchOnePiece(query) {
         number: c.card_set_id,
         set: c.set_name || '',
         image: c.card_image || '',
-        price: opPriceFor(priceMap, c.card_set_id, c.card_name, c.market_price || c.inventory_price),
+        price: null, // joined after paging, identically for cached and live hits
+        setId: c.set_id,
         rarity: c.rarity || '',
         game: 'one-piece',
         _raw: c,
@@ -433,20 +420,12 @@ async function searchYugioh(query) {
 // ── Card resolve (for deck price refresh) ─────────────────────────────────────
 
 async function resolvePokemonCard(cardId) {
-  const url = `https://api.pokemontcg.io/v2/cards/${encodeURIComponent(cardId)}`
-  const d = await fetchJson(url)
-  if (!d.data) return null
-  await enrichPokemonResults([d.data])
+  const c = await getCard(cardId)
+  if (!c) return null
   return {
-    id: d.data.id,
-    name: d.data.name,
-    number: d.data.number || '',
-    set: d.data.set?.name || '',
-    image: d.data.images?.small || '',
-    price: extractPokemonPrice(d.data),
-    rarity: d.data.rarity || '',
-    game: 'pokemon',
-    _raw: d.data,
+    id: c.id, name: c.name, number: c.number || '', set: c.set?.name || '',
+    image: c.images?.small || '', price: extractPokemonPrice(c), rarity: c.rarity || '',
+    game: 'pokemon', _raw: c,
   }
 }
 
@@ -509,24 +488,26 @@ async function resolveOnePieceCard(cardId) {
   // Search mints variant ids like "OP01-001#sp" — split off the variant so
   // alt-art/manga cards resolve instead of permanently nulling on refresh.
   const [baseId, variant = ''] = String(cardId).split('#')
-  const [cards, priceMap] = await Promise.all([getOptCards(), getOpPriceMap()])
-  const candidates = cards.filter(x => x.card_set_id === baseId)
-  if (candidates.length === 0) return null
-  const c = (variant
-    ? candidates.find(x => opVariantSlug(x.card_name) === variant)
-    : candidates.find(x => !opVariantSlug(x.card_name))) || candidates[0]
-  return {
+  const cards = await getOptCards()
+  const slug = variant ? opVariantSlug('(' + variant + ')') : ''
+  if (variant && !slug && variant !== baseId.split('-').at(-1)) return null
+  const matches = cards.filter(x => x.card_set_id === baseId && opVariantSlug(x.card_name) === slug)
+  // Never substitute the first row: duplicates and absent printings cannot
+  // identify an exact card, even if a base printing has a valid price.
+  if (matches.length !== 1) return null
+  const [c] = matches
+  const [result] = await quoteOpMarkets([{
     id: cardId,
     name: c.card_name,
     number: c.card_set_id,
     set: c.set_name || '',
+    setId: c.set_id,
     image: c.card_image || '',
-    // Same TCGplayer-first join as search — optcgapi's own prices lag badly
-    price: opPriceFor(priceMap, c.card_set_id, c.card_name, c.market_price ?? c.inventory_price),
     rarity: c.rarity || '',
     game: 'one-piece',
     _raw: c,
-  }
+  }])
+  return result
 }
 
 async function resolveRiftboundCard(cardId) {
@@ -643,6 +624,12 @@ export function createMultiSearch({
   const start = (page - 1) * pageSize
   const paged = [...fullCards.slice(start, start + pageSize), ...serverPagedCards].sort(rank)
 
+  const op = paged.filter(c => c.game === 'one-piece')
+  if (op.length) {
+    const quotes = await quoteOpMarkets(op)
+    const priced = new Map(op.map((card, i) => [card, quotes[i]]))
+    return { cards: paged.map(c => priced.get(c) || c), totalCount }
+  }
   return { cards: paged, totalCount }
   }
 }

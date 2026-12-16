@@ -252,6 +252,18 @@ await runEval('source guards: no object-price write, $0 display/write preserved'
     /v\?\.market\s*\?\?\s*v\?\.mid/.test(add),
     'AddItemModal selected variant must use market ?? mid')
 
+  // Scanner → Add → shelf: don't drop the printing, turn a missing price
+  // into an observed $0, save a guide or timestamp a purchase as a market.
+  const scan = read('src/components/ScanAddModal.vue')
+  assert(scan.includes('...c, set: identity.setName') && scan.includes('setId: identity.setId'),
+    'scan must retain card ID and exact set on add')
+  assert(add.includes('getRefreshMarketPrice(props.card, form.value.priceVariant)'),
+    'exact English add must exclude stale or asking-only quotes')
+  assert(add.includes('const value = num(form.value.currentValue)\n') && add.includes('browseMarketPrice(props.tcgCard)'),
+    'blank raw valuation is not a cost, guide, or observed zero')
+  assert(read('src/stores/portfolio.js').includes('lastPriceUpdate: quote == null ? null'),
+    'no market means no fresh timestamp')
+
   // Feature getPrice display conditions treat 0 as priced.
   const sets = read('src/views/SetsView.vue')
   assert(/v-if="getPrice\(card\)\s*!=\s*null"/.test(sets),

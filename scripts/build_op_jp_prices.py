@@ -13,8 +13,8 @@ by card number through the same public JSON endpoint the app already uses.
 Etiquette: the full number list is ~2,600 searches, too many for a daily
 walk — so a FULL pass runs only when the output is empty/missing (seeding),
 and daily runs refresh a rotating 1/7 shard (~370 queries, merged over the
-existing map). Prices are at most a week stale, PC sees a few hundred
-polite queries a day.
+existing map). The top-level stamp is the last successful refresh, NOT a
+freshness guarantee for all cards. Only updated[key] dates that quote.
 
 Variant mapping: a product with no bracket (or a bracket that's just a set
 qualifier like "[PRB-02]") is the base printing; bracketed printings
@@ -27,6 +27,7 @@ bracketed price (a p2 owner must not be valued at the p1 Shonen Jump price).
 """
 
 import json
+import math
 import re
 import sys
 import time
@@ -35,6 +36,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from zlib import crc32
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "op-jp-prices.json"
@@ -90,7 +92,7 @@ def fetch(url: str, retries: int = 2) -> str:
 def parse_price(v):
     try:
         n = float(str(v).replace("$", "").replace(",", ""))
-        return n if n >= 0 else None
+        return n if math.isfinite(n) and n >= 0 else None
     except (TypeError, ValueError):
         return None
 
@@ -131,15 +133,25 @@ def lookup(number: str):
     return out
 
 
+def shard_for(number: str) -> int:
+    # Python's hash() is randomized per process; CI starts a new one daily.
+    return crc32(number.upper().encode()) % SHARDS
+
+
 def main() -> int:
     full = "--full" in sys.argv
+    today = datetime.now(timezone.utc).date()
+    stamp = today.isoformat()
     idx = json.loads(INDEX.read_text())
     numbers = sorted({c["number"] for cards in idx["cards"].values() for c in cards if c.get("number")})
 
-    existing = {}
+    existing, updated = {}, {}
     if OUT.exists():
         try:
-            existing = json.loads(OUT.read_text()).get("prices", {}) or {}
+            old = json.loads(OUT.read_text())
+            existing = old.get("prices", {}) or {}
+            # Never infer dates for untouched legacy quotes from a shard stamp.
+            updated = {k: date for k, date in (old.get("updated") or {}).items() if k in existing}
         except (ValueError, OSError):
             pass
     if not existing:
@@ -148,8 +160,8 @@ def main() -> int:
     if full:
         todo = numbers
     else:
-        shard = datetime.now(timezone.utc).toordinal() % SHARDS
-        todo = [n for n in numbers if hash(n) % SHARDS == shard]
+        shard = today.toordinal() % SHARDS
+        todo = [n for n in numbers if shard_for(n) == shard]
     print(f"{len(numbers)} numbers, querying {len(todo)} ({'full' if full else 'shard'})")
 
     prices = dict(existing)
@@ -165,22 +177,30 @@ def main() -> int:
             hit += 1
             # a refreshed number replaces BOTH its keys (a vanished parallel
             # listing must not leave a stale price behind)
-            prices.pop(f"{number.upper()}|", None)
-            prices.pop(f"{number.upper()}|parallel", None)
+            for key in (f"{number.upper()}|", f"{number.upper()}|parallel"):
+                prices.pop(key, None)
+                updated.pop(key, None)
             prices.update(found)
+            updated.update(dict.fromkeys(found, stamp))
         if i and i % 200 == 0:
             print(f"  {i}/{len(todo)} ({hit} hits)")
         time.sleep(THROTTLE)
 
+    if not hit:
+        print("no Japanese One Piece quotes refreshed — keeping existing prices", file=sys.stderr)
+        return 1
     if full and len(prices) < 500:  # PC covers far more than this — bad pass
         print(f"only {len(prices)} prices on a full pass — refusing to overwrite", file=sys.stderr)
         return 1
 
-    OUT.write_text(json.dumps({
-        "stamp": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+    pending = OUT.with_suffix(".json.tmp")
+    pending.write_text(json.dumps({
+        "stamp": stamp,
         "source": "pricecharting",
         "prices": prices,
+        "updated": updated,
     }, separators=(",", ":")))
+    pending.replace(OUT)
     print(f"wrote {OUT.name}: {len(prices)} price keys ({hit}/{len(todo)} queried numbers hit)")
     return 0
 

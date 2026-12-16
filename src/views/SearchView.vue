@@ -176,7 +176,8 @@
             <div class="section-title mb-3">Price History</div>
             <PriceChart
               :cardId="selectedCard.id"
-              :cardRef="{ game: 'pokemon', setId: selectedCard.set?.id, number: selectedCard.number, cardId: selectedCard.id, lang: selectedCard._lang }"
+              :cardRef="selectedHistoryRef"
+              :priceVariant="selectedCard.priceVariant || null"
               :currentPrice="getPrice(selectedCard)"
               :height="240"
             />
@@ -205,6 +206,7 @@ import { getMarketPrice, formatVariantLabel } from '../services/pokemonApi'
 import { multiSearch } from '../services/tcg/multiSearch'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
 import { getAlertsForCard, addAlert, removeAlert, requestNotificationPermission } from '../utils/alerts'
+import { searchHistoryRef } from '../utils/searchHistory.js'
 import PriceChart from '../components/PriceChart.vue'
 import AddItemModal from '../components/AddItemModal.vue'
 
@@ -218,6 +220,7 @@ const page = ref(1)
 const pageSize = 20
 const totalPages = computed(() => Math.ceil(totalCount.value / pageSize))
 const selectedCard = ref(null)
+const selectedHistoryRef = computed(() => searchHistoryRef(selectedCard.value))
 const sheetTouchY = ref(0) // grab-handle swipe-down start
 const showAddModal = ref(false)
 const modalCard = ref(null)
@@ -357,18 +360,21 @@ function openAddModal(card) {
   if (card.game && card.game !== 'pokemon') {
     // Non-Pokémon card — use tcgCard prop
     modalCard.value = null
-    // Set a temporary tcgCard ref for the template
+    const identity = searchHistoryRef(card)
     addingTcgCard.value = {
       game: card.game,
       id: card.id,
       name: card.name,
-      set: card.set || '',
-      setId: card.setId || card.set || '',
+      set: identity.setName || '',
+      setId: identity.setId,
+      tcgplayerId: identity.tcgplayerId,
       number: card.number,
       image: card.image,
       price: card.price,
+      priceStamp: card.priceStamp,
+      priceSource: card.priceSource,
       rarity: card.rarity || '',
-      _lang: card._lang || null,
+      _lang: identity.lang,
     }
   } else {
     addingTcgCard.value = null

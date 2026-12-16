@@ -22,6 +22,7 @@ import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlencode
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "name-index.json"
 POKEMON_CATALOG = "https://raw.githubusercontent.com/novaoc/rarebox-data/main/catalog/pokemon"
@@ -62,6 +63,44 @@ def pokemon_names():
     return names
 
 
+def riftcodex_rows(resource, **params):
+    """Follow RiftCodex's page count. Its default page size is 50, not 100."""
+    seen = set()
+    page = 1
+    while True:
+        query = urlencode({**params, "page": page})
+        data = fetch(f"https://api.riftcodex.com/{resource}?{query}")
+        if page == 1:
+            total, pages = data["total"], data["pages"]
+            if not 1 <= pages <= total:
+                raise ValueError(f"empty or invalid RiftCodex {resource} index")
+        if (data["page"], data["total"], data["pages"]) != (page, total, pages) or not data["items"]:
+            raise ValueError(f"incomplete RiftCodex {resource} page {page}")
+        for row in data["items"]:
+            if not row["id"] or row["id"] in seen:
+                raise ValueError(f"missing or duplicate RiftCodex {resource} id on page {page}")
+            seen.add(row["id"])
+            yield row
+        if page == pages:
+            if len(seen) != total:
+                raise ValueError(f"incomplete RiftCodex {resource}: {len(seen)}/{total}")
+            return
+        page += 1
+        time.sleep(0.15)
+
+
+def riftbound_names():
+    names = []
+    for s in riftcodex_rows("sets"):
+        sid = s["set_id"]
+        for c in riftcodex_rows("cards", set_id=sid):
+            if c["set"]["set_id"] != sid or not c["name"] or c["collector_number"] is None:
+                raise ValueError(f"invalid RiftCodex card in {sid}")
+            names.append(["riftbound", sid, str(c["collector_number"]), c["name"]])
+    print(f"riftbound: +{len(names)}", flush=True)
+    return names
+
+
 def main() -> int:
     cards = pokemon_names()
 
@@ -87,19 +126,7 @@ def main() -> int:
     print("lorcana done", flush=True)
 
     # ── Riftbound: per set ──
-    rsets = fetch("https://api.riftcodex.com/sets").get("items", [])
-    for s in rsets:
-        page = 1
-        while page <= 10:
-            d = fetch(f"https://api.riftcodex.com/cards?set_id={s['set_id']}&limit=100&page={page}")
-            rows = d.get("items", [])
-            for c in rows:
-                cards.append(["riftbound", s["set_id"], str(c.get("collector_number", "")), c.get("name", "")])
-            if len(rows) < 100:
-                break
-            page += 1
-            time.sleep(0.15)
-    print("riftbound done", flush=True)
+    cards.extend(riftbound_names())
 
     # ── Yu-Gi-Oh!: full dump, first printing per card ──
     d = fetch("https://db.ygoprodeck.com/api/v7/cardinfo.php")

@@ -11,7 +11,7 @@
 
 import { tokenMatch } from '../utils/search.js'
 import { getMarketPrice } from './pokemonApi.js'
-import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from './tcg/enPrices.js'
+import { englishCardById } from './englishPokemonCatalog.js'
 
 let _index = null
 let _loading = null
@@ -40,10 +40,10 @@ export async function rescueByName(query, { limit = 12 } = {}) {
   if (q.length < 3) return []
   const idx = await loadIndex()
   const out = []
-  for (const [game, setId, number, name] of idx) {
+  for (const [game, setId, number, name, id] of idx) {
     if (!tokenMatch(q, name)) continue
     out.push({
-      id: game === 'pokemon' ? `${setId}-${number}` : `${game}:${setId}:${number}`,
+      id: game === 'pokemon' ? id || `${setId}-${number}` : `${game}:${setId}:${number}`,
       name,
       number,
       set: setId,
@@ -69,27 +69,20 @@ export async function rescueByName(query, { limit = 12 } = {}) {
 export async function hydratePokemonRescues(rescues) {
   const ids = rescues.filter(r => r.game === 'pokemon').map(r => r.id).slice(0, 10)
   if (!ids.length) return rescues
-  try {
-    const q = '(' + ids.map(id => `id:${id}`).join(' OR ') + ')'
-    const res = await fetch(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&pageSize=${ids.length}&select=id,name,number,set,rarity,tcgplayer,images`,
-      { signal: AbortSignal.timeout(6000) })
-    if (!res.ok) return rescues
-    const d = await res.json()
-    const rows = d.data || []
-    // Shared EN fallback: me2pt5+ rescues hydrate URL-only — fill from the
-    // static asset (no-op for live-priced rows) before reading prices.
-    if (rows.length && !rows.every(c => hasLivePrices(c?.tcgplayer))) {
-      const priceMap = await getEnPriceMap()
-      for (const c of rows) enrichPokemonCard(c, priceMap)
-    }
-    const byId = new Map(rows.map(c => [c.id, c]))
-    return rescues.map((r) => {
-      const c = byId.get(r.id)
-      if (!c) return r
-      const price = getMarketPrice(c)?.price ?? null
-      return { ...r, name: c.name, number: c.number || r.number, set: c.set?.name || r.set, image: c.images?.small || '', price, rarity: c.rarity || '' }
-    })
-  } catch { return rescues }
+  const byId = new Map()
+  for (let i = 0; i < ids.length; i += 4) {
+    await Promise.all(ids.slice(i, i + 4).map(async id => {
+      const card = await englishCardById(id).catch(() => null)
+      if (card) byId.set(id, card)
+    }))
+  }
+  return rescues.map(r => {
+    const c = byId.get(r.id)
+    if (!c) return r
+    const price = getMarketPrice(c)?.price ?? null
+    return { ...r, name: c.name, number: c.number || r.number, set: c.set?.name || r.set,
+      image: c.images?.small || '', price, rarity: c.rarity || '' }
+  })
 }
 
 /** MTG typo rescue via Scryfall (server-side fuzzy, very good). */
