@@ -20,13 +20,13 @@ export default db
 // Single blob approach: entire app state stored as one JSON row.
 
 export async function loadState() {
-  try {
-    const row = await db.state.get('app_state')
-    return row?.value || null
-  } catch (e) {
-    console.error('IDB load failed:', e)
-    return null
-  }
+  // Only a missing row or an intentional reset means "no collection".
+  // Reject read errors and malformed state: treating either as a fresh install
+  // could replace the actual shelves with a new empty collection.
+  const row = await db.state.get('app_state')
+  if (row === undefined || row.value === null) return null
+  if (!Array.isArray(row.value?.portfolios)) throw new Error('Invalid stored collection')
+  return row.value
 }
 
 export async function saveState(state) {

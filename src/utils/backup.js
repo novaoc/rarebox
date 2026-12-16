@@ -123,11 +123,6 @@ export async function restoreBackupData(data, {
 } = {}) {
   const result = { portfolios: 0, snapshots: 0, caches: 0, decks: 0 }
 
-  for (const key of Object.values(STORAGE_KEYS)) storage.removeItem(key)
-  localStorageKeys(storage)
-    .filter(k => k.startsWith('ph_cache_'))
-    .forEach(k => storage.removeItem(k))
-
   // Normalize the legacy bare-array shape into the canonical state object —
   // saving the array as-is would leave init() unable to find any shelves.
   const raw = data.data.portfolios
@@ -142,7 +137,12 @@ export async function restoreBackupData(data, {
     result.snapshots = Object.values(state.snapshots).reduce((s, arr) => s + (arr?.length || 0), 0)
   }
   result.portfolios = state.portfolios?.length || 0
-  await saveAppState(state)
+  if (!await saveAppState(state)) throw new Error('Could not save the imported collection')
+
+  for (const key of Object.values(STORAGE_KEYS)) storage.removeItem(key)
+  localStorageKeys(storage)
+    .filter(k => k.startsWith('ph_cache_'))
+    .forEach(k => storage.removeItem(k))
 
   await saveImportedTradeState(data.data.trade || { sideA: { items: [], totalValue: 0 }, sideB: { items: [], totalValue: 0 } })
 
