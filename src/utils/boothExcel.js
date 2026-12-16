@@ -59,7 +59,7 @@ function buildSummary(booth, entries) {
 }
 
 function buildLedger(entries) {
-  const headers = ['Date', 'Action', 'Item', 'Set', 'Game', 'Type', 'Value $', 'Cash in $', 'Cash out $', 'Trade group']
+  const headers = ['Date', 'Action', 'Item', 'Set', 'Game', 'Type', 'Value $', 'Cash in $', 'Cash out $', 'Trade group', 'Grader', 'Grade', 'Finish', 'Language', 'TCG product', 'PC product', 'Cost $']
   const rows = entries.map(e => [
     new Date(e.ts).toLocaleString(),
     KINDS[e.kind]?.label || e.kind,
@@ -67,16 +67,19 @@ function buildLedger(entries) {
     round(e.price),
     e.cash > 0 ? round(e.cash) : '',
     e.cash < 0 ? round(-e.cash) : '',
-    e.tradeId || '',
+    e.tradeId || '', e.gradingCompany || '', e.grade || '', e.priceVariant || '', e._lang || '',
+    e.tcgplayerId || '', e.pcProductId || '', e.purchasePrice ?? '',
   ])
   return [headers, ...rows]
 }
 
 function buildListings(booth) {
-  const headers = ['Item', 'Set', 'Number', 'Game', 'Type', 'Qty', 'Asking $ (each)', 'Asking $ (total)']
+  const headers = ['Item', 'Set', 'Number', 'Game', 'Type', 'Qty', 'Asking $ (each)', 'Asking $ (total)', 'Grader', 'Grade', 'Finish', 'Language', 'TCG product', 'PC product']
   const rows = (booth.items || []).map(it => [
     it.name, it.setName || '', it.number || '', it.game || '', it.type || '',
     it.qty || 1, round(it.price), round((it.price || 0) * (it.qty || 1)),
+    it.gradingCompany || '', it.grade || '', it.priceVariant || '', it._lang || '',
+    it.tcgplayerId || '', it.pcProductId || '',
   ])
   return [headers, ...rows]
 }

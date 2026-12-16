@@ -707,8 +707,8 @@ runEval('AddItemModal exposes Riftbound graded + grade-aware payload path', () =
     'raw tcgCard.price must not seed graded currentValue on mount')
 
   // $0 submit: graded paths must use nullish/finite, not || collapse
-  assert(/num\(form\.value\.currentValue\) \?\? num\(form\.value\.purchasePrice\) \?\? 0/.test(add),
-    'graded submit must preserve explicit $0 via nullish coalescing')
+  assert((add.match(/currentValue:\s*num\(form\.value\.currentValue\),/g) || []).length >= 3,
+    'both graded paths and Pokémon sealed preserve explicit $0 and keep a missing guide null')
   assert(!/currentValue:\s*form\.value\.currentValue \|\| form\.value\.purchasePrice \|\| 0/.test(add),
     'Pokémon graded submit must not collapse $0 with ||')
 

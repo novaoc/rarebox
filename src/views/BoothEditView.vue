@@ -41,7 +41,7 @@
       </div>
       <div class="be-field">
         <label class="be-sync-row">
-          <input type="checkbox" :checked="booth.syncShelf === true" @change="toggleSync($event.target.checked)" />
+          <input type="checkbox" :checked="booth.syncShelf === true" :disabled="!!booth.items.length" @change="toggleSync($event.target.checked)" />
           <span>Keep a shelf in sync with this booth</span>
         </label>
         <p class="be-sync-note" v-if="booth.syncShelf">
@@ -49,6 +49,7 @@
           sales and trade-outs leave it, buys and trade-ins join it — your curated shelves stay clean and your totals stay true.
         </p>
         <p class="be-sync-note" v-else>Off — listings are standalone copies; sales won't touch your shelves.</p>
+        <p v-if="booth.items.length" class="be-sync-note">To change sync, remove the listings first. This keeps existing stock from being counted twice.</p>
       </div>
       <div class="be-field" v-if="brand">
         <label>Branding <span class="text-muted">(optional — your colors on every share)</span></label>
@@ -88,7 +89,7 @@
       <h2>Listings <span class="badge badge-accent" v-if="booth.items.length">{{ booth.items.length }}</span></h2>
       <div class="be-listings-total" v-if="booth.items.length">Table total: <strong>{{ fmtMoney(total) }}</strong></div>
       <button class="btn btn-primary btn-sm" :disabled="atCap" @click="openPicker">+ From shelf</button>
-      <button class="btn btn-secondary btn-sm" :disabled="atCap" @click="openSearch"><RbIcon name="magnifier" :size="15" /> Search cards</button>
+      <button class="btn btn-secondary btn-sm" :disabled="atCap" @click="openSearch"><RbIcon name="magnifier" :size="15" /> Search stock</button>
     </div>
     <p v-if="atCap" class="be-cap-note">Booth is full ({{ MAX_BOOTH_ITEMS }} listings). Split into a second booth and share both with a directory QR.</p>
 
@@ -128,14 +129,14 @@
         <div class="be-item-img" v-if="it.img"><img :src="it.img" :alt="it.name" loading="lazy" @error="$event.target.style.display='none'" /></div>
         <div class="be-item-main">
           <div class="be-item-name">{{ it.name }}</div>
-          <div class="be-item-sub">{{ [it.setName, it.number ? '#' + it.number : ''].filter(Boolean).join(' · ') }}</div>
+          <div class="be-item-sub">{{ lotLabel(it) }}</div>
         </div>
         <div class="be-item-controls">
-          <label class="be-mini-label">Qty</label>
-          <input type="number" min="1" class="input be-qty" v-model.number="it.qty" @change="it.qty = Math.max(1, Math.floor(+it.qty) || 1); onQtyChange(it)" />
-          <label class="be-mini-label">Asking $</label>
-          <input type="number" min="0" step="0.01" class="input be-price" v-model.number="it.price" @change="it.price = Math.max(0, +it.price || 0); persist()" />
-          <button class="btn btn-ghost btn-icon" aria-label="Remove listing" @click="removeItem(i)">✕</button>
+          <label class="be-mini-label" :for="`be-qty-${i}`">Qty</label>
+          <input type="number" min="1" class="input be-qty" :id="`be-qty-${i}`" :aria-label="`Qty for ${it.name}, ${lotLabel(it)}`" :disabled="!!it.certNumber || (syncOn(booth) && !!it.srcShelfId)" v-model.number="it.qty" @change="it.qty = Math.max(1, Math.floor(+it.qty) || 1); onQtyChange(it)" />
+          <label class="be-mini-label" :for="`be-ask-${i}`">Asking $</label>
+          <input type="number" min="0" step="0.01" class="input be-price" :id="`be-ask-${i}`" :aria-label="`Asking $ for ${it.name}, ${lotLabel(it)}`" v-model.number="it.price" @change="it.price = Math.max(0, +it.price || 0); persist()" />
+          <button class="btn btn-ghost btn-icon" :aria-label="`Remove listing for ${it.name}, ${lotLabel(it)}`" @click="removeItem(i)">✕</button>
         </div>
       </div>
     </div>
@@ -168,8 +169,8 @@
             <label v-for="item in pickerItems" :key="item.id" class="picker-row">
               <input type="checkbox" v-model="picked" :value="item.id" />
               <span class="picker-name">{{ itemName(item) }}</span>
-              <span class="picker-sub">{{ itemSub(item) }}</span>
-              <span class="picker-price">{{ fmtMoney(itemValue(item)) }}</span>
+              <span class="picker-sub">{{ lotLabel(item) }}</span>
+              <span class="picker-price">{{ shelfListing(item).market == null ? 'No guide' : fmtMoney(shelfListing(item).market) }}</span>
             </label>
             <p v-if="!pickerItems.length" class="text-muted" style="font-size:13px; text-align:center; padding: 16px 0">No items match.</p>
           </div>
@@ -210,14 +211,9 @@
               <img v-if="c.image" :src="c.image" class="search-img" loading="lazy" @error="$event.target.style.display='none'" />
               <span v-else class="search-img search-noimg">🃏</span>
               <span class="picker-name">{{ c.name }} <span v-if="c.sealed" class="badge badge-info be-sealed-badge">Sealed</span><span v-else-if="c.jp" class="badge badge-info be-sealed-badge">JP</span><span class="picker-sub" style="display:block">{{ [gameLabel(c.game), c.set, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ') }}</span></span>
-              <template v-if="c.graded">
-                <span class="be-grade-btns">
-                  <button v-if="c.psa9" class="btn btn-secondary btn-sm" :disabled="atCap" @click="addGraded(c, 'PSA 9', c.psa9)">9 · {{ fmtMoney(c.psa9) }}</button>
-                  <button v-if="c.psa10" class="btn btn-primary btn-sm" :disabled="atCap" @click="addGraded(c, 'PSA 10', c.psa10)">10 · {{ fmtMoney(c.psa10) }}</button>
-                </span>
-              </template>
+              <BoothSlabPicker v-if="c.graded" :product="c" :disabled="atCap" @pick="addFromSearch" />
               <template v-else>
-                <span class="picker-price">{{ c.price ? fmtMoney(c.price) : '—' }}</span>
+                <span class="picker-price">{{ c.price != null ? fmtMoney(c.price) : '—' }}</span>
                 <button class="btn btn-primary btn-sm" :disabled="atCap" @click="addFromSearch(c)">+ Add</button>
               </template>
             </div>
@@ -268,14 +264,16 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePortfolioStore } from '../stores/portfolio'
 import BoothShareModal from '../components/BoothShareModal.vue'
 import { loadBooths, saveBooths, boothTotal, MAX_BOOTH_ITEMS, binderItems, suggestBinders, MAX_BINDERS } from '../utils/booth'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
-import { syncOn, ensureBoothShelf, shelfAdd, shelfSetQty, returnToSource, moveFromCurated, syncAll } from '../utils/boothShelf'
+import { lotLabel, catalogListing, shelfListing } from '../utils/boothInventory'
+import { canMoveListing, syncOn, ensureBoothShelf, shelfAdd, shelfSetQty, returnToSource, moveFromCurated, syncAll } from '../utils/boothShelf'
 import { searchGradedProducts } from '../services/priceServer'
+import BoothSlabPicker from '../components/BoothSlabPicker.vue'
 import { uploadLogo, logoUploadAvailable } from '../services/imageHost'
 import RbIcon from '../components/icons/RbIcon.vue'
 
@@ -384,6 +382,7 @@ function removeBinder(id) {
 }
 
 function toggleSync(on) {
+  if (booth.value.items.length) return
   booth.value.syncShelf = on
   if (on) { ensureBoothShelf(booth.value); syncAll(booth.value) }
   persist()
@@ -395,7 +394,11 @@ function onQtyChange(it) {
 }
 
 function removeItem(i) {
-  returnToSource(booth.value, booth.value.items[i])
+  const item = booth.value.items[i]
+  if (!canMoveListing(booth.value, item) || !returnToSource(booth.value, item)) {
+    alert('This listing is out of sync. Check the booth shelf before removing it.')
+    return
+  }
   booth.value.items.splice(i, 1)
   persist()
 }
@@ -446,6 +449,7 @@ const pickerItems = computed(() => {
   if (!shelf) return []
   const q = pickerFilter.value.trim().toLowerCase()
   return shelf.items.filter((it) => {
+    if (booths.value.some(b => b.items.some(row => row.shelfItemId === it.id))) return false
     if (pickerCat.value !== 'all' && pickerTypeOf(it) !== pickerCat.value) return false
     return !q || itemName(it).toLowerCase().includes(q)
   })
@@ -456,56 +460,26 @@ function pickerTypeOf(it) {
 function pickerCatCount(id) {
   const shelf = store.portfolios.find(p => p.id === pickerShelfId.value)
   if (!shelf) return 0
-  if (id === 'all') return shelf.items.length
-  return shelf.items.filter(it => pickerTypeOf(it) === id).length
+  return shelf.items.filter(it => !booths.value.some(b => b.items.some(row => row.shelfItemId === it.id)) && (id === 'all' || pickerTypeOf(it) === id)).length
 }
 
 function itemName(item) {
   return item.cardData?.name || item.name || 'Item'
 }
-function itemSub(item) {
-  const set = item.cardData?.set?.name || item.setName || ''
-  const num = item.cardData?.number || ''
-  return [set, num ? '#' + num : ''].filter(Boolean).join(' · ')
-}
-function itemValue(item) {
-  if (item.type === 'card') {
-    return item.currentMarketPrice
-      || item.cardData?.tcgplayer?.prices?.holofoil?.market
-      || item.cardData?.tcgplayer?.prices?.normal?.market
-      || item.purchasePrice || 0
-  }
-  return item.currentValue || item.purchasePrice || 0
-}
-function itemImg(item) {
-  return item.cardData?.images?.small || item.imageUrl || ''
-}
-
 function addPicked() {
   const shelf = store.portfolios.find(p => p.id === pickerShelfId.value)
   if (!shelf) return
   for (const id of picked.value) {
     const item = shelf.items.find(i => i.id === id)
     if (!item) continue
-    const listing = {
-      type: item.type || 'card',
-      game: item.game || 'pokemon',
-      cardId: item.cardId || item.cardData?.id || '',
-      name: itemName(item),
-      setName: item.cardData?.set?.name || item.setName || '',
-      number: item.cardData?.number || '',
-      _lang: item._lang || null,
-      qty: item.quantity || 1,
-      price: Math.round(itemValue(item) * 100) / 100, // asking price starts at market — yours to change
-      img: itemImg(item),
-    }
-    const ok = pushItem(listing, { fromShelf: true })
-    if (!ok) break
+    if (atCap.value) break
+    const listing = shelfListing(item)
     if (syncOn(booth.value)) {
-      const moved = moveFromCurated(booth.value, pickerShelfId.value, item, listing.qty)
-      if (moved) { listing.shelfItemId = moved.shelfItemId; listing.srcShelfId = moved.srcShelfId }
-      persist()
+      const moved = moveFromCurated(booth.value, pickerShelfId.value, item)
+      if (!moved) continue
+      Object.assign(listing, moved)
     }
+    pushItem(listing, { fromShelf: true })
   }
   pickerOpen.value = false
 }
@@ -525,10 +499,10 @@ const CATS = [
 const searchCat = ref('all')
 const gradedResults = ref([])
 const gradedBusy = ref(false)
-let gradedFor = ''
+const gradedFor = ref('')
 
 const visibleResults = computed(() => {
-  if (searchCat.value === 'graded') return gradedResults.value
+  if (searchCat.value === 'graded') return gradedFor.value === searchQuery.value.trim() ? gradedResults.value : []
   if (searchCat.value === 'singles') return searchResults.value.filter(c => !c.sealed)
   if (searchCat.value === 'sealed') return searchResults.value.filter(c => c.sealed)
   return searchResults.value
@@ -537,26 +511,25 @@ function catCount(id) {
   if (id === 'all') return searchResults.value.length
   if (id === 'singles') return searchResults.value.filter(c => !c.sealed).length
   if (id === 'sealed') return searchResults.value.filter(c => c.sealed).length
-  return gradedFor === searchQuery.value.trim() ? gradedResults.value.length : null
+  return gradedFor.value === searchQuery.value.trim() ? gradedResults.value.length : null
 }
 function setCat(id) {
   searchCat.value = id
   if (id === 'graded') ensureGraded()
+  else if (searched.value && !searchResults.value.length) runSearch()
 }
 async function ensureGraded() {
   const q = searchQuery.value.trim()
-  if (q.length < 2 || gradedFor === q) return
+  if (q.length < 2 || gradedFor.value === q) return
   gradedBusy.value = true
+  gradedFor.value = ''
+  gradedResults.value = []
   try {
-    gradedResults.value = await searchGradedProducts(q, { limit: 14 })
-    gradedFor = q
+    const results = await searchGradedProducts(q, { limit: 14 })
+    if (searchQuery.value.trim() !== q) return
+    gradedResults.value = results
+    gradedFor.value = q
   } catch { gradedResults.value = [] } finally { gradedBusy.value = false }
-}
-function addGraded(c, gradeLabel, price) {
-  addFromSearch({
-    gradedAs: gradeLabel, game: '', id: c.id,
-    name: `${c.name} · ${gradeLabel}`, set: c.set, number: '', price, image: c.image,
-  })
 }
 const searchBusy = ref(false)
 const searched = ref(false)
@@ -574,6 +547,13 @@ async function runSearch() {
   const q = searchQuery.value.trim()
   if (q.length < 2) return
   const seq = ++searchSeq
+  if (searchCat.value === 'graded') {
+    searched.value = true
+    searchBusy.value = false
+    searchUnderstood.value = []
+    searchResults.value = []
+    return ensureGraded()
+  }
   searchBusy.value = true
   try {
     // Singles + sealed through the query-understanding layer (set codes,
@@ -591,22 +571,22 @@ async function runSearch() {
 }
 
 function addFromSearch(c) {
-  const ok = pushItem({
-    type: c.gradedAs ? 'graded' : (c.sealed ? 'sealed' : 'card'),
-    game: c.game || 'pokemon',
-    cardId: c.id || '',
-    name: c.name,
-    setName: c.set || '',
-    number: c.number || '',
-    qty: 1,
-    price: c.price ? Math.round(c.price * 100) / 100 : 0,
-    img: c.image || '',
-  })
+  const ok = pushItem(catalogListing(c))
   if (ok) {
     addedFlash.value = true
     setTimeout(() => { addedFlash.value = false }, 1500)
   }
 }
+
+// Search hands off the query, never a purchase or an automatic listing.
+onMounted(async () => {
+  const q = typeof route.query.q === 'string' && route.query.q.trim().slice(0, 120)
+  if (!booth.value || !q || q.length < 2) return
+  searchQuery.value = q
+  searchCat.value = ['graded', 'sealed'].includes(route.query.type) ? route.query.type : 'all'
+  await openSearch()
+  runSearch()
+})
 
 // ── Location picker ──
 const locOpen = ref(false)
@@ -782,8 +762,7 @@ function clearLoc() {
 .be-cat:active { box-shadow: none; transform: translate(1px, 1px); }
 .be-cat.active { background: var(--accent); color: var(--on-accent); }
 .be-cat-n { margin-left: 5px; font-size: 10.5px; opacity: 0.75; }
-.be-grade-btns { display: flex; gap: 5px; flex-shrink: 0; }
-.be-grade-btns .btn { font-size: 11px; padding: 5px 8px; white-space: nowrap; }
+.search-row:has(.slab-tools) { flex-wrap: wrap; }
 .be-understood { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .be-understood-chip {
   font-size: 11px; font-weight: 800;

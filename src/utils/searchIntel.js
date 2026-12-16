@@ -34,6 +34,7 @@ const LANG_EN = /^(en|eng|english)$/i
 
 let _codeIndex = null
 let _building = null
+let _partialIndex = null
 
 function addCode(index, code, entry) {
   if (!code) return
@@ -52,6 +53,7 @@ function addName(names, name, entry) {
 
 async function buildCodeIndex() {
   const index = new Map()
+  _partialIndex = index
   const names = new Map()
   index.NAMES = names // piggyback — both built together, cached together
   const jobs = [
@@ -109,7 +111,8 @@ async function codeIndexFast() {
   if (_codeIndex) return _codeIndex
   return Promise.race([
     codeIndex().catch(() => null),
-    new Promise(res => setTimeout(() => res(null), INDEX_WAIT_MS)),
+    // Slow or offline providers must not hide already-cached set codes.
+    new Promise(res => setTimeout(() => res(_partialIndex), INDEX_WAIT_MS)),
   ])
 }
 
@@ -140,6 +143,14 @@ function resolveCode(index, rawToken, { exactOnly = false } = {}) {
   for (const k of keys) {
     const exact = index.get(k)
     if (exact?.length) return exact
+  }
+  // Public English Pokémon products use ME01, SV01, SV02, etc. The
+  // catalog stores me1, sv1, sv2. Never shadow an exact cross-game code,
+  // coerce a JP code, or turn an unrecognised "SB" into a priced "SV".
+  const padded = /^(ME|SV)0([1-9])$/.exec(key)
+  if (padded) {
+    const hits = index.get(padded[1] + padded[2])?.filter(s => s.game === 'pokemon' && s.lang === 'en')
+    if (hits?.length) return hits
   }
   if (exactOnly) return null
   // prefix family for digit-bearing tokens: "M2" → M2a/M2b, "SV8" → sv8/sv8a
@@ -271,7 +282,13 @@ export async function parseQuery(q) {
   if (number) understood.push(`No. ${number}`)
   if (rarity) understood.push(`Rarity: ${rarityLabel(rarity)}`)
 
-  return { clean: rest.join(' '), lang, sets: dedupeSets(setsFinal), number, rarity, soft, understood }
+  // Offer, never apply, a possible transcription correction. An exact
+  // native code in any game would already have resolved above.
+  const uncertain = soft.find(t => /^sb-?0[12]$/i.test(t))
+  const suggestion = uncertain && lang !== 'ja'
+    ? tokens.map(t => t === uncertain ? 'SV0' + t.slice(-1) : t).join(' ')
+    : null
+  return { clean: rest.join(' '), lang, sets: dedupeSets(setsFinal), number, rarity, soft, understood, suggestion }
 }
 
 function dedupeSets(sets) {
@@ -417,6 +434,8 @@ async function searchPokemonInSets(text, setIds, pageSize, number = null) {
     set: c.set?.name || '',
     image: c.images?.small || '',
     price: getMarketPrice(c)?.price ?? null,
+    setId: c.set?.id || null,
+    _raw: c, // keep exact variant quotes, provenance and the card used by AddItemModal
     rarity: c.rarity || '',
     game: 'pokemon',
   }))
@@ -430,9 +449,10 @@ const _memo = new Map()
 const MEMO_TTL = 5 * 60_000
 const MEMO_MAX = 40
 
-export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, providers = null } = {}) {
+export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, providers = null, confirmCodes = false } = {}) {
   const provSet = providers?.length ? new Set(providers) : null
-  const memoKey = `v2|${q.trim().toLowerCase()}|${pageSize}|${sealedLimit}|${providers ? [...providers].sort().join(',') : ''}`
+  // Case is significant for filters such as IR vs ir.
+  const memoKey = `v3|${confirmCodes}|${q.trim()}|${pageSize}|${sealedLimit}|${providers ? [...providers].sort().join(',') : ''}`
   const hit = _memo.get(memoKey)
   if (hit && Date.now() - hit.ts < MEMO_TTL) return hit.result
   // community slang: "moonbreon" → the canonical query, resolved by the
@@ -443,6 +463,13 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
     nick = resolveNickname(q)
   } catch { /* optional */ }
   const parsed = await parseQuery(nick ? nick.q : q)
+  if (confirmCodes && parsed.suggestion) {
+    return { cards: [], sealed: [], total: 0, understood: [], suggestion: parsed.suggestion }
+  }
+  if (nick?.printingId && !parsed.sets.length) {
+    // Keep exact nicknames useful on cold starts before the set list loads.
+    parsed.sets.push({ game: 'pokemon', lang: 'en', setId: nick.printingId.split('-')[0], name: '' })
+  }
   if (nick) parsed.understood.unshift(`“${q.trim()}” → ${nick.label}`)
   // When parsing consumed the whole query into filters ("M2 110/80 SAR"),
   // an empty clean text is CORRECT — only fall back to the raw query when
@@ -496,7 +523,7 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
   // "JP" intent: half the hobby collects Japanese printings and they simply
   // never appeared. Plain queries cap the leg and rank it under the EN
   // exact hits; the JP token or a JP set code makes it primary as before.
-  if (pokemonOk && (wantJa || jaSets.length || text)) {
+  if (pokemonOk && parsed.lang !== 'en' && (wantJa || jaSets.length || text)) {
     const jpLimit = (wantJa || jaSets.length) ? fetchSize : Math.min(10, fetchSize)
     jobs.push(leg(searchJapanese(parsed.clean, { limit: jpLimit, setIds: jaSets.length ? jaSets : null, number: parsed.number })
       .then(cards => ({ kind: 'cards', cards })).catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
@@ -600,14 +627,20 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
     const jpAfter = (c) => (c.jp && !wantJa ? 1 : 0)
     cards = cards.map((c, i) => [exact(c), jpAfter(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(x => x[3])
   }
+  // Never display a neighbouring printing or an unrelated box under the
+  // exact nickname when a provider failed or returned incomplete matches.
+  if (nick?.printingId) {
+    cards = cards.filter(c => c.game === 'pokemon' && !c.jp && c.id === nick.printingId)
+    sealed = []
+  }
   cards = cards.slice(0, Math.max(pageSize, 30))
   sealed = sealed.slice(0, sealedLimit)
 
   const total = Math.max(cards.length, ...results.filter(r => r.kind === 'cards').map(r => r.total || 0))
-  const result = { cards, sealed, understood: parsed.understood, total }
+  const result = { cards, sealed, understood: parsed.understood, total, suggestion: parsed.suggestion }
   // never memoize emptiness: a flaky API or case-variant retry must get a
   // real second chance, not 5 minutes of cached nothing
-  if (cards.length || sealed.length) {
+  if (_codeIndex && (cards.length || sealed.length)) {
     _memo.set(memoKey, { ts: Date.now(), result })
     if (_memo.size > MEMO_MAX) _memo.delete(_memo.keys().next().value)
   }

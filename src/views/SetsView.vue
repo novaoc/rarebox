@@ -1,6 +1,11 @@
 <template>
   <div class="sets-view">
 
+    <div class="tcg-crumb mb-3">
+      <router-link to="/sets" class="btn btn-ghost btn-sm">← Explore Sets</router-link>
+      <span class="text-secondary">Pokémon</span>
+    </div>
+
     <!-- Set list -->
     <div v-if="!selectedSet">
       <div class="sets-header mb-4">
@@ -15,7 +20,7 @@
           <input
             v-model="setFilter"
             class="input search-input"
-            placeholder="Filter sets..."
+            aria-label="Filter sets" placeholder="Filter sets…"
           />
           <button v-if="setFilter" class="btn btn-ghost btn-icon search-clear" @click="setFilter = ''" aria-label="Clear filter">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -42,7 +47,8 @@
           <div
             v-for="set in filteredSets"
             :key="set.id"
-            class="set-card"
+            class="set-card" role="button" tabindex="0"
+            @keydown.enter.prevent="openSet(set)" @keydown.space.prevent="openSet(set)"
             @click="openSet(set)"
           >
             <div class="set-logo-wrap">
@@ -100,7 +106,7 @@
           <input
             v-model="cardFilter"
             class="input input-sm"
-            placeholder="Filter cards..."
+            aria-label="Filter cards" placeholder="Filter cards…"
             style="width:160px"
           />
           <button class="btn btn-primary btn-sm" @click="openBulkAddModal" :disabled="bulkLoading">
@@ -108,6 +114,10 @@
           </button>
         </div>
       </div>
+
+      <p v-if="bulkError" role="alert">{{ bulkError }}</p>
+      <SetTracker v-if="!loadingCards && !cardsError && totalCards" game="pokemon"
+        :set="selectedSet" :lang="lang" :total="totalCards" />
 
       <div v-if="loadingCards" class="cards-grid">
         <div v-for="i in 12" :key="i" class="skeleton-card-tall shimmer"></div>
@@ -261,7 +271,7 @@
           </div>
 
           <div class="bulk-controls">
-            <select v-model="bulkAddPortfolioId" class="input input-sm" style="width:160px">
+            <select v-model="bulkAddPortfolioId" aria-label="Destination shelf" class="input input-sm" style="width:160px">
               <option v-for="p in store.portfolios" :key="p.id" :value="p.id">{{ p.name }}</option>
               <option value="__new__">＋ New shelf…</option>
             </select>
@@ -307,7 +317,7 @@
               />
               <div class="bulk-card-info">
                 <div class="bulk-card-name">{{ card.name }}</div>
-                <div class="bulk-card-meta">#{{ card.number }} · {{ card.price ? '$' + card.price.toFixed(2) : '—' }}</div>
+                <div class="bulk-card-meta">#{{ card.number }} · {{ card.price != null ? '$' + card.price.toFixed(2) : '—' }}</div>
               </div>
             </div>
           </div>
@@ -315,13 +325,13 @@
           <div class="bulk-footer">
             <div class="bulk-summary">
               <span class="bulk-stat"><strong>{{ bulkSelectedCount }}</strong> selected · <strong>{{ bulkNeededCount }}</strong> needed</span>
-              <span class="bulk-cost" v-if="bulkNeededCount > 0">
+              <span class="bulk-cost" v-if="bulkNeededCount > 0 && bulkAddCards.every(c => c.owned || c.price != null)">
                 ${{ bulkNeededCost.toFixed(2) }} to complete
               </span>
             </div>
             <button
               class="btn btn-primary"
-              :disabled="bulkAdding || bulkSelectedCount === 0"
+              :disabled="bulkAdding || bulkAddDone || bulkSelectedCount === 0"
               @click="confirmBulkAdd"
             >
               {{ bulkAdding ? 'Adding...' : bulkAddDone ? '✓ Added!' : 'Add ' + bulkSelectedCount + ' Cards' }}
@@ -339,7 +349,9 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { tokenMatch } from '../utils/search.js'
 import { getSets, getCardsBySet, getMarketPrice, formatVariantLabel, getJapaneseSets, getJapaneseCardsBySet, getJapaneseCardDetail } from '../services/pokemonApi'
-import { sortByNumber } from '../utils/masterSets'
+import { sortByNumber, fetchSetCards, masterShelfItem } from '../utils/masterSets'
+import { missingFromList, setItems } from '../utils/binderProgress'
+import SetTracker from '../components/SetTracker.vue'
 import { usePortfolioStore } from '../stores/portfolio'
 import PriceChart from '../components/PriceChart.vue'
 import AddItemModal from '../components/AddItemModal.vue'
@@ -353,7 +365,8 @@ const loadingSets = ref(false)
 const setsError = ref(null)
 const setFilter = ref('')
 const lang = ref('en')
-const setsCache = { en: [], ja: [] }
+let listGeneration = 0
+let cardGeneration = 0
 
 // Selected set / card browse state
 const selectedSet = ref(null)
@@ -368,13 +381,14 @@ const totalCardPages = computed(() => Math.ceil(totalCards.value / cardPageSize)
 
 // Count how many unique cards from each set are owned across all portfolios
 const ownedCardsBySet = computed(() => {
-  const map = {}
+  const map = Object.create(null)
   for (const p of store.portfolios) {
     for (const item of p.items) {
-      if (item.type !== 'card' || !item.cardData?.set?.id) continue
+      if (item.type !== 'card' || !item.cardData?.set?.id || (item.game || 'pokemon') !== 'pokemon') continue
+      if ((item._lang || item.cardData?._lang || 'en') !== lang.value) continue
       const setId = item.cardData.set.id
       if (!map[setId]) map[setId] = new Set()
-      map[setId].add(item.cardId)
+      map[setId].add(item.cardId || `${item.cardData.name}|${item.cardData.number || ''}`)
     }
   }
   const result = {}
@@ -404,6 +418,7 @@ const bulkAddFilter = ref('all') // 'all' | 'needed'
 const bulkAdding = ref(false)
 const bulkAddDone = ref(false)
 const bulkLoading = ref(false)
+const bulkError = ref('')
 
 // "Needed" means cards you don't own — keyed off the immutable `owned`
 // flag, not the user-toggleable `checked` (which previously inverted the
@@ -418,15 +433,12 @@ const bulkNeededCount = computed(() => bulkAddCards.value.filter(c => !c.owned).
 const bulkNeededCost = computed(() => {
   return bulkAddCards.value.filter(c => !c.owned).reduce((s, c) => s + (c.price || 0), 0)
 })
-const bulkSelectedCost = computed(() => {
-  return bulkAddCards.value.filter(c => c.checked).reduce((s, c) => s + (c.price || 0), 0)
-})
 
 const filteredSets = computed(() => {
   const q = setFilter.value.toLowerCase()
   if (!q) return sets.value
   return sets.value.filter(s =>
-    tokenMatch(q, s.name, s.series)
+    tokenMatch(q, s.name, s.nameJp, s.series, s.id, s.ptcgoCode)
   )
 })
 
@@ -437,20 +449,16 @@ const filteredCards = computed(() => {
 })
 
 async function loadSets() {
+  const generation = ++listGeneration
   loadingSets.value = true
   setsError.value = null
   try {
-    if (lang.value === 'ja') {
-      setsCache.ja = await getJapaneseSets()
-      sets.value = setsCache.ja
-    } else {
-      setsCache.en = await getSets()
-      sets.value = setsCache.en
-    }
+    const list = await (lang.value === 'ja' ? getJapaneseSets() : getSets())
+    if (generation === listGeneration) sets.value = list
   } catch (e) {
-    setsError.value = e.message || 'Unknown error'
+    if (generation === listGeneration) setsError.value = e.message || 'Could not load sets'
   } finally {
-    loadingSets.value = false
+    if (generation === listGeneration) loadingSets.value = false
   }
 }
 
@@ -458,13 +466,8 @@ async function switchLang(newLang) {
   if (lang.value === newLang) return
   lang.value = newLang
   setFilter.value = ''
-  selectedSet.value = null
-  selectedCard.value = null
-  if (setsCache[newLang].length) {
-    sets.value = setsCache[newLang]
-  } else {
-    await loadSets()
-  }
+  closeSet()
+  await loadSets()
 }
 
 async function openSet(set) {
@@ -476,28 +479,29 @@ async function openSet(set) {
 }
 
 function closeSet() {
+  cardGeneration++
+  totalCards.value = 0
+  bulkError.value = ''
   selectedSet.value = null
   cards.value = []
   selectedCard.value = null
 }
 
 async function loadSetCards(set, page = cardPage.value) {
+  const generation = ++cardGeneration
   loadingCards.value = true
   cardsError.value = null
   try {
-    if (set._lang === 'ja' || lang.value === 'ja') {
-      const data = await getJapaneseCardsBySet(set.id, page, cardPageSize)
-      cards.value = data.data || []
-      totalCards.value = data.totalCount || 0
-    } else {
-      const data = await getCardsBySet(set.id, page, cardPageSize)
-      cards.value = data.data || []
-      totalCards.value = data.totalCount || 0
-    }
+    const fetchCards = lang.value === 'ja' ? getJapaneseCardsBySet : getCardsBySet
+    const data = await fetchCards(set.id, page, cardPageSize)
+    if (generation !== cardGeneration) return
+    cards.value = data.data || []
+    totalCards.value = data.totalCount || cards.value.length
+    if (!cards.value.length) cardsError.value = 'No cards found for this set.'
   } catch (e) {
-    cardsError.value = e.message || 'Unknown error'
+    if (generation === cardGeneration) cardsError.value = e.message || 'Could not load cards'
   } finally {
-    loadingCards.value = false
+    if (generation === cardGeneration) loadingCards.value = false
   }
 }
 
@@ -573,66 +577,20 @@ async function openBulkAddModal() {
   }
   newShelfName.value = ''
 
-  // Get already-owned card IDs for this set in the selected portfolio
-  const portfolio = store.portfolios.find(p => p.id === bulkAddPortfolioId.value)
-  const ownedIds = new Set(
-    (portfolio?.items || [])
-      .filter(i => i.type === 'card' && i.cardData?.set?.id === selectedSet.value.id)
-      .map(i => i.cardId)
-  )
-
-  // Load all cards — try/finally so a failed fetch can't leave the
-  // "+ Add Set" button wedged at "Loading…" until reload
-  let allCards = []
+  bulkError.value = ''
+  const set = selectedSet.value
   try {
-    if (selectedSet.value._lang === 'ja') {
-      const data = await getJapaneseCardsBySet(selectedSet.value.id, 1, 999)
-      allCards = data.data || []
-    } else {
-      // pokemontcg.io caps pageSize at 250 and a few sets exceed it
-      // (Surging Sparks is 252) — page until the set runs dry
-      for (let page = 1; ; page++) {
-        const batch = (await getCardsBySet(selectedSet.value.id, page, 250)).data || []
-        allCards.push(...batch)
-        if (batch.length < 250) break
-      }
-    }
+    const allCards = await fetchSetCards({ game: 'pokemon', setId: set.id, setName: set.name, lang: lang.value })
+    if (selectedSet.value !== set) return
+    if (!allCards.length) throw new Error('empty set')
+    bulkAddCards.value = sortByNumber(allCards)
+    resetBulkSelection()
+    showBulkAddModal.value = true
   } catch {
+    if (selectedSet.value === set) bulkError.value = 'Could not open the full checklist. Try again.'
+  } finally {
     bulkLoading.value = false
-    return
   }
-
-  // Build bulk card list with prices
-  bulkAddCards.value = sortByNumber(allCards).map(card => {
-    let price = 0
-    const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-    if (selectedSet.value._lang === 'ja') {
-      // JP cards: use tcgplayer prices if available (from detail fetch)
-      const vals = card.tcgplayer?.prices ? Object.values(card.tcgplayer.prices)[0] : null
-      price = num(vals?.market) ?? num(vals?.mid) ?? 0
-    } else {
-      // Numeric only — never assign a getMarketPrice result object. $0 stays 0.
-      const r = getMarketPrice(card)
-      const p = typeof r === 'number' ? r : r?.price
-      price = num(p) ?? 0
-    }
-    return {
-      id: card.id,
-      name: card.name,
-      number: card.number,
-      images: card.images,
-      rarity: card.rarity,
-      supertype: card.supertype,
-      set: card.set,
-      price,
-      owned: ownedIds.has(card.id),
-      checked: !ownedIds.has(card.id), // pre-check cards NOT already owned
-      _lang: card._lang || 'en',
-    }
-  })
-
-  bulkLoading.value = false
-  showBulkAddModal.value = true
 }
 
 function toggleBulkCard(cardId) {
@@ -640,11 +598,11 @@ function toggleBulkCard(cardId) {
   if (card) card.checked = !card.checked
 }
 
-function bulkSelectAll() { bulkAddCards.value.forEach(c => { c.checked = true }) }
-function bulkDeselectAll() { bulkAddCards.value.forEach(c => { c.checked = false }) }
+function bulkSelectAll() { filteredBulkCards.value.forEach(c => { c.checked = true }) }
+function bulkDeselectAll() { filteredBulkCards.value.forEach(c => { c.checked = false }) }
 
 async function confirmBulkAdd() {
-  if (bulkAdding.value || !bulkAddPortfolioId.value) return
+  if (bulkAdding.value || bulkAddDone.value || !bulkAddPortfolioId.value) return
   bulkAdding.value = true
 
   let targetId = bulkAddPortfolioId.value
@@ -656,50 +614,32 @@ async function confirmBulkAdd() {
   }
 
   const toAdd = bulkAddCards.value.filter(c => c.checked)
-  for (const card of toAdd) {
-    store.addItem(targetId, {
-      type: 'card',
-      quantity: 1,
-      purchasePrice: 0,
-      purchaseDate: '',
-      notes: '',
-      cardId: card.id,
-      _lang: card._lang || null,
-      cardData: {
-        name: card.name,
-        number: card.number,
-        images: card.images,
-        set: { id: card.set?.id, name: card.set?.name },
-        rarity: card.rarity,
-        supertype: card.supertype,
-        _lang: card._lang,
-      },
-      priceVariant: '',
-      currentMarketPrice: card.price,
-    })
-  }
+  for (const card of toAdd) store.addItem(targetId, masterShelfItem(card))
 
   bulkAdding.value = false
   bulkAddDone.value = true
   setTimeout(() => { showBulkAddModal.value = false; bulkAddDone.value = false }, 1500)
 }
 
-// Update checked state when portfolio changes
+// Both the Needed filter and the preselection refer to this shelf only.
+function resetBulkSelection() {
+  const shelf = store.portfolios.find(p => p.id === bulkAddPortfolioId.value)
+  const items = setItems(shelf, 'pokemon', selectedSet.value, lang.value)
+  const missing = new Set(missingFromList(items, bulkAddCards.value))
+  for (const c of bulkAddCards.value) {
+    c.owned = !missing.has(c)
+    c.checked = !c.owned
+  }
+}
 watch(bulkAddPortfolioId, () => {
-  if (!showBulkAddModal.value || !selectedSet.value) return
-  const portfolio = store.portfolios.find(p => p.id === bulkAddPortfolioId.value)
-  const ownedIds = new Set(
-    (portfolio?.items || [])
-      .filter(i => i.type === 'card' && i.cardData?.set?.id === selectedSet.value.id)
-      .map(i => i.cardId)
-  )
-  bulkAddCards.value.forEach(c => { c.checked = !ownedIds.has(c.id) })
+  if (showBulkAddModal.value && !bulkAddDone.value) resetBulkSelection()
 })
 
 // Deep links like /sets/pokemon?set=sv10 open that set directly (used by the
 // Dashboard "New Releases" cards). Unknown ids (or a ja list) just no-op.
 onMounted(async () => {
   await loadSets()
+  if (lang.value !== 'en' || selectedSet.value) return
   const wanted = route.query.set
   if (!wanted) return
   const match = sets.value.find(s => s.id === wanted)
@@ -1017,5 +957,19 @@ onMounted(async () => {
   .cards-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
   .card-meta { padding: 8px; }
   .card-name { font-size: 11px; }
+}
+
+.set-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.set-browse-title, .tcg-crumb { overflow-wrap: anywhere; flex-wrap: wrap; min-width: 0; }
+.set-browse-filters { max-width: 100%; flex-wrap: wrap; }
+.card-overlay { gap: 4px; flex-wrap: wrap; pointer-events: none; }
+.card-overlay:focus-within, .card-result:hover .card-overlay, .card-result.revealed .card-overlay { opacity: 1; pointer-events: auto; }
+.card-overlay .btn, .set-browse-header .btn, .lang-tab { min-height: 44px; }
+@media (max-width: 490px) {
+  .sets-grid { grid-template-columns: minmax(0, 1fr); }
+  .set-browse-title { flex-basis: 100%; }
+  .set-browse-filters .input { min-width: 0; flex: 1 1 7rem; }
+  .set-browse-filters { width: 100%; }
+  .set-name { white-space: normal; overflow-wrap: anywhere; }
 }
 </style>

@@ -4,8 +4,8 @@
  * Set modal and the Hunt-mode gallery. Set lists ride the same cached
  * layers as Browse, so a set you've opened once works offline too.
  */
-import { getCardsBySet, getJapaneseCardsBySet, getMarketPrice } from '../services/pokemonApi'
-import { getProvider } from '../services/tcg/providers'
+import { getCardsBySet, getJapaneseCardsBySet, getRefreshMarketPrice } from '../services/pokemonApi'
+import { getProvider, browseMarketPrice } from '../services/tcg/providers'
 
 export async function fetchSetCards({ game, setId, setName, lang }) {
   if (game === 'pokemon') {
@@ -30,12 +30,8 @@ export async function fetchSetCards({ game, setId, setName, lang }) {
       rarity: c.rarity,
       supertype: c.supertype,
       set: { id: c.set?.id || setId, name: c.set?.name || setName },
-      // Numeric only — never persist a getMarketPrice result object. $0 stays 0.
-      price: (() => {
-        const r = getMarketPrice(c)
-        const p = typeof r === 'number' ? r : r?.price
-        return (typeof p === 'number' && Number.isFinite(p)) ? p : 0
-      })(),
+      price: getRefreshMarketPrice(c),
+      priceStamp: c._exactEnPrices ? c._priceStamp : undefined,
       _lang: lang === 'ja' ? 'ja' : null,
       game: 'pokemon',
     }))
@@ -51,10 +47,29 @@ export async function fetchSetCards({ game, setId, setName, lang }) {
     images: { small: c.image },
     rarity: c.rarity,
     set: { id: setId, name: setName },
-    price: (typeof c.price === 'number' && Number.isFinite(c.price)) ? c.price : 0,
+    price: browseMarketPrice(c),
+    priceSource: c.priceSource,
+    priceStamp: c.priceStamp,
+    tcgplayerId: c.tcgplayerId,
     _lang: c._lang === 'ja' || lang === 'ja' ? 'ja' : null,
     game,
   }))
+}
+
+// A checklist never writes a holding. Only explicit purchases/finds and
+// confirmed full-set imports pass through here. A guide is not a market.
+export function masterShelfItem(card, purchaseDate = '') {
+  return {
+    type: 'card', quantity: 1, purchasePrice: 0, purchaseDate, notes: '',
+    cardId: card.id, tcgplayerId: card.tcgplayerId,
+    game: card.game === 'pokemon' ? undefined : card.game,
+    _lang: card._lang || null,
+    cardData: {
+      name: card.name, number: card.number, images: card.images,
+      set: card.set, rarity: card.rarity, supertype: card.supertype, _lang: card._lang,
+    },
+    priceVariant: '', currentMarketPrice: browseMarketPrice(card), lastPriceUpdate: card.priceStamp,
+  }
 }
 
 /** Sort by collector number (numeric where possible, TG15/SV049 tolerated) */

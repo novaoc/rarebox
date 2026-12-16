@@ -8,7 +8,7 @@
  */
 
 const KEY = 'rarebox_theme'
-const META_COLORS = { light: '#faf6ef', dark: '#16140e' }
+const META_COLORS = { light: '#f2f6f5', dark: '#101a1b' }
 
 export function getThemePref() {
   try { return localStorage.getItem(KEY) || 'light' } catch { return 'light' }

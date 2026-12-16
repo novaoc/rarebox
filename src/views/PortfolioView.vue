@@ -152,7 +152,15 @@
       <!-- Master sets showcase — each stack's Hunt gallery expands inline
            right beneath it, accordion-style -->
       <div v-if="masterSetGroups.length" class="ms-showcase">
-        <div v-for="g in masterSetGroups" :key="g.key" class="ms-showcase-item">
+        <p v-if="huntSaveError" role="alert">
+          Couldn’t save the checklist changes. Keep this tab open.
+          <button class="btn btn-secondary" @click="flushHunt">Retry save</button>
+        </p>
+        <p v-else-if="huntSaving" role="status">Saving checklist…</p>
+        <router-link class="ms-return" to="/sets?tab=master">All Master Sets</router-link>
+        <div v-for="g in masterSetGroups" :key="g.key" class="ms-showcase-item"
+          :ref="el => { if (el && g.key === msGalleryKey && g.key === route.query.hunt) huntPanel = el }"
+          tabindex="-1">
           <MasterSetStack
             :group="g"
             :open="msGalleryKey === g.key"
@@ -164,7 +172,7 @@
             :group="g"
             :marks="g.hunt"
             @close="msGalleryKey = null"
-            @toggle-mark="(cardId) => store.toggleHuntMark(portfolio.id, g.key, cardId)"
+            @toggle-mark="(cardId) => toggleFound(g.key, cardId)"
             @add-found="addFoundCards"
             @loaded="(n) => msGalleryLoaded(g, n)"
           />
@@ -396,6 +404,7 @@
               <div class="info-row"><span class="info-label">Purchased</span><span>{{ selectedItem.purchaseDate || '—' }}</span></div>
             </div>
 
+            <p v-if="selectedItem.type === 'graded' && selectedItem.certNumber" class="text-muted">Certificate: {{ selectedItem.certNumber }}</p>
             <!-- Grade key-caps: the slab's company + grade as physical keys,
                  pressed-in on the current values. Changing one persists and
                  refreshes the graded-fetch query for the new grade. -->
@@ -453,7 +462,7 @@
 
     <!-- Add Sealed Modal -->
     <transition name="fade">
-      <AddItemModal v-if="showAddSealed" :card="null" :defaultPortfolioId="portfolio.id" defaultType="sealed" @close="showAddSealed = false" />
+      <AddItemModal v-if="showAddSealed" :card="null" :defaultPortfolioId="portfolio.id" defaultType="sealed" @close="closeSealed" />
     </transition>
 
     <!-- Add master set modal -->
@@ -461,30 +470,31 @@
       <div v-if="showMasterSetModal" class="modal-overlay" @click.self="!msForm.busy && (showMasterSetModal = false)">
         <div class="modal">
           <div class="modal-header">
-            <h3>★ Add a Master Set</h3>
+            <h3>Master Set</h3>
             <button class="btn btn-ghost btn-icon" :disabled="msForm.busy" @click="showMasterSetModal = false">✕</button>
           </div>
           <div class="modal-body">
-            <p class="ms-modal-hint">Adds every card of a set to this shelf in one go and showcases it as a binder stack — no trip to Browse. Cards you already own are skipped.</p>
+            <p class="ms-modal-hint">Track a checklist without adding cards. If you own the entire set, you can add all missing cards instead.</p>
             <div class="form-group">
               <label class="form-label">Game</label>
-              <select v-model="msForm.game" class="input" :disabled="msForm.busy" @change="loadMsFormSets">
+              <select v-model="msForm.game" aria-label="Game" class="input" :disabled="msForm.busy" @change="loadMsFormSets">
                 <option v-for="g in msGameOptions" :key="g.value" :value="g.value">{{ g.label }}</option>
               </select>
             </div>
             <div class="form-group">
               <label class="form-label">Set</label>
-              <select v-model="msForm.setKey" class="input" :disabled="msForm.busy || !msForm.sets.length">
+              <select v-model="msForm.setKey" aria-label="Set" class="input" :disabled="msForm.busy || !msForm.sets.length">
                 <option value="" disabled>{{ msForm.sets.length ? 'Pick a set…' : 'Loading sets…' }}</option>
-                <option v-for="s in msForm.sets" :key="s.id" :value="s.id">{{ s.name }}{{ s.total ? ` · ${s.total} cards` : '' }}</option>
+                <option v-for="s in msForm.sets" :key="s.key" :value="s.key">{{ s.name }}{{ s.total ? ` · ${s.total} cards` : '' }}</option>
               </select>
             </div>
             <div v-if="msForm.progress" class="ms-modal-progress">{{ msForm.progress }}</div>
             <div v-if="msForm.error" class="ms-modal-error">{{ msForm.error }}</div>
           </div>
-          <div class="modal-footer">
+          <div class="modal-footer ms-modal-actions">
             <button class="btn btn-secondary" :disabled="msForm.busy" @click="showMasterSetModal = false">Cancel</button>
-            <button class="btn btn-primary" :disabled="msForm.busy || !msForm.setKey" @click="confirmAddMasterSet">{{ msForm.busy ? 'Adding…' : 'Add & Showcase' }}</button>
+            <button class="btn btn-secondary" :disabled="msForm.busy || !msForm.setKey" @click="confirmAddMasterSet">{{ msForm.busy ? 'Adding…' : 'Add entire set' }}</button>
+            <button class="btn btn-primary" :disabled="msForm.busy || !msForm.setKey" @click="trackMasterSet">Track Master Set</button>
           </div>
         </div>
       </div>
@@ -593,7 +603,8 @@ import { usePortfolioStore } from '../stores/portfolio'
 import { exportPortfolioToExcel } from '../utils/excel'
 import { getCard, getMarketPrice, getRefreshMarketPrice, formatVariantLabel } from '../services/pokemonApi'
 // (master-set helpers from pokemonApi/providers/cardCache imported below)
-import { fetchPrice } from '../services/priceServer'
+import { fetchPrice, gradedQuote } from '../services/priceServer'
+import { sealedQuote } from '../services/sealedIndex'
 import { itemHistoryRef } from '../services/priceHistory'
 import { getPrice as getTcgPrice } from '../services/priceFeedService'
 import { createRawCardRefresh } from '../services/rawCardQuotes'
@@ -612,9 +623,10 @@ import AddItemModal from '../components/AddItemModal.vue'
 import BulkImportModal from '../components/BulkImportModal.vue'
 import MasterSetStack from '../components/MasterSetStack.vue'
 import MasterSetGallery from '../components/MasterSetGallery.vue'
-import { fetchSetCards } from '../utils/masterSets'
+import { huntRoute, msItemKey, masterKey, missingFromList } from '../utils/binderProgress'
+import { fetchSetCards, masterShelfItem } from '../utils/masterSets'
 import { getSets as getPokemonSets, getJapaneseSets } from '../services/pokemonApi'
-import { getProvider } from '../services/tcg/providers'
+import { getProvider, TCGS } from '../services/tcg/providers'
 import { getTcgPrefs } from '../services/tcg/cardCache'
 
 // ── Master sets ────────────────────────────────────────────────────────
@@ -623,16 +635,6 @@ import { getTcgPrefs } from '../services/tcg/cardCache'
 
 const MS_GAME_LABELS = { pokemon: 'Pokémon', mtg: 'Magic', yugioh: 'Yu-Gi-Oh!', lorcana: 'Lorcana', 'one-piece': 'One Piece', riftbound: 'Riftbound' }
 
-function msItemKey(item) {
-  if (item.type !== 'card') return null
-  const setId = item.cardData?.set?.id || item.cardData?.set?.name || item.setName
-  if (!setId) return null
-  // JP Pokémon set ids collide with EN ones once lowercased (EN sv3 =
-  // Obsidian Flames, JP SV3 = Ruler of the Black Flame) — qualify them
-  const lang = item._lang === 'ja' ? 'ja:' : ''
-  return `${item.game || 'pokemon'}:${lang}${String(setId).toLowerCase()}`
-}
-
 // Items added before set ids were stored group by set NAME; normalize to
 // the real set id (via the meta map) so old and new items land in one group
 function msCanonicalKey(item) {
@@ -640,8 +642,7 @@ function msCanonicalKey(item) {
   if (!key) return null
   const meta = msSetMeta.value[key]
   if (meta?.id) {
-    const lang = item._lang === 'ja' ? 'ja:' : ''
-    return `${item.game || 'pokemon'}:${lang}${String(meta.id).toLowerCase()}`
+    return masterKey(item.game, meta.id, item._lang || item.cardData?._lang)
   }
   return key
 }
@@ -747,7 +748,7 @@ const msGroups = computed(() => {
         game: item.game || 'pokemon',
         name: item.cardData?.set?.name || item.setName || '',
         setId: item.cardData?.set?.id || '',
-        lang: item._lang === 'ja' ? 'ja' : null,
+        lang: (item._lang || item.cardData?._lang) === 'ja' ? 'ja' : null,
         items: [], ids: new Set(), value: 0, count: 0,
       }
       groups.set(key, g)
@@ -776,22 +777,27 @@ const masterSetGroups = computed(() => {
   const showcased = portfolio.value?.masterSets || {}
   const out = []
   for (const key of Object.keys(showcased)) {
-    const g = msGroups.value.get(key)
     const saved = showcased[key]
-    if (!g) continue
+    // A tracked checklist may start with zero holdings. Never synthesize
+    // items just to make that checklist visible.
+    if (!saved || (!msGroups.value.has(key) && !saved.setId)) continue
+    const g = msGroups.value.get(key) || {
+      key, game: saved.game, items: [], count: 0, owned: 0, value: 0,
+    }
+    const total = saved.total || g.total || null
     out.push({
       ...g,
       name: g.name || saved.name,
       // saved.total is the exact fetched-list length (backfilled when the
       // gallery loads) — beats API totals that are null (Lorcast) or count
       // rarity printings instead of cards (YGOPRODeck)
-      total: saved.total || g.total || null,
+      total,
       logo: g.logo || saved.logo || '',
       setId: g.setId || saved.setId || '',
       lang: g.lang || saved.lang || null,
       hunt: saved.hunt || {},
-      gameLabel: MS_GAME_LABELS[g.game] || g.game,
-      complete: !!(g.total && g.owned >= g.total),
+      gameLabel: (MS_GAME_LABELS[g.game] || g.game) + ((g.lang || saved.lang) === 'ja' ? ' · JP' : ''),
+      complete: !!(total && g.owned >= total),
     })
   }
   return out.sort((a, b) => b.value - a.value)
@@ -802,8 +808,43 @@ const masterSetGroups = computed(() => {
 const collapsedMsKeys = computed(() => new Set(Object.keys(portfolio.value?.masterSets || {})))
 
 // ── Hunt-mode gallery ──────────────────────────────────────────────────
-const msGalleryKey = ref(null)
+const msGalleryKey = ref(typeof route.query.hunt === 'string' ? route.query.hunt : null)
+const huntPanel = ref(null)
+watch(huntPanel, panel => {
+  // Open the chosen checklist, not just the top of a long shelf.
+  if (!panel || msGalleryKey.value !== route.query.hunt) return
+  // Let the router restore the page position first, then focus this stack.
+  requestAnimationFrame(() => {
+    if (!panel.isConnected || huntPanel.value !== panel) return
+    panel.scrollIntoView({ block: 'start' })
+    panel.focus({ preventScroll: true })
+  })
+}, { flush: 'post' })
 const msGalleryGroup = computed(() => masterSetGroups.value.find(g => g.key === msGalleryKey.value) || null)
+
+// Immediate user edits should not depend on async pagehide flushing the
+// store's 3-second debounce. Each write captures the latest store state.
+const huntSaveError = ref(false)
+const huntSaving = ref(false)
+let lastHuntWrite = 0
+async function flushHunt() {
+  const write = ++lastHuntWrite
+  huntSaving.value = true
+  huntSaveError.value = false
+  try {
+    if (!await store.persistNow()) throw new Error('Checklist save failed')
+    return true
+  } catch {
+    if (write === lastHuntWrite) huntSaveError.value = true
+    return false
+  } finally {
+    if (write === lastHuntWrite) huntSaving.value = false
+  }
+}
+function toggleFound(key, cardId) {
+  store.toggleHuntMark(portfolio.value.id, key, cardId)
+  flushHunt()
+}
 
 function addFoundCards(cards) {
   const g = msGalleryGroup.value
@@ -813,16 +854,10 @@ function addFoundCards(cards) {
   const d = new Date()
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   for (const card of cards) {
-    store.addItem(portfolio.value.id, {
-      type: 'card', quantity: 1, purchasePrice: 0, purchaseDate: today, notes: '',
-      cardId: card.id,
-      game: card.game === 'pokemon' ? undefined : card.game,
-      _lang: card._lang || null,
-      cardData: { name: card.name, number: card.number, images: card.images, set: card.set, rarity: card.rarity, supertype: card.supertype, _lang: card._lang },
-      priceVariant: '', currentMarketPrice: card.price,
-    })
+    store.addItem(portfolio.value.id, masterShelfItem(card, today))
   }
   store.clearHuntMarks(portfolio.value.id, g.key, cards.map(c => c.id))
+  flushHunt()
 }
 
 const msSuggestion = computed(() => {
@@ -870,32 +905,52 @@ function openMasterSetModal() {
   loadMsFormSets()
 }
 
-const msGameOptions = computed(() => {
-  const games = new Set(['pokemon', ...(getTcgPrefs() || [])])
-  return [...games].map(g => ({ value: g, label: MS_GAME_LABELS[g] || g }))
-})
-
+const msGameOptions = TCGS.filter(g => g.available).map(g => ({ value: g.id, label: g.name }))
+let msListGeneration = 0
 async function loadMsFormSets() {
+  const generation = ++msListGeneration
+  const game = msForm.game
+  msForm.error = ''
   msForm.sets = []
   msForm.setKey = ''
-  try {
-    if (msForm.game === 'pokemon') {
-      const [en, jp] = await Promise.allSettled([getPokemonSets(), getJapaneseSets()])
-      const sets = []
-      if (en.status === 'fulfilled') sets.push(...(en.value || []).map(s => ({ ...s, _lang: 'en' })))
-      if (jp.status === 'fulfilled') sets.push(...(jp.value || []).map(s => ({ ...s, _lang: 'ja' })))
-      msForm.sets = sets.map(s => ({ id: s.id, name: s.name + (s._lang === 'ja' ? ' (JP)' : ''), total: s.total || s.printedTotal || null, logo: s.images?.logo || '', _lang: s._lang }))
-    } else {
-      const sets = await getProvider(msForm.game)?.getSets() || []
-      msForm.sets = sets.map(s => ({ id: s.id, name: s.name, total: s.total || null, logo: s.logo || '' }))
-    }
-  } catch (e) {
-    msForm.error = 'Could not load sets — check your connection.'
+  const provider = getProvider(game)
+  const languages = game === 'pokemon' ? ['en', 'ja'] : provider?.languages?.map(l => l.id) || ['en']
+  const lists = await Promise.allSettled(languages.map(async lang => {
+    const sets = game === 'pokemon'
+      ? await (lang === 'ja' ? getJapaneseSets() : getPokemonSets())
+      : await provider.getSets({ lang })
+    return (sets || []).map(s => ({
+      id: s.id, key: masterKey(game, s.id, lang),
+      name: s.name + (lang === 'ja' ? ' (JP)' : ''),
+      total: game === 'yugioh' ? null : s.total || s.printedTotal || null,
+      logo: s.images?.logo || s.logo || '', _lang: lang,
+    }))
+  }))
+  if (disposed || generation !== msListGeneration) return
+  msForm.sets = lists.flatMap(list => list.status === 'fulfilled' ? list.value : [])
+  if (!msForm.sets.length) msForm.error = 'Could not load sets — check your connection.'
+}
+
+async function trackMasterSet() {
+  const set = msForm.sets.find(s => s.key === msForm.setKey)
+  if (!set || msForm.busy || !portfolio.value) return
+  if (!portfolio.value.masterSets?.[set.key]) {
+    store.showcaseMasterSet(portfolio.value.id, set.key, {
+      name: set.name, game: msForm.game, total: set.total, logo: set.logo, setId: set.id, lang: set._lang,
+    })
   }
+  msForm.busy = true
+  const saved = await flushHunt()
+  msForm.busy = false
+  if (!saved) { msForm.error = 'Could not save this checklist. Retry before closing.'; return }
+  if (disposed || !portfolio.value || route.params.id !== instanceShelfId) return
+  showMasterSetModal.value = false
+  msGalleryKey.value = set.key
+  router.replace(huntRoute(portfolio.value.id, set.key))
 }
 
 async function confirmAddMasterSet() {
-  const set = msForm.sets.find(s => s.id === msForm.setKey)
+  const set = msForm.sets.find(s => s.key === msForm.setKey)
   if (!set || msForm.busy) return
   msForm.busy = true
   msForm.error = ''
@@ -904,21 +959,22 @@ async function confirmAddMasterSet() {
     const cards = await fetchSetCards({ game: msForm.game, setId: set.id, setName: set.name, lang: set._lang })
     if (!cards.length) throw new Error('Set has no cards')
 
-    const key = `${msForm.game}:${set._lang === 'ja' ? 'ja:' : ''}${String(set.id).toLowerCase()}`
-    const owned = new Set((msGroups.value.get(key)?.items || []).map(i => i.cardId))
-    const toAdd = cards.filter(c => !owned.has(c.id))
+    if (disposed || !portfolio.value || route.params.id !== instanceShelfId) return
+    const key = set.key
+    const toAdd = missingFromList(msGroups.value.get(key)?.items || [], cards)
     msForm.progress = `Adding ${toAdd.length} of ${cards.length} cards (you own ${cards.length - toAdd.length})…`
-    for (const card of toAdd) {
-      store.addItem(portfolio.value.id, {
-        type: 'card', quantity: 1, purchasePrice: 0, purchaseDate: '', notes: '',
-        cardId: card.id,
-        game: card.game === 'pokemon' ? undefined : card.game,
-        _lang: card._lang || null,
-        cardData: { name: card.name, number: card.number, images: card.images, set: card.set, rarity: card.rarity, supertype: card.supertype, _lang: card._lang },
-        priceVariant: '', currentMarketPrice: card.price,
-      })
+    for (const card of toAdd) store.addItem(portfolio.value.id, masterShelfItem(card))
+    store.showcaseMasterSet(portfolio.value.id, key, {
+      ...portfolio.value.masterSets?.[key], name: set.name, game: msForm.game,
+      total: cards.length, logo: set.logo, setId: set.id, lang: set._lang,
+    })
+    store.clearHuntMarks(portfolio.value.id, key, cards.map(c => c.id))
+    if (!await flushHunt()) {
+      msForm.progress = ''
+      msForm.error = 'The cards are in memory only. Retry saving before leaving.'
+      msForm.busy = false
+      return
     }
-    store.showcaseMasterSet(portfolio.value.id, key, { name: set.name, game: msForm.game, total: cards.length || set.total, logo: set.logo, setId: set.id, lang: set._lang || null })
     msForm.progress = `Done — ${set.name} is on the shelf as a master set ✓`
     setTimeout(() => { showMasterSetModal.value = false; msForm.busy = false; msForm.progress = '' }, 1400)
   } catch (e) {
@@ -943,7 +999,12 @@ const sheetTouchY = ref(0) // grab-handle swipe-down start
 // ?add=sealed (the tab-bar Add fan's "Sealed" action) opens the sealed add
 // flow directly; the query is cleared so back/refresh don't reopen it.
 const showAddSealed = ref(route.query.add === 'sealed')
-if (route.query.add) router.replace({ path: route.path })
+function closeSealed() {
+  showAddSealed.value = false
+  if (route.query.add !== 'sealed') return
+  const { add, ...query } = route.query
+  router.replace({ path: route.path, query, hash: route.hash })
+}
 const showBulkImport = ref(false)
 const editingItem = ref(null)
 const editForm = ref({})
@@ -1101,7 +1162,9 @@ async function searchPC() {
     const grade = item?.type === 'graded'
       ? pcGradeForItem(item)
       : 'ungraded'
-    const result = await fetchPrice(pcQuery.value, grade)
+    const result = await inventoryQuote(item, pcQuery.value, grade)
+    if (selectedItem.value !== item) return
+    if (!result) throw new Error(item.type === 'graded' ? 'no_graded_data' : 'no_results')
     if (item?.type === 'graded' && !isFiniteGradedPrice(result)) {
       pcError.value = 'No graded market data for that grade — the slab may trade too thinly. Set the value manually below. Raw market is never used.'
       return
@@ -1121,7 +1184,8 @@ function applyPCPrice() {
   if (!selectedItem.value || !isFiniteGradedPrice(pcResult.value)) return
   const price = pcResult.value.price
   const key = selectedItem.value.type === 'card' ? 'currentMarketPrice' : 'currentValue'
-  const updates = { [key]: price, lastPriceUpdate: new Date().toISOString() }
+  const updates = { [key]: price, lastPriceUpdate: pcResult.value.priceStamp || new Date().toISOString() }
+  if (selectedItem.value.type === 'graded' && pcResult.value.product_id) updates.pcProductId = pcResult.value.product_id
   store.updateItem(portfolio.value.id, selectedItem.value.id, updates)
   editCurrentValue.value = price
   pcResult.value = null
@@ -1140,7 +1204,9 @@ const filteredItems = computed(() => {
   // Singles inside a collapsed master set live in the showcase stack, not
   // the table; expanding the stack brings them back
   const hidden = collapsedMsKeys.value
-  if (hidden.size) items = items.filter(i => !hidden.has(msCanonicalKey(i)))
+  if (hidden.size && !itemSearch.value.trim() && activeFilter.value === 'all') {
+    items = items.filter(i => !hidden.has(msCanonicalKey(i)))
+  }
   if (activeFilter.value !== 'all') items = items.filter(i => i.type === activeFilter.value)
   if (itemSearch.value) {
     const q = itemSearch.value.toLowerCase()
@@ -1199,18 +1265,8 @@ function bumpQuantity(dir) {
 }
 
 // Same company/grade sets as the add flow — keep in sync with AddItemModal
-const GRADE_COMPANIES = ['PSA', 'BGS', 'CGC', 'CGC Pristine', 'SGC', 'ACE', 'TAG', 'BGS Black', 'Other']
-const GRADES_BY_COMPANY = {
-  PSA:   ['10', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  BGS:   ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  CGC:   ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  'CGC Pristine': ['10'],
-  SGC:   ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  ACE:   ['10', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  TAG:   ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  'BGS Black': ['10'],
-  Other: ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-}
+import { gradesByCompany as GRADES_BY_COMPANY } from '../utils/slabGrades.js'
+const GRADE_COMPANIES = Object.keys(GRADES_BY_COMPANY)
 const itemGradeOptions = computed(() =>
   GRADES_BY_COMPANY[selectedItem.value?.gradingCompany || 'PSA'] || GRADES_BY_COMPANY.PSA)
 
@@ -1219,13 +1275,17 @@ function setItemGradeCompany(c) {
   if (!item) return
   const grades = GRADES_BY_COMPANY[c] || GRADES_BY_COMPANY.PSA
   const grade = grades.includes(String(item.grade)) ? String(item.grade) : grades[0]
-  store.updateItem(portfolio.value.id, item.id, { gradingCompany: c, grade })
+  if (item.gradingCompany === c && String(item.grade) === grade) return
+  store.updateItem(portfolio.value.id, item.id, { gradingCompany: c, grade, currentValue: null, lastPriceUpdate: null })
+  editCurrentValue.value = null
   syncSelected()
 }
 function setItemGrade(g) {
   const item = selectedItem.value
   if (!item) return
-  store.updateItem(portfolio.value.id, item.id, { grade: g })
+  if (String(item.grade) === g) return
+  store.updateItem(portfolio.value.id, item.id, { grade: g, currentValue: null, lastPriceUpdate: null })
+  editCurrentValue.value = null
   syncSelected()
 }
 // The edit form carries only the editable fields — writing the whole item
@@ -1268,6 +1328,17 @@ function moveEditingItem() {
   store.moveItem(portfolio.value.id, editingItem.value.id, moveTargetId.value)
   editingItem.value = null
   moveTargetId.value = ''
+}
+
+// New holdings can be pinned to a particular SKU or guide. A miss
+// must not silently search for a similar box, printing or slab.
+async function inventoryQuote(item, query, grade) {
+  if (item.type === 'sealed' && item.tcgplayerId) return sealedQuote(item)
+  if (item.type === 'graded' && item.pcProductId) {
+    const result = await gradedQuote(item.pcProductId, grade)
+    return result && { ...result, product_name: item.cardData?.name || item.name }
+  }
+  return fetchPrice(query, grade)
 }
 
 function pcQueryForItem(item) {
@@ -1365,10 +1436,11 @@ async function refreshPrices() {
         const grade = pcGradeForItem(item)
         if (!query) return
         try {
-          const result = await fetchPrice(query, grade)
+          const result = await inventoryQuote(item, query, grade)
+          if (portfolio.value?.items.find(i => i.id === item.id) !== item) return
           if (!isFiniteGradedPrice(result) && item.type === 'graded') return // retain stale/manual
           if (result && typeof result.price === 'number' && Number.isFinite(result.price)) {
-            const updates = { currentValue: result.price, lastPriceUpdate: new Date().toISOString() }
+            const updates = { currentValue: result.price, lastPriceUpdate: result.priceStamp || new Date().toISOString() }
             // Always update image for sealed items on refresh — corrects wrong images from generic queries
             if (item.type === 'sealed' && result.image) updates.imageUrl = result.image
             store.updateItem(shelfId, item.id, updates)
@@ -1392,7 +1464,8 @@ async function refreshPrices() {
         }, query)
         if (!guard.ok) return
         try {
-          const result = await fetchPrice(query, grade)
+          const result = await inventoryQuote(item, query, grade)
+          if (portfolio.value?.items.find(i => i.id === item.id) !== item) return
           if (!isFiniteGradedPrice(result)) return // retain Collectr/manual/stale
           store.updateItem(shelfId, item.id, {
             currentValue: result.price,
@@ -1414,6 +1487,14 @@ async function refreshPrices() {
           return
         }
         if (item.type !== 'sealed') return
+        if (item.tcgplayerId) {
+          const quote = await sealedQuote(item)
+          if (quote && portfolio.value?.items.find(i => i.id === item.id) === item) {
+            store.updateItem(shelfId, item.id, { currentValue: quote.price, lastPriceUpdate: quote.priceStamp || new Date().toISOString() })
+            updated++
+          }
+          return
+        }
         const name = item.name || item.cardData?.name
         if (!name) return
         // Sealed names are often just the SKU ("Collector Booster Box") —
@@ -1617,7 +1698,9 @@ function deletePortfolio() { store.deletePortfolio(portfolio.value.id); router.p
 .ms-suggest-text { font-size: 13px; line-height: 1.45; }
 .ms-suggest-actions { display: flex; gap: 8px; flex-shrink: 0; }
 .ms-showcase { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
-.ms-showcase-item { display: flex; flex-direction: column; gap: 10px; }
+.ms-modal-actions { flex-wrap: wrap; }
+.ms-return { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; }
+.ms-showcase-item { scroll-margin-top: 90px; display: flex; flex-direction: column; gap: 10px; }
 .ms-modal-hint { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 14px; line-height: 1.5; }
 .ms-modal-progress { font-size: 12.5px; font-weight: 700; color: var(--success-text); margin-top: 4px; }
 .ms-modal-error { font-size: 12.5px; font-weight: 700; color: var(--danger-text); margin-top: 4px; }

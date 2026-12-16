@@ -172,6 +172,14 @@ export async function searchGradedProducts(query, { limit = 12 } = {}) {
     .slice(0, limit)
 }
 
+// A previously selected product must not drift to a more popular printing.
+export async function gradedQuote(productId, grade) {
+  if (!grade || grade === 'ungraded') return null
+  const data = await fetchFullGradePrices(productId)
+  const price = priceForGrade(null, grade, data.prices)
+  return price == null ? null : { price, grade, grade_label: gradeLabel(grade), product_id: String(productId) }
+}
+
 export async function fetchPrice(query, grade = 'ungraded') {
   const q = query.trim()
   if (!q) throw new Error('empty_query')
@@ -246,6 +254,7 @@ export async function fetchPrice(query, grade = 'ungraded') {
     grade,
     grade_label: gradeLabel(grade),
     price,
+    product_id: String(product.id ?? ''),
     product_name: product.productName || '',
     product_set: product.consoleName || '',
     product_url: fullGradeData?.product_url || (product.id ? `${PC_BASE}/game/${product.id}` : ''),

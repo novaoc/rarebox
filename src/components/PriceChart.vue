@@ -33,7 +33,7 @@
 
       <apexchart
         type="area"
-        :height="height"
+        :height="Math.max(height, 280)"
         :options="chartOptions"
         :series="chartSeries"
       />
@@ -112,11 +112,11 @@ const ranges = [
 
 const dark = () => document.documentElement.dataset.theme === 'dark'
 const themeChunk = () => ({
-  foreColor: dark() ? '#f0e8d8' : '#141414',
-  gridColor: dark() ? '#353022' : '#e7dfd0',
-  labelColor: dark() ? '#b5ac98' : '#5f5a51',
+  foreColor: dark() ? '#edf8f5' : '#17282a',
+  gridColor: dark() ? '#3a5653' : '#cad8d4',
+  labelColor: dark() ? '#aabfba' : '#465c5d',
   tooltipTheme: dark() ? 'dark' : 'light',
-  areaFill: dark() ? 'rgba(255,210,63,0.10)' : '#fff3c4'
+  areaFill: dark() ? '#203534' : '#e8f0ed'
 })
 
 function buildChartOptions() {
@@ -139,7 +139,7 @@ function buildChartOptions() {
       colors: [t.areaFill],
       opacity: 1
     },
-    colors: ['#4f86f7'],
+    colors: [t.labelColor],
     xaxis: {
       type: 'datetime',
       labels: { style: { colors: t.labelColor, fontSize: '11px' } },
@@ -333,8 +333,9 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 8px;
 }
-.chart-controls { display: flex; gap: 4px; }
+.chart-controls { display: flex; flex-wrap: wrap; gap: 4px; }
 .range-btn {
+  min-height: 44px; min-width: 44px;
   background: var(--bg-card);
   border: var(--bw) solid var(--ink);
   color: var(--text-secondary);
@@ -346,7 +347,7 @@ onBeforeUnmount(() => {
   transition: background 0.15s, color 0.15s;
 }
 .range-btn:hover { color: var(--text-primary); background: var(--bg-secondary); }
-.range-btn.active { background: var(--accent); color: var(--ink); box-shadow: var(--shadow-pressed); }
+.range-btn.active { background: var(--rail); color: var(--rail-text); box-shadow: var(--shadow-pressed); }
 
 .select-sm { width: auto; padding: 4px 8px; font-size: 11px; }
 
@@ -375,7 +376,7 @@ onBeforeUnmount(() => {
 /* Mobile */
 @media (max-width: 640px) {
   .chart-header { flex-direction: column; align-items: flex-start; }
-  .chart-controls { overflow-x: auto; width: 100%; }
+  .chart-controls { flex-wrap: wrap; overflow-x: auto; width: 100%; }
   .price-stats { flex-wrap: wrap; }
   .price-stat { min-width: 25%; }
   .stat-val { font-size: 12px; }

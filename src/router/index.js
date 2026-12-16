@@ -1,6 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { useWorkspace } from '../composables/useWorkspace'
+
 const routes = [
+  { path: '/show', name: 'Show', component: () => import('../views/ShowView.vue'), meta: { title: 'Card show' } },
   { path: '/', name: 'Dashboard', component: () => import('../views/DashboardView.vue'), meta: { title: 'Dashboard', description: 'Track your TCG collection — Pokémon, Magic, Yu-Gi-Oh!, Lorcana, One Piece, and Riftbound. Live prices, shelf charts, and gain/loss.' } },
   { path: '/search', name: 'Search', component: () => import('../views/SearchView.vue'), meta: { title: 'Search Cards', description: 'Search any card across Pokémon, Magic, Yu-Gi-Oh!, Lorcana, One Piece, and Riftbound. Live market prices and price history charts.' } },
   { path: '/sets', name: 'Browse', component: () => import('../views/BrowseView.vue'), meta: { title: 'Browse Sets', description: 'Browse trading card games — Pokémon, Magic, Yu-Gi-Oh!, One Piece, Lorcana and more. Explore sets, cards and live prices.' } },
@@ -49,6 +52,14 @@ router.onError((err) => {
 
 // Log navigation for diagnostics — dev only, keep production consoles quiet
 router.beforeEach((to, from) => {
+  // Only a plain home entry follows a preference. QR, add, hash and all
+  // other explicit links must keep their full destination.
+  if (to.fullPath === '/') {
+    const { role, showToday, updateClock } = useWorkspace()
+    updateClock()
+    if (role.value === 'vendor') return { name: 'Booth' }
+    if (showToday.value) return { name: 'Show' }
+  }
   if (import.meta.env.DEV && from.path !== to.path) {
     console.log(`[nav] ${from.path} → ${to.path}`)
   }

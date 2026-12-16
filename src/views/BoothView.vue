@@ -150,7 +150,7 @@
           </div>
           <div class="shop-item-body">
             <div class="shop-item-name">{{ it.name }}</div>
-            <div class="shop-item-sub">{{ [it.setName, it.number ? '#' + it.number : ''].filter(Boolean).join(' · ') }}</div>
+            <div class="shop-item-sub">{{ lotLabel(it) }}</div>
             <div class="shop-item-row">
               <span class="badge badge-accent">{{ fmtMoney(it.price) }}</span>
               <span v-if="(it.qty || 1) > 1" class="text-muted shop-qty">×{{ it.qty }}</span>
@@ -169,7 +169,13 @@
 
     <!-- ── Hub: my booths + saved shops ─────────────────────────────── -->
     <template v-else>
-      <section class="booth-hero">
+      <section v-if="role === 'vendor'" class="booth-hero">
+        <h1 class="booth-title">Your inventory</h1>
+        <p class="booth-sub">Listed at <strong>{{ fmtMoney(stock.total) }}</strong> · {{ stock.singles }} singles · {{ stock.sealed }} sealed · {{ stock.graded }} slabs</p>
+        <p class="booth-sub">Today’s cash flow <strong>{{ fmtMoney(day.cashNet) }}</strong> · {{ day.sales.count }} sold · {{ day.buys.count }} bought · {{ day.tradesOut.count }} trades</p>
+        <router-link to="/search" class="btn btn-primary btn-sm">Check a price</router-link>
+      </section>
+      <section v-else class="booth-hero">
         <h1 class="booth-title">Your table, <span class="marker">in their pocket</span>.</h1>
         <p class="booth-sub">
           Set up a booth for a card show, list what you're selling with your prices,
@@ -199,7 +205,7 @@
             </div>
             <div class="booth-card-actions">
               <router-link :to="`/booth/${b.id}`" class="btn btn-secondary btn-sm">Edit</router-link>
-              <router-link v-if="b.items.length" :to="`/booth/${b.id}/table`" class="btn btn-secondary btn-sm"><RbIcon name="bolt" :size="14" /> Table</router-link>
+              <router-link :to="`/booth/${b.id}/table`" class="btn btn-secondary btn-sm"><RbIcon name="bolt" :size="14" /> Table</router-link>
               <button class="btn btn-primary btn-sm" :disabled="!b.items.length" @click="shareBooth = b">Share</button>
               <button class="btn btn-ghost btn-sm" @click="deleteBooth(b.id)">Delete</button>
             </div>
@@ -306,6 +312,9 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
+import { lotLabel, listingToShelfItem } from '../utils/boothInventory'
+import { useWorkspace } from '../composables/useWorkspace'
+import { loadJournal, todayEntries, journalTotals } from '../utils/boothJournal'
 import jsQR from 'jsqr'
 import RbIcon from '../components/icons/RbIcon.vue'
 import BoothShareModal from '../components/BoothShareModal.vue'
@@ -325,6 +334,14 @@ import { FrameCollector, isFrame } from '../utils/qrTransfer'
 
 const router = useRouter()
 const booths = ref(loadBooths())
+const { role } = useWorkspace()
+const journal = loadJournal()
+const day = journalTotals(todayEntries(journal))
+const stock = computed(() => {
+  const listings = booths.value.flatMap(b => b.items)
+  const count = type => listings.reduce((n, item) => n + ((item.type || 'card') === type ? item.qty || 1 : 0), 0)
+  return { singles: count('card'), sealed: count('sealed'), graded: count('graded'), total: boothTotal({ items: listings }) }
+})
 const savedShops = ref(loadSavedShops())
 const shareBooth = ref(null)
 const shareListOpen = ref(false)
@@ -353,22 +370,9 @@ function ensurePickupsShelf() {
 
 function markBought(it, i) {
   const shelfId = ensurePickupsShelf()
-  pStore.addItem(shelfId, {
-    type: it.type === 'graded' ? 'graded' : it.type === 'sealed' ? 'sealed' : 'card',
-    game: it.game && it.game !== 'pokemon' ? it.game : undefined,
-    cardId: it.cardId || undefined,
-    quantity: 1,
-    purchasePrice: it.price || 0, // what the booth asked — edit later if you haggled
-    purchaseDate: (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })(),
-    notes: `Bought at ${viewing.value?.booth?.name || 'a booth'}${viewing.value?.booth?.venue ? ` (${viewing.value.booth.venue})` : ''}`,
-    cardData: {
-      name: it.name || '',
-      number: it.number || '',
-      set: { name: it.setName || '' },
-      images: { small: it.img || '' },
-    },
-    currentMarketPrice: it.price || 0,
-  })
+  const pickup = listingToShelfItem(it, { qty: 1, purchasePrice: it.price || 0 })
+  pickup.notes = `Bought at ${viewing.value?.booth?.name || 'a booth'}${viewing.value?.booth?.venue ? ` (${viewing.value.booth.venue})` : ''}`
+  pStore.addItem(shelfId, pickup)
   boughtIdx.value = new Set([...boughtIdx.value, i])
 }
 const dirViewing = ref(null) // { title, entries: [{name, venue, count, total, ref, status}] }
@@ -392,7 +396,7 @@ const viewMatches = computed(() => {
 const shopMatches = computed(() => matchShops(savedShops.value, wants.value))
 
 watch(viewing, (v) => {
-  if (v) { wants.value = loadWantlist(); matchesOnly.value = false; shopSortMode.value = 'listed' }
+  if (v) { boughtIdx.value = new Set(); pickupsShelfId.value = ''; wants.value = loadWantlist(); matchesOnly.value = false; shopSortMode.value = 'listed' }
 })
 
 // Sort pairs of (item, original index) — market deltas and want-highlights

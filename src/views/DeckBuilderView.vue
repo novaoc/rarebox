@@ -18,7 +18,7 @@
           class="btn btn-ghost btn-sm"
           @click="refreshPrices"
           :disabled="refreshing"
-          v-if="deck.cards.some(c => !c.price)"
+          v-if="deck.cards.some(c => c.identityStatus !== 'source-only' && !hasDeckPrice(c.price))"
           title="Fetch missing card prices"
         >
           <span v-if="refreshing" class="spinner spinner-sm"></span>
@@ -72,6 +72,7 @@
 
       <!-- Right: Deck list -->
       <div class="deck-list-panel">
+        <p v-if="deck.listKind" class="deck-note text-muted">{{ importedListNote }}</p>
         <!-- Stats bar -->
         <div class="deck-stats-bar" v-if="deck.cards.length > 0">
           <div class="deck-stat-pill" :class="stats?.neededCards > 0 ? 'needed' : 'complete'">
@@ -83,17 +84,24 @@
             <span class="pill-label">Owned</span>
           </div>
           <div class="deck-stat-pill cost">
-            <span class="pill-num">${{ (stats?.totalCost || 0).toFixed(2) }}</span>
-            <span class="pill-label">To Buy</span>
+            <span class="pill-num">{{ finishEstimate }}</span>
+            <span class="pill-label">{{ stats?.unpricedNeededCards ? 'Priced copies only' : 'Est. to finish' }}</span>
           </div>
           <div class="deck-stat-pill pct" v-if="stats">
-            <div class="pill-progress">
+            <div class="pill-progress" role="progressbar" aria-label="Listed copies owned" :aria-valuenow="stats.completionPct">
               <div class="pill-bar" :style="{ width: stats.completionPct + '%' }" :class="stats.isComplete ? 'complete' : ''"></div>
             </div>
             <span class="pill-label">{{ stats.completionPct }}%</span>
           </div>
         </div>
 
+        <p v-if="stats?.unpricedNeededCards" class="deck-note text-muted">
+          {{ stats.unpricedNeededCards }} missing {{ stats.unpricedNeededCards === 1 ? 'copy has' : 'copies have' }} no price and {{ stats.unpricedNeededCards === 1 ? 'is' : 'are' }} not included.
+        </p>
+        <p v-if="stats?.unmatchedCards" class="deck-note text-muted">
+          {{ stats.unmatchedCards }} listed {{ stats.unmatchedCards === 1 ? 'copy has' : 'copies have' }} no exact Rarebox match and don't count as owned.
+        </p>
+        <p v-if="guideDate" class="deck-note muted">Imported Rarebox price guide: {{ guideDate }} (UTC).</p>
         <!-- Deck cards -->
         <div v-if="deck.cards.length === 0" class="deck-empty">
           <p class="text-muted">Search for cards on the left to add them to your deck.</p>
@@ -106,14 +114,15 @@
               <div class="deck-card-name">{{ card.name }}</div>
               <div class="deck-card-set">{{ card.setName }} · #{{ card.number }}</div>
             </div>
-            <div class="deck-card-owned" :title="ownedTitle(card)">
-              <span v-if="getOwnedQty(card.cardId) >= card.quantity" class="badge badge-success">✓ Owned</span>
+            <div class="deck-card-owned" :title="card.identityStatus === 'source-only' ? 'Source printing not matched to Rarebox' : ownedTitle(card)">
+              <span v-if="card.identityStatus === 'source-only'" class="badge badge-info">Unmatched</span>
+              <span v-else-if="getOwnedQty(card.cardId) >= card.quantity" class="badge badge-success">✓ Owned</span>
               <span v-else-if="getOwnedQty(card.cardId) > 0" class="badge badge-accent">{{ getOwnedQty(card.cardId) }}/{{ card.quantity }}</span>
               <span v-else class="badge badge-danger">Need</span>
             </div>
             <div class="deck-card-price font-mono">
-              <span v-if="card.price">${{ (card.price * card.quantity).toFixed(2) }}</span>
-              <span v-else class="text-muted">—</span>
+              <span v-if="hasDeckPrice(card.price)">${{ (card.price * card.quantity).toFixed(2) }}</span>
+              <span v-else class="text-muted" title="Price unavailable">—</span>
             </div>
             <div class="deck-card-qty">
               <button class="btn btn-ghost btn-icon btn-sm" @click="changeQty(card, -1)">−</button>
@@ -157,7 +166,7 @@
 import RbIcon from '../components/icons/RbIcon.vue'
 import { ref, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useDeckStore } from '../stores/decks'
+import { hasDeckPrice, useDeckStore } from '../stores/decks'
 import { usePortfolioStore } from '../stores/portfolio'
 import { smartSearch } from '../utils/searchIntel'
 import { getMarketPrice } from '../services/pokemonApi'
@@ -174,6 +183,23 @@ const GAME_LABELS = {
 
 const deck = computed(() => deckStore.decks.find(d => d.id === route.params.id))
 const stats = computed(() => deck.value ? deckStore.getDeckStats(deck.value.id) : null)
+const finishEstimate = computed(() => {
+  const s = stats.value
+  return !s || (s.neededCards && !s.pricedNeededCards) ? '—' : `$${s.totalCost.toFixed(2)}`
+})
+const guideDate = computed(() => {
+  const time = Date.parse(deck.value?.quoteDate)
+  return Number.isFinite(time)
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(time))
+    : null
+})
+const importedListNote = computed(() => ({
+  core: 'Imported core cards only. Add the remaining cards from a complete tournament list.',
+  example: 'Imported sample only. This list may be incomplete and is not checked for legality.',
+  event: 'Imported played list. Rarebox tracks copies you own and does not check current format legality.',
+  unverified: 'Imported list. Completeness and tournament legality are not verified.',
+}[deck.value?.listKind] || ''))
+
 
 const editingName = ref(false)
 const editName = ref('')
@@ -391,6 +417,8 @@ function gameLabel(game) {
 .pill-progress { width: 100%; height: 8px; background: var(--bg-card); border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
 .pill-bar { height: 100%; background: var(--success); transition: width 0.3s; }
 .pill-bar.complete { background: var(--success); }
+
+.deck-note { font-size: 13px; margin: 0 0 12px; }
 
 .deck-empty { padding: 40px 20px; text-align: center; }
 

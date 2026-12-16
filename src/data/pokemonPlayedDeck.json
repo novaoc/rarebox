@@ -1,0 +1,239 @@
+{
+  "name": "Dragapult ex · Las Vegas Regional",
+  "game": "pokemon",
+  "listKind": "event",
+  "eventDate": "2026-12-03",
+  "sourceUrl": "https://www.limitlesstcg.com/decks/list/30015",
+  "description": "A 60-card list played to 7th place. Nine Energy copies have source printing details but no Rarebox match.",
+  "quoteDate": "2026-12-16T20:06:25+0000",
+  "cards": [
+    {
+      "cardId": "sv6-128",
+      "name": "Dreepy",
+      "setName": "TWM",
+      "setCode": "sv6",
+      "number": "128",
+      "quantity": 4,
+      "price": 0.3
+    },
+    {
+      "cardId": "sv6-129",
+      "name": "Drakloak",
+      "setName": "TWM",
+      "setCode": "sv6",
+      "number": "129",
+      "quantity": 4,
+      "price": 0.32
+    },
+    {
+      "cardId": "sv6-130",
+      "name": "Dragapult ex",
+      "setName": "TWM",
+      "setCode": "sv6",
+      "number": "130",
+      "quantity": 3,
+      "price": 1.42
+    },
+    {
+      "cardId": "me2pt5-16",
+      "name": "Budew",
+      "setName": "ASC",
+      "setCode": "me2pt5",
+      "number": "16",
+      "quantity": 2,
+      "price": 0.19
+    },
+    {
+      "cardId": "sv6-95",
+      "name": "Munkidori",
+      "setName": "TWM",
+      "setCode": "sv6",
+      "number": "95",
+      "quantity": 2,
+      "price": 0.14
+    },
+    {
+      "cardId": "sv5-128",
+      "name": "Dunsparce",
+      "setName": "TEF",
+      "setCode": "sv5",
+      "number": "128",
+      "quantity": 1,
+      "price": 0.27
+    },
+    {
+      "cardId": "sv5-129",
+      "name": "Dudunsparce",
+      "setName": "TEF",
+      "setCode": "sv5",
+      "number": "129",
+      "quantity": 1,
+      "price": 0.49
+    },
+    {
+      "cardId": "sv9-121",
+      "name": "Dudunsparce ex",
+      "setName": "JTG",
+      "setCode": "sv9",
+      "number": "121",
+      "quantity": 1,
+      "price": 0.91
+    },
+    {
+      "cardId": "me3-62",
+      "name": "Meowth ex",
+      "setName": "POR",
+      "setCode": "me3",
+      "number": "62",
+      "quantity": 1,
+      "price": 1.58
+    },
+    {
+      "cardId": "me2pt5-142",
+      "name": "Fezandipiti ex",
+      "setName": "ASC",
+      "setCode": "me2pt5",
+      "number": "142",
+      "quantity": 1,
+      "price": 7.13
+    },
+    {
+      "cardId": "me1-119",
+      "name": "Lillie's Determination",
+      "setName": "MEG",
+      "setCode": "me1",
+      "number": "119",
+      "quantity": 4,
+      "price": 0.44
+    },
+    {
+      "cardId": "me1-114",
+      "name": "Boss's Orders",
+      "setName": "MEG",
+      "setCode": "me1",
+      "number": "114",
+      "quantity": 3,
+      "price": 0.31
+    },
+    {
+      "cardId": "sv7-133",
+      "name": "Crispin",
+      "setName": "SCR",
+      "setCode": "sv7",
+      "number": "133",
+      "quantity": 2,
+      "price": 1.0
+    },
+    {
+      "cardId": "me3-84",
+      "name": "Rosa's Encouragement",
+      "setName": "POR",
+      "setCode": "me3",
+      "number": "84",
+      "quantity": 1,
+      "price": 0.24
+    },
+    {
+      "cardId": "me3-76",
+      "name": "Judge",
+      "setName": "POR",
+      "setCode": "me3",
+      "number": "76",
+      "quantity": 1,
+      "price": 0.27
+    },
+    {
+      "cardId": "sv5-144",
+      "name": "Buddy-Buddy Poffin",
+      "setName": "TEF",
+      "setCode": "sv5",
+      "number": "144",
+      "quantity": 4,
+      "price": 0.75
+    },
+    {
+      "cardId": "me3-81",
+      "name": "Poké Pad",
+      "setName": "POR",
+      "setCode": "me3",
+      "number": "81",
+      "quantity": 4,
+      "price": 0.3
+    },
+    {
+      "cardId": "me3-71",
+      "name": "Crushing Hammer",
+      "setName": "POR",
+      "setCode": "me3",
+      "number": "71",
+      "quantity": 4,
+      "price": 0.27
+    },
+    {
+      "cardId": "me1-131",
+      "name": "Ultra Ball",
+      "setName": "MEG",
+      "setCode": "me1",
+      "number": "131",
+      "quantity": 3,
+      "price": 0.28
+    },
+    {
+      "cardId": "me2pt5-196",
+      "name": "Night Stretcher",
+      "setName": "ASC",
+      "setCode": "me2pt5",
+      "number": "196",
+      "quantity": 2,
+      "price": 0.28
+    },
+    {
+      "cardId": "sv6-165",
+      "name": "Unfair Stamp",
+      "setName": "TWM",
+      "setCode": "sv6",
+      "number": "165",
+      "quantity": 1,
+      "price": 20.17
+    },
+    {
+      "cardId": "me1-127",
+      "name": "Risky Ruins",
+      "setName": "MEG",
+      "setCode": "me1",
+      "number": "127",
+      "quantity": 2,
+      "price": 0.26
+    },
+    {
+      "cardId": "limitless-mee-13",
+      "name": "Psychic Energy",
+      "setName": "MEE",
+      "setCode": "MEE",
+      "number": "13",
+      "quantity": 3,
+      "price": null,
+      "identityStatus": "source-only"
+    },
+    {
+      "cardId": "limitless-mee-10",
+      "name": "Fire Energy",
+      "setName": "MEE",
+      "setCode": "MEE",
+      "number": "10",
+      "quantity": 3,
+      "price": null,
+      "identityStatus": "source-only"
+    },
+    {
+      "cardId": "limitless-mee-15",
+      "name": "Darkness Energy",
+      "setName": "MEE",
+      "setCode": "MEE",
+      "number": "15",
+      "quantity": 3,
+      "price": null,
+      "identityStatus": "source-only"
+    }
+  ]
+}

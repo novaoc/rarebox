@@ -4,9 +4,11 @@
       <router-link to="/decks" class="btn btn-secondary btn-sm" style="margin-bottom:8px">← All Decks</router-link>
       <h2>Meta Decks</h2>
       <p class="text-muted" style="font-size:13px;margin-top:2px">
-        {{ source === 'live' ? liveSourceLabel(activeGame) : 'Top competitive decks based on recent tournament results.' }}
-        Click "Add to My Decks" to import one and start tracking what you own.
-        <span v-if="lastUpdated" class="text-muted"> · Updated {{ timeAgo(lastUpdated) }}</span>
+        {{ sourceNote }}
+        <a :href="META_SOURCES[activeGame].url" target="_blank" rel="noopener noreferrer">{{ META_SOURCES[activeGame].name }} deck lists ↗</a>
+      </p>
+      <p class="text-muted" style="font-size:13px;margin-top:4px">
+        Save a list to track what you own and what you still need. Rarebox does not check tournament legality.
       </p>
     </div>
 
@@ -39,10 +41,14 @@
           <h3>{{ deck.name }}</h3>
           <div class="meta-card-badges">
             <span class="badge badge-info">{{ deck.cards.reduce((s, c) => s + (c.quantity || 1), 0) }} cards</span>
-            <span v-if="deck.meta?.share" class="badge badge-accent">{{ deck.meta.share }}</span>
+            <span class="badge badge-accent">{{ listLabel(deck.listKind) }}</span>
+            <span v-if="deck.meta?.share" class="badge badge-info">{{ deck.meta.share }}</span>
           </div>
         </div>
         <p class="meta-card-desc">{{ deck.description }}</p>
+        <p v-if="deck.listKind === 'event' && deck.eventDate === playedEvent.eventDate && deck.sourceUrl === playedEvent.sourceUrl" class="meta-card-desc">
+          Dec 3, 2026 · <a :href="playedEvent.sourceUrl" target="_blank" rel="noopener noreferrer">Original played list ↗</a>
+        </p>
         <div class="meta-card-actions">
           <button
             class="btn btn-primary btn-sm"
@@ -59,7 +65,7 @@
 
         <!-- Expanded card list -->
         <div v-if="expanded === deck.name" class="meta-card-list">
-          <div v-for="card in deck.cards" :key="card.name + card.setCode" class="meta-card-row">
+          <div v-for="card in deck.cards" :key="[card.name, card.setCode, card.number].join(':')" class="meta-card-row">
             <div class="meta-row-info">
               <div class="meta-row-name">{{ card.name }}</div>
               <div class="meta-row-set">{{ card.setName || card.setCode }}</div>
@@ -73,10 +79,11 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import playedEvent from '../data/pokemonPlayedDeck.json'
 import { useDeckStore } from '../stores/decks'
-import { fetchLiveMetaDecks, getFallbackDecks } from '../services/metaDecksApi'
+import { fetchLiveMetaDecks, getMetaExamples, META_SOURCES } from '../services/metaDecksApi'
 
 const GAME_LABELS = {
   pokemon: 'Pokémon', mtg: 'MTG', lorcana: 'Lorcana',
@@ -84,25 +91,11 @@ const GAME_LABELS = {
 }
 const GAME_KEYS = ['pokemon', 'mtg', 'lorcana', 'one-piece', 'riftbound', 'yugioh']
 
-function timeAgo(date) {
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000)
-  if (seconds < 60) return 'just now'
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
-  return `${Math.floor(seconds / 86400)}d ago`
-}
-
-const SOURCE_LABELS = {
-  pokemon: 'Live tournament data from Limitless TCG.',
-  mtg: 'Live tournament data from mtgtop8.com.',
-  lorcana: 'Live tournament data from inkdecks.com.',
-  'one-piece': 'Live tournament data from optcg.one.',
-  riftbound: 'Live tournament data from RiftDecks.com.',
-  yugioh: 'Live tournament data from ygoprodeck.com.',
-}
-
-function liveSourceLabel(game) {
-  return SOURCE_LABELS[game] || 'Live tournament data.'
+function listLabel(kind) {
+  if (kind === 'core') return 'Core cards only'
+  if (kind === 'example') return 'Sample only'
+  if (kind === 'event') return 'Played list'
+  return 'Completeness unverified'
 }
 
 const tcgOptions = GAME_KEYS.map(k => ({ key: k, label: GAME_LABELS[k] }))
@@ -114,8 +107,18 @@ const importing = ref(null)
 const expanded = ref(null)
 const metaDecks = ref([])
 const loading = ref(true)
-const source = ref('live')
-const lastUpdated = ref(null)
+const source = ref('loading')
+const generatedAt = ref(null)
+const stale = ref(false)
+const sourceNote = computed(() => {
+  if (source.value === 'loading') return 'Checking the latest published snapshot.'
+  if (source.value === 'examples') return 'No published tournament snapshot is available here. The lists below are not current meta rankings.'
+  const day = generatedAt.value && new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium', timeZone: 'UTC',
+  }).format(new Date(generatedAt.value))
+  const date = day ? `Snapshot generated ${day} (UTC).` : 'Snapshot date unavailable.'
+  return `${source.value === 'cached' ? 'Showing a saved copy.' : 'Published tournament snapshot.'} ${date}${stale.value ? ' This snapshot is over two days old.' : ''}`
+})
 const activeGame = ref('pokemon')
 
 let switchSeq = 0
@@ -123,26 +126,18 @@ async function switchGame(game) {
   activeGame.value = game
   loading.value = true
   metaDecks.value = []
+  source.value = 'loading'
+  generatedAt.value = null
+  stale.value = false
+  expanded.value = null
   const seq = ++switchSeq // rapid tab clicks: only the latest fetch may land
-  try {
-    const decks = await fetchLiveMetaDecks(game)
-    if (seq !== switchSeq) return
-    if (decks?.length) {
-      metaDecks.value = decks
-      source.value = 'live'
-      const cached = JSON.parse(localStorage.getItem('rarebox_meta_decks_cache_' + game))
-      if (cached?.timestamp) lastUpdated.value = new Date(cached.timestamp)
-    } else {
-      throw new Error('No decks')
-    }
-  } catch {
-    if (seq !== switchSeq) return
-    // Never leave the grid blank — fall back to the bundled deck lists.
-    metaDecks.value = getFallbackDecks(game) || []
-    source.value = 'fallback'
-    lastUpdated.value = null
-  }
-  if (seq === switchSeq) loading.value = false
+  const result = await fetchLiveMetaDecks(game).catch(() => getMetaExamples(game))
+  if (seq !== switchSeq) return
+  metaDecks.value = result.decks
+  source.value = result.source
+  generatedAt.value = result.generatedAt
+  stale.value = result.stale
+  loading.value = false
 }
 
 onMounted(async () => {
@@ -173,7 +168,7 @@ async function importDeck(metaDeck) {
 
 .meta-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -195,7 +190,7 @@ async function importDeck(metaDeck) {
   gap: 8px;
 }
 .meta-card-header h3 { font-size: 16px; font-weight: 700; }
-.meta-card-badges { display: flex; gap: 4px; align-items: center; }
+.meta-card-badges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 
 .meta-card-desc {
   font-size: 13px;
@@ -207,7 +202,7 @@ async function importDeck(metaDeck) {
 .meta-preview-img { width: 30px; height: 42px; object-fit: contain; border-radius: 2px; }
 .meta-preview-more { font-size: 11px; color: var(--text-muted); margin-left: 4px; }
 
-.meta-card-actions { display: flex; gap: 8px; }
+.meta-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Expanded card list */
 .meta-card-list {

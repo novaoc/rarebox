@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-"""Build public/meta-decks/{game}.json — live meta decks from all 6 TCG sources.
+"""Build public/meta-decks/{game}.json — tournament snapshots from six TCG sources.
 
 Formerly the /api/meta-decks serverless function; the app is local-only, so
 this now runs in CI (daily GitHub Action) and ships its output as static
-assets. The client merges them with its built-in fallback decks.
+assets. The client labels bundled examples separately from published snapshots.
 
     python3 scripts/build_meta_decks.py [game ...]
 """
@@ -17,6 +17,7 @@ import time
 import threading
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
 from functools import lru_cache
 
 import httpx
@@ -281,6 +282,7 @@ def scrape_pokemon() -> list[dict]:
             resolved_decks.append({
                 "name": deck["name"],
                 "archetype": deck["archetype"],
+                "listKind": "core",
                 "description": f"{deck['share']} meta share \u00b7 {deck['points']:,} CP",
                 "meta": {
                     "rank": deck["rank"],
@@ -986,7 +988,8 @@ def main() -> int:
         decks = [d for d in decks if d.get("cards")]
         if decks:
             (out_dir / f"{game}.json").write_text(
-                json.dumps({"decks": decks}, separators=(",", ":"))
+                json.dumps({"generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"), "decks": decks},
+                           separators=(",", ":"))
             )
             print(f"{game}: wrote {len(decks)} decks")
         else:
