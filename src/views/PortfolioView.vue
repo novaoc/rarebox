@@ -596,6 +596,7 @@ import { getCard, getMarketPrice, getRefreshMarketPrice, formatVariantLabel } fr
 import { fetchPrice } from '../services/priceServer'
 import { itemHistoryRef } from '../services/priceHistory'
 import { getPrice as getTcgPrice } from '../services/priceFeedService'
+import { createRawCardRefresh } from '../services/rawCardQuotes'
 import {
   buildGradedPcQuery,
   pcGradeForItem,
@@ -1326,6 +1327,7 @@ async function refreshPrices() {
   )
   let updated = 0
   const REFRESH_CONCURRENCY = 4
+  const rawCardRefresh = createRawCardRefresh()
 
   try {
     await Promise.allSettled([
@@ -1401,8 +1403,17 @@ async function refreshPrices() {
           // no_graded_data / offline / timeout — never raw fallback
         }
       }),
-      // Non-Pokémon raw cards + sealed — priceFeedService routes per game
+      // Only sealed SKUs use name search. Never use it as a raw card fallback.
       mapPool(otherTcgRawItems, REFRESH_CONCURRENCY, async item => {
+        if (item.type === 'card') {
+          const updates = await rawCardRefresh(item)
+          if (updates) {
+            store.updateItem(shelfId, item.id, updates)
+            updated++
+          }
+          return
+        }
+        if (item.type !== 'sealed') return
         const name = item.name || item.cardData?.name
         if (!name) return
         // Sealed names are often just the SKU ("Collector Booster Box") —
@@ -1414,10 +1425,7 @@ async function refreshPrices() {
         try {
           const price = await getTcgPrice(query, item.game)
           if (typeof price === 'number' && Number.isFinite(price)) {
-            const updates = item.type === 'card'
-              ? { currentMarketPrice: price, lastPriceUpdate: new Date().toISOString() }
-              : { currentValue: price, lastPriceUpdate: new Date().toISOString() }
-            store.updateItem(shelfId, item.id, updates)
+            store.updateItem(shelfId, item.id, { currentValue: price, lastPriceUpdate: new Date().toISOString() })
             updated++
           }
         } catch {}

@@ -391,7 +391,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
 import { getCard, getMarketPrice, getRefreshMarketPrice, getSets } from '../services/pokemonApi'
-import { getPrice as getTcgPrice } from '../services/priceFeedService'
+import { createRawCardRefresh } from '../services/rawCardQuotes'
 import { checkAlerts, notifyTriggered } from '../utils/alerts'
 import { refreshUpdates } from '../utils/refreshHeal'
 // Online failures hide the card; offline failures are handled globally by
@@ -805,13 +805,12 @@ async function refreshAllPrices() {
     await new Promise(r => setTimeout(r, 500)) // 500ms between tcgdex requests
   }
 
-  // Non-Pokemon TCG cards — PriceCharting by product name
+  // Non-Pokémon card refresh must identify the actual printing, not just a name.
+  const rawCardRefresh = createRawCardRefresh()
   for (const item of otherTcgCards) {
     try {
-      const query = item.cardData?.name || item.name
-      if (!query) continue
-      const price = await getTcgPrice(query, item.game)
-      if (price != null) store.updateItem(item.portfolioId, item.id, { currentMarketPrice: price, lastPriceUpdate: new Date().toISOString() })
+      const updates = await rawCardRefresh(item)
+      if (updates) store.updateItem(item.portfolioId, item.id, updates)
     } catch (e) {
       console.warn(`Failed to refresh ${item.game} card "${item.cardData?.name}":`, e.message)
     }
