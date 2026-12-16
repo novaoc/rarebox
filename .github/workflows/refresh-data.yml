@@ -13,6 +13,13 @@
 name: Refresh data assets
 
 on:
+  # Changes to a price builder should produce its assets right away, rather
+  # than waiting for the next cron. Generated JSON is intentionally excluded.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/refresh-data.yml'
+      - 'scripts/build_*_prices.py'
   schedule:
     - cron: "0 21 * * *"
     - cron: "0 23 * * *"
