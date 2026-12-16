@@ -141,9 +141,7 @@
 <script setup>
 import { ref, computed, nextTick, onMounted } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
-import { getMarketPrice, getSets } from '../services/pokemonApi'
-import { searchEnglishCatalog } from '../services/englishPokemonCatalog.js'
-import { getEnPriceMap, enrichPokemonCard } from '../services/tcg/enPrices'
+import { parseDeckList, deckEntryKey, lookupCard, importQuote } from '../utils/bulkDeck.js'
 
 const props = defineProps({
   portfolioId: { type: String, required: true }
@@ -175,98 +173,6 @@ const totalValue = computed(() =>
 
 onMounted(() => nextTick(() => textareaRef.value?.focus()))
 
-// ── Deck list parser ──────────────────────────────────────────────────────────
-// Handles PTCGL format: "4 Charizard ex OBF 125"
-// Also handles lines like "Pokémon: 12", "Trainer: 28", etc. (section headers — skip)
-// Energy lines like "4 Basic {R} Energy SVE 2" are parsed the same way
-function parseDeckList(text) {
-  const entries = []
-  const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
-
-  for (const line of lines) {
-    // Skip section headers (e.g. "Pokémon: 12", "Trainer:", "Energy:")
-    if (/^(Pokémon|Pokemon|Trainer|Energy|Total\s*Cards?)[\s:]/i.test(line)) continue
-    if (/^\*/.test(line)) continue // skip comment lines
-
-    // Match: QTY NAME SETCODE NUMBER
-    // Set codes are 2-3 uppercase letters+digits (e.g. OBF, SVI, PAL, SVP, PR-SW)
-    const m = line.match(/^(\d+)\s+(.+?)\s+([A-Z]{1,3}(?:-[A-Z]{1,3})?(?:[A-Z0-9]+)?)\s+(\d+[A-Z]?)$/)
-    if (m) {
-      entries.push({
-        qty: parseInt(m[1], 10),
-        name: m[2].trim(),
-        setCode: m[3].trim(),
-        number: m[4].trim(),
-        raw: line
-      })
-    }
-    // Try fallback: "QTY NAME" with no set info (just add by name)
-    else {
-      const m2 = line.match(/^(\d+)\s+(.+)$/)
-      if (m2) {
-        entries.push({
-          qty: parseInt(m2[1], 10),
-          name: m2[2].trim(),
-          setCode: null,
-          number: null,
-          raw: line
-        })
-      }
-    }
-  }
-  return entries
-}
-
-async function lookupCard(entry) {
-  const BASE = 'https://api.pokemontcg.io/v2/cards'
-  const cache = window.__rarebox_lookup_cache__ || (window.__rarebox_lookup_cache__ = new Map())
-
-  let q
-  if (entry.setCode && entry.number) {
-    // Normalize set code to lowercase for the API
-    q = `set.id:${entry.setCode.toLowerCase()} number:${entry.number}`
-  } else {
-    q = `name:"${entry.name}"`
-  }
-
-  if (cache.has(q)) return cache.get(q)
-
-  try {
-    let filters = { pageSize: 1, exactName: true }
-    let query = entry.name
-    if (entry.setCode && entry.number) {
-      const code = entry.setCode.toLowerCase()
-      const sets = await getSets()
-      const setIds = sets.some(s => s.id === code) ? [code]
-        : sets.filter(s => s.ptcgoCode?.toLowerCase() === code).map(s => s.id)
-      // Shared set codes (e.g. Classic Collection) need the printed name too.
-      if (!setIds.length) throw new Error('unknown set code')
-      filters = { pageSize: 1, setIds, number: entry.number, exactName: setIds.length > 1 }
-      if (setIds.length === 1) query = ''
-    }
-    const card = (await searchEnglishCatalog(query, filters)).data[0]
-    if (card) {
-      cache.set(q, card)
-      return card
-    }
-  } catch { /* legacy fallback while still available */ }
-
-  try {
-    const res = await fetch(`${BASE}?q=${encodeURIComponent(q)}&pageSize=1`, { signal: AbortSignal.timeout(15000) })
-    if (!res.ok) return null
-    const data = await res.json()
-    const card = data.data?.[0] || null
-    // me2pt5+ cards arrive URL-only — fill from the shared EN fallback
-    // BEFORE caching so getMarketPrice (and the import) sees the price.
-    // Strict no-op for live-priced cards and other games' lookups.
-    if (card) enrichPokemonCard(card, await getEnPriceMap())
-    cache.set(q, card)
-    return card
-  } catch {
-    return null
-  }
-}
-
 // A run token so that going Back (or re-triggering the lookup) cancels the
 // old loop — otherwise it keeps fetching, pushes duplicate rows, and yanks
 // the user back to the preview when it finally finishes.
@@ -290,7 +196,7 @@ async function startLookup() {
   // Deduplicate by key, merge quantities
   const deduped = new Map()
   for (const e of entries) {
-    const key = e.setCode && e.number ? `${e.setCode}-${e.number}` : e.name
+    const key = deckEntryKey(e)
     if (deduped.has(key)) {
       deduped.get(key).qty += e.qty
     } else {
@@ -307,7 +213,7 @@ async function startLookup() {
     resolvedCount.value++
 
     if (card) {
-      const priceResult = getMarketPrice(card)
+      const priceResult = importQuote(card)
       resolved.value.push({
         qty: entry.qty,
         rawName: entry.name,
@@ -354,6 +260,7 @@ function doImport() {
       quantity: r.qty,
       purchasePrice,
       currentMarketPrice: market,
+      lastPriceUpdate: market == null ? null : r.card._priceStamp,
       priceVariant: r.variant || null,
       purchaseDate: today,
     })

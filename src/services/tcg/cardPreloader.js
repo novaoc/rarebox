@@ -109,7 +109,9 @@ function fillPokemonEnFallbackPrices() {
   _enFillPromise = (async () => {
     try {
       const asset = await getCurrentEnAsset()
-      if (!asset || localStorage.getItem(EN_FILL_KEY) === asset.stamp) return 0
+      if (!asset) return 0
+      const revision = `${asset.stamp}:${asset.variantRevision ?? 1}`
+      if (localStorage.getItem(EN_FILL_KEY) === revision) return 0
       const rows = await getGameCards('pokemon')
       if (!rows.length) return 0
       let changed = 0
@@ -118,7 +120,7 @@ function fillPokemonEnFallbackPrices() {
         if (next != null && next !== r.price) { r.price = next; changed++ }
       }
       if (changed) await saveGameCards('pokemon', rows)
-      localStorage.setItem(EN_FILL_KEY, asset.stamp)
+      localStorage.setItem(EN_FILL_KEY, revision)
       return changed
     } finally {
       _enFillPromise = null
@@ -178,6 +180,7 @@ async function fetchMtg(onProgress) {
       id: c.id,
       name: c.name,
       set: c.set_name || '',
+      setId: c.set,
       number: c.collector_number || '',
       image: img?.small || '',
       price: num(c.prices?.usd) || num(c.prices?.usd_foil),
@@ -197,29 +200,32 @@ async function fetchLorcana(onProgress) {
 
   const setsData = await fetchJson('https://api.lorcast.com/v0/sets')
   const sets = setsData.results || setsData || []
+  if (!Array.isArray(sets) || !sets.length) throw new Error('lorcana_catalog_empty')
 
   onProgress({ game: 'lorcana', phase: `${sets.length} sets found…`, loaded: 0, total: sets.length })
 
   const allCards = []
   for (let i = 0; i < sets.length; i++) {
     const s = sets[i]
-    try {
-      const d = await fetchJson(`https://api.lorcast.com/v0/sets/${s.code || s.id}/cards`)
-      const cards = d.results || d || []
-      for (const c of cards) {
-        const set_name = c.set_name || s.name || ''
-        const name = c.version ? `${c.name} — ${c.version}` : c.name
-        allCards.push({
-          id: c.id || `${set_name}-${c.number}`,
-          name,
-          set: set_name,
-          number: c.collector_number || c.number || '',
-          image: c.image_uris?.small || c.image || '',
-          price: num(c.prices?.usd) || num(c.prices?.usd_foil) || num(c.tcgplayer?.prices?.holofoil?.market || c.tcgplayer?.prices?.normal?.market),
-          rarity: c.rarity || '',
-        })
-      }
-    } catch { /* skip failed sets */ }
+    const d = await fetchJson(`https://api.lorcast.com/v0/sets/${s.code || s.id}/cards`)
+    const cards = d.results || d || []
+    // saveGameCards replaces the whole cached game; an incomplete refresh
+    // must leave the previous offline catalog intact.
+    if (!Array.isArray(cards) || !cards.length) throw new Error('lorcana_set_empty')
+    for (const c of cards) {
+      const set_name = c.set_name || s.name || ''
+      const name = c.version ? `${c.name} — ${c.version}` : c.name
+      allCards.push({
+        id: c.id || `${set_name}-${c.number}`,
+        name,
+        set: set_name,
+        setId: s.code,
+        number: c.collector_number || c.number || '',
+        image: c.image_uris?.small || c.image || '',
+        price: num(c.prices?.usd) || num(c.prices?.usd_foil) || num(c.tcgplayer?.prices?.holofoil?.market || c.tcgplayer?.prices?.normal?.market),
+        rarity: c.rarity || '',
+      })
+    }
 
     onProgress({
       game: 'lorcana',
@@ -257,6 +263,7 @@ async function fetchOnePiece(onProgress) {
       id: (c.card_set_id ? (variant ? `${c.card_set_id}#${variant}` : c.card_set_id) : c.card_name),
       name: c.card_name || '',
       set: c.set_name || '',
+      setId: c.set_id,
       number: c.card_set_id || '',
       image: c.card_image || '',
       // TCGplayer-first: optcgapi's own prices lag badly on fast movers
@@ -385,6 +392,8 @@ async function fetchRiftbound(onProgress) {
           id: c.id,
           name: c.name,
           set: c.set || s.name,
+          setId: s.id,
+          tcgplayerId: c.tcgplayerId,
           number: c.number,
           image: c.image,
           price: c.price ?? null,

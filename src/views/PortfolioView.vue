@@ -441,7 +441,7 @@
 
         <div v-if="selectedItem.type === 'card' && selectedItem.cardId" class="panel-chart-section">
           <div class="section-title mb-3 px-mobile">Price History</div>
-          <PriceChart :cardId="selectedItem.cardId || ''" :cardRef="itemHistoryRef(selectedItem)" :currentPrice="selectedItem.currentMarketPrice" :height="220" />
+          <PriceChart :cardId="selectedItem.cardId || ''" :cardRef="itemHistoryRef(selectedItem)" :priceVariant="selectedItem.priceVariant || null" :currentPrice="selectedItem.currentMarketPrice" :height="220" />
         </div>
       </div>
     </transition>

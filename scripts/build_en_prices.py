@@ -67,6 +67,10 @@ VARIANT_KEYS = {
     "normal": "normal",
     "holofoil": "holofoil",
     "reverse holofoil": "reverseHolofoil",
+    # TCGCSV uses bare "1st Edition" and "Unlimited" for non-holo
+    # printings of the early Jungle/Fossil, Rocket, Gym and Neo sets.
+    "1st edition": "1stEditionNormal",
+    "unlimited": "unlimitedNormal",
     "1st edition normal": "1stEditionNormal",
     "1st edition holofoil": "1stEditionHolofoil",
     "unlimited normal": "unlimitedNormal",
@@ -75,6 +79,9 @@ VARIANT_KEYS = {
     "shadowless holofoil": "shadowlessHolofoil",
 }
 SCHEMA = 2
+# Same wire format, more complete printing coverage. Rebuild existing v2
+# assets even when the source stamp did not change after deploying this fix.
+VARIANT_REVISION = 2
 
 VARIANT_PRIORITY = [
     "holofoil",
@@ -83,6 +90,9 @@ VARIANT_PRIORITY = [
     "reverse holofoil",
     "normal",
     "1st edition normal",
+    "1st edition",
+    "unlimited normal",
+    "unlimited",
 ]
 
 # Explicit, hand-verified tcgcsv groupId → pokemontcg set id overrides for
@@ -169,12 +179,56 @@ def pick_variant_price(subtypes: dict):
     return None
 
 
+def resolve_set_owners(groups, history, by_ptcgo):
+    """One group per set: explicit beats history, which beats abbreviations.
+
+    BST is shared by EX Battle Stadium and Battle Styles. Sorting by group
+    ID and taking the first card number would attach a Blaziken to a
+    Victreebel. Never break an equal-priority tie by choosing a group.
+    """
+    candidates = {}
+    for g in groups:
+        gid = str(g["groupId"])
+        code = norm_code(g.get("abbreviation"))
+        for rank, sid in enumerate((EXPLICIT_GROUPS.get(gid), history.get(gid), by_ptcgo.get(code))):
+            if sid:
+                candidates.setdefault(sid, {}).setdefault(rank, set()).add(gid)
+                break
+    owners = {}
+    for sid, ranks in candidates.items():
+        best = ranks[min(ranks)]
+        if len(best) == 1:
+            owners[next(iter(best))] = sid
+    return owners
+
+
+def unique_products(set_id, products):
+    """Exclude ambiguous numbers; don't promote a variant if a base lacks a quote."""
+    candidates = {}
+    for product in products:
+        number = next((e["value"] for e in product.get("extendedData", [])
+                       if e.get("name") == "Number"), "")
+        if not number or not norm_number(number):
+            continue
+        key = card_key(set_id, number)
+        # Prefer an unqualified card to an identically numbered special
+        # printing. Keep unique-number Full Art and Secret Rare products.
+        name = product.get("name", "")
+        tagged = bool(re.search(r"(?:\((?!.*/)[^)]+\)|\[[^]]+\])\s*$", name))
+        candidates.setdefault(key, {}).setdefault(tagged, set()).add(product["productId"])
+    for key, choices in candidates.items():
+        best = choices.get(False) or choices[True]
+        if len(best) == 1:
+            yield key, next(iter(best))
+
+
 def main() -> int:
     stamp = fetch("https://tcgcsv.com/last-updated.txt").strip()
     if OUT.exists():
         try:
             asset = json.loads(OUT.read_text())
-            if asset.get("stamp") == stamp and asset.get("schema") == SCHEMA:
+            if (asset.get("stamp") == stamp and asset.get("schema") == SCHEMA
+                    and asset.get("variantRevision") == VARIANT_REVISION):
                 print(f"up to date ({stamp}), nothing to do")
                 return 0
         except (ValueError, OSError):
@@ -196,18 +250,10 @@ def main() -> int:
     covered: dict[str, int] = {}
     skipped = []
     failed = []
+    owners = resolve_set_owners(groups, hist, by_ptcgo)
     for g in sorted(groups, key=lambda g: g["groupId"]):
         gid = str(g["groupId"])
-        e_set = EXPLICIT_GROUPS.get(gid)
-        h_set = hist.get(gid)
-        p_set = by_ptcgo.get(norm_code(g.get("abbreviation")))
-        if h_set and p_set and h_set != p_set:
-            print(f"  mapping conflict {g.get('name')}: history={h_set} ptcgo={p_set} — using history",
-                  file=sys.stderr)
-        if e_set and (h_set or p_set) and e_set not in (h_set, p_set):
-            print(f"  explicit override {g.get('name')} (group {gid}): {e_set} "
-                  f"over history={h_set} ptcgo={p_set}", file=sys.stderr)
-        set_id = e_set or h_set or p_set
+        set_id = owners.get(gid)
         if not set_id:
             skipped.append(g.get("abbreviation") or g.get("name") or gid)
             continue
@@ -227,9 +273,9 @@ def main() -> int:
                 p = r.get("midPrice")
             cur = by_pid.setdefault(r["productId"], {})
             subtype = (r.get("subTypeName") or "Normal").strip().lower()
-            cur[subtype] = p
             key = VARIANT_KEYS.get(subtype)
             if key:
+                cur[subtype] = p
                 actual = {out: round(float(r[field]), 2) for out, field in
                           (("market", "marketPrice"), ("mid", "midPrice"))
                           if isinstance(r.get(field), (int, float))
@@ -237,32 +283,13 @@ def main() -> int:
                 if actual:
                     variants_by_pid.setdefault(r["productId"], {})[key] = actual
 
-        # Two passes: base products claim their Number first; parenthesized
-        # products fill only Numbers that have NO base product. This keeps
-        # same-number variants out ("Erika's Oddish (Poke Ball)") while
-        # including uniquely-numbered cards whose TCGplayer name happens to
-        # carry a parenthetical — "Unown V (Full Art) 177/195" is its own
-        # card, and the old skip-all rule left EVERY full-art/secret tail
-        # of every modern set unpriced (Silver Tempest: 46 cards).
-        base, variant = [], []
-        for p in prods:
-            number = next((e["value"] for e in p.get("extendedData", []) if e.get("name") == "Number"), "")
-            if not number:
-                continue  # sealed product, not a card
-            if re.search(r"\((?!.*/)[^)]+\)\s*$", p.get("name", "")):
-                variant.append((number, p))
-            else:
-                base.append((number, p))
-        for number, p in base + variant:
-            price = pick_variant_price(by_pid.get(p["productId"], {}))
-            if price is not None and price >= 0:
-                key = card_key(set_id, number)
-                if key not in prices:
-                    prices[key] = round(float(price), 2)
-                    exact = variants_by_pid.get(p["productId"])
-                    if exact:
-                        variants[key] = exact
-                    covered[set_id] = covered.get(set_id, 0) + 1
+        for key, pid in unique_products(set_id, prods):
+            price = pick_variant_price(by_pid.get(pid, {}))
+            exact = variants_by_pid.get(pid)
+            if (type(price) in (int, float) and math.isfinite(price) and price >= 0 and exact):
+                prices[key] = round(price, 2)
+                variants[key] = exact
+                covered[set_id] = covered.get(set_id, 0) + 1
         time.sleep(0.1)  # tcgcsv asks for ~10 req/s max
 
     print(f"{len(covered)} sets joined, {len(prices)} priced cards; "
@@ -285,7 +312,8 @@ def main() -> int:
     if bad:
         return 1
     pending = OUT.with_suffix(".json.tmp")
-    pending.write_text(json.dumps({"schema": SCHEMA, "stamp": stamp, "prices": prices, "variants": variants}, separators=(",", ":")))
+    pending.write_text(json.dumps({"schema": SCHEMA, "variantRevision": VARIANT_REVISION,
+                                   "stamp": stamp, "prices": prices, "variants": variants}, separators=(",", ":")))
     pending.replace(OUT)
     print(f"wrote {OUT.name}: {len(prices)} priced cards "
       f"({OUT.stat().st_size // 1024}KB, stamp {stamp})")

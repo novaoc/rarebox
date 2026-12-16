@@ -44,3 +44,23 @@ assert.equal(resolveHistoryKey({ ...onePiece, cardId: 'OP13-119#parallel' }), nu
 assert.equal(resolveHistoryKey({ ...onePiece, cardId: manga, lang: 'ja' }), null)
 assert.equal(await fetchPriceHistory({ ...onePiece, cardId: 'OP13-118#unknown' }), null)
 console.log('PASS One Piece chart uses the exact printing, never a different or base series')
+globalThis.fetch = async url => String(url).includes('/pokemon/base2.json')
+  ? { ok: true, json: async () => ({ cards: { '1': {
+      '1st edition': [[20802, 17]], '1st edition normal': [[20800, 16]],
+      'unlimited': [[20800, 8]], '1st edition holofoil': [[20800, 75]],
+    } } }) }
+  : { ok: false, status: 404 }
+const vintage = await fetchPriceHistory('base2-1')
+assert.deepEqual(vintage.variants['1stEditionNormal'].map(p => p.price), [16, 17])
+assert.deepEqual(vintage.variants.unlimitedNormal.map(p => p.price), [8])
+assert.deepEqual(vintage.variants['1stEditionHolofoil'].map(p => p.price), [75])
+console.log('PASS bare Pokémon edition labels resolve to the same exact spot and chart printing')
+assert.deepEqual(buildRecordedChartSeries(history, 'reverseHolofoil').series, [])
+const conflicts = buildRecordedChartSeries({ variants: { holofoil: [
+  { date:'2026-11-01', price:61.23 }, { date:'2026-11-01', price:1250 },
+  { date:'2026-11-02', price:62 }, { date:'2026-11-02', price:62 },
+  { date:'2026-11-03', price:64 },
+] } }, 'holofoil')
+assert.equal(conflicts.conflictDays, 1)
+assert.deepEqual(conflicts.series.map(p=>p.y), [62, 64])
+console.log('PASS unavailable printings and conflicting archive dates are not mispriced')

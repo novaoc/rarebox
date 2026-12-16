@@ -283,11 +283,13 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   function addItem(portfolioId, item) {
     const portfolio = portfolios.value.find(p => p.id === portfolioId)
     if (!portfolio) return null
+    const quote = finiteMoney(item.type === 'card' ? item.currentMarketPrice : item.currentValue)
     const newItem = {
       ...item,
       id: generateId(),
       addedAt: new Date().toISOString(),
-      lastPriceUpdate: new Date().toISOString()
+      // A purchase cost or an empty form is not an observed quote. $0 is.
+      lastPriceUpdate: quote == null ? null : (item.lastPriceUpdate ?? new Date().toISOString())
     }
     portfolio.items.push(newItem)
     persist()

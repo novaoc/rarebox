@@ -1,5 +1,5 @@
 import { assert, ok, read, runEval } from './lib.mjs'
-import { opNormalizeJapaneseCard, opNormalizeJapaneseSet, opPriceFor, opVariantSlug, ygoPriceFor, ygoSlug } from '../../src/services/tcg/providers.js'
+import { browseMarketPrice, opNormalizeJapaneseCard, opNormalizeJapaneseSet, opPriceFor, opVariantSlug, ygoPriceFor, ygoSlug } from '../../src/services/tcg/providers.js'
 
 runEval('provider price normalization semantics', () => {
   assert(opVariantSlug('Monkey.D.Luffy (SPR)') === 'sp', 'One Piece SPR variant should normalize to sp')
@@ -89,4 +89,68 @@ runEval('provider price normalization semantics', () => {
   }
 
   ok('OP/YGO fixture prices prefer exact variants and Riftbound source keeps no-inherit variant guard')
+})
+
+// Exercise the actual EN set-browse path, not just the scalar lookup.
+await runEval('One Piece browse: exact market or a labeled legacy guide', async () => {
+  const fetchBefore = globalThis.fetch
+  const rows = ['(118)', '(118) (Super Alternate Art)', '(118) (Red Super Alternate Art)', '(118) (Parallel)']
+    .map(label => ({ set_id: 'OP-13', card_set_id: 'OP13-118',
+      card_name: 'Monkey.D.Luffy ' + label, market_price: 998, inventory_price: 997 }))
+  const prices = { 'OP13-118|': 6.54, 'OP13-118|super-alternate-art': 2280.05,
+    'OP13-118|red-super-alternate-art': 4500, 'OP13-118|parallel': 0 }
+  const market = { ...prices }
+  delete market['OP13-118|red-super-alternate-art']
+  const now = new Date(Date.now() - 60000).toISOString()
+  const browse = async (tag, asset) => {
+    globalThis.fetch = async url => {
+      if (url === '/op-prices.json') return { ok: true, json: async () => asset }
+      if (url === 'https://optcgapi.com/api/allSetCards/') return { ok: true, json: async () => rows }
+      throw new Error('Unexpected URL: ' + url)
+    }
+    const { getProvider } = await import('../../src/services/tcg/providers.js?' + tag)
+    return getProvider('one-piece').getSetCards('OP-13')
+  }
+  try {
+    const [base, manga, red, parallel] = await browse('exact', { stamp: now, prices, market })
+    assert(base.price === 6.54 && base.id === 'OP13-118#118', 'leave the owned base ID unchanged')
+    assert(manga.price === 2280.05 && manga.id === 'OP13-118#super-alternate-art', 'match exact manga printing')
+    assert(manga.priceSource === 'market', 'surface a verified quote as market')
+    assert(manga.priceStamp === now && browseMarketPrice(manga) === 2280.05, 'preserve the source stamp when adding')
+    assert(browseMarketPrice({ ...manga, priceStamp: '2020-01-01' }) === null, 'recheck stale quotes before adding')
+    assert(red.price === null, 'unverified red manga must not inherit the price guide or inventory')
+    assert(parallel.price === 0, 'keep a legitimate zero')
+    const legacy = await browse('legacy', { stamp: now, prices })
+    assert(legacy[1].price === 2280.05 && legacy[1].priceSource === 'guide', 'label old price-guide rows')
+    assert(browseMarketPrice(legacy[1]) === null, 'a guide cannot seed a shelf valuation')
+    const stale = await browse('stale', { stamp: '2020-01-01', prices, market })
+    assert(stale.every(c => c.price === null), 'stale bundle must not be displayed as current')
+    const missing = await browse('missing', { stamp: now, prices: {} })
+    assert(missing.every(c => c.price === null), 'no number-only or inventory substitution on failure')
+    for (const [tag, asset, expected] of [
+      ['fresh', { stamp: now, prices: { 'OP13-118|': 0, 'OP13-118|parallel': 3 }, updated: { 'OP13-118|': now, 'OP13-118|parallel': now } }, 0],
+      ['stale', { stamp: now, prices: { 'OP13-118|': 7 }, updated: { 'OP13-118|': '2020-01-01' } }, null],
+      ['undated', { stamp: now, prices: { 'OP13-118|': 7 } }, null],
+      ['empty', { stamp: now, prices: {} }, null],
+    ]) {
+      let enFetch = false
+      globalThis.fetch = async url => {
+        if (url === '/op-jp-index.json') return { ok: true, json: async () => ({ cards: { 'OP-13': [
+          { id: 'jp:OP13-118', number: 'OP13-118', price: 997 },
+          { id: 'jp:OP13-118_p1', number: 'OP13-118', price: 997 },
+        ] } }) }
+        if (url === '/op-jp-prices.json') return { ok: true, json: async () => asset }
+        enFetch = true
+        throw new Error('Unexpected URL: ' + url)
+      }
+      const { getProvider } = await import('../../src/services/tcg/providers.js?jp-' + tag)
+      const [jp, jpAlt] = await getProvider('one-piece').getSetCards('OP-13', { lang: 'ja' })
+      assert(jp.price === expected && jp._lang === 'ja' && !enFetch, 'Japanese quotes must never use English or embedded prices')
+      assert(jpAlt.price === null, 'a pooled parallel price is not an exact quote')
+      assert(browseMarketPrice(jp) === null, 'Japanese guides are never market quotes')
+    }
+    ok('verified prices, legacy guides, missing data, stale and zero quotes, and original shelf IDs')
+  } finally {
+    globalThis.fetch = fetchBefore
+  }
 })

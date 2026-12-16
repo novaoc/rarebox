@@ -4,6 +4,8 @@ const evals = [
   'scripts/evals/security-runtime.mjs',
   ['python3', 'scripts/evals/meta-deck-resolver.py'],
   ['python3', 'scripts/test_build_en_prices.py'],
+  ['python3', 'scripts/test_build_name_index.py'],
+  ['python3', 'scripts/test_build_op_jp_prices.py'],
   'scripts/evals/provider-shape.mjs',
   'scripts/evals/provider-normalization.mjs',
   'scripts/evals/sealed-filter.mjs',
@@ -21,6 +23,7 @@ const evals = [
   'scripts/evals/en-extras.mjs',
   'scripts/evals/dataset-fallback.mjs',
   'scripts/evals/recorded-price-chart.mjs',
+  'scripts/evals/printing-routing.mjs',
   'scripts/evals/english-pokemon-catalog.mjs',
   ['python3', 'scripts/evals/pricecharting_full_grades.py'],
 ]

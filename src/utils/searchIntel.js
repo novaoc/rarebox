@@ -517,7 +517,7 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
       jobs.push(leg((async () => {
         const { getProvider } = await import('../services/tcg/providers.js')
         const all = await getProvider(s.game)?.getSetCards(s.setId) || []
-        return { kind: 'cards', cards: all.slice(0, fetchSize).map(c => ({ ...c, set: s.name, game: s.game })) }
+        return { kind: 'cards', cards: all.slice(0, fetchSize).map(c => ({ ...c, set: s.name, setId: s.setId, game: s.game })) }
       })().catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
     }
   }

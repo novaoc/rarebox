@@ -1,18 +1,26 @@
 import { recognizeCard, recognizeJapaneseName } from './ocrService'
 import { multiSearch, resolveCard } from '../services/tcg/multiSearch'
 import { getJapaneseCardDetail } from '../services/pokemonApi'
+import { quoteOpMarkets } from '../services/tcg/providers'
 import { getCachedCardById } from '../services/tcg/cardCache'
 import {
   identifyCard, CONFIDENT_DIST, CANDIDATE_DIST, RECALL_DIST,
   grayVec, nameVec, nccDot,
   NCC_ART_WEIGHT, NCC_NAME_WEIGHT, NCC_CONFIDENT, NCC_MARGIN, NCC_FLOOR,
 } from './scanMatch'
+import { searchHistoryRef } from './searchHistory'
 import { findCard } from './cardRectify'
 
 export interface ScannedCard {
   id: string
   name: string
   setName: string
+  setId?: string
+  rarity?: string
+  tcgplayerId?: string
+  _lang?: string
+  priceSource?: string
+  priceStamp?: string
   number: string
   image: string
   price: number | null
@@ -103,7 +111,7 @@ async function searchJapanese(queries: string[], cardNumber: string | null): Pro
         number: d.number || b.localId || '',
         image: d.images?.small || '',
         price: d.tcgplayer?.prices?.normal?.market ?? null,
-        game: 'pokemon',
+        game: 'pokemon', _lang: 'ja', setId: d.set?.id, rarity: d.rarity,
       } as ScannedCard
     } catch {
       return null
@@ -122,21 +130,29 @@ async function resolveMatch(m: { id: string, game: string, lang: string }): Prom
       return {
         id: d.id, name: d.name, setName: d.set?.name || '', number: d.number || '',
         image: d.images?.small || '', price: d.tcgplayer?.prices?.normal?.market ?? null,
-        game: 'pokemon',
+        game: 'pokemon', _lang: 'ja', setId: d.set?.id, rarity: d.rarity,
       }
     }
-    const cached: any = getCachedCardById(m.game, m.id)
-    if (cached) {
-      return {
-        id: cached.id, name: cached.name, setName: cached.set || '', number: cached.number || '',
-        image: cached.image || '', price: cached.price ?? null, game: m.game,
+    // Do not flatten away the printing, set, language or product identity
+    // when a card comes from the on-device cache or a live resolver.
+    let r: any = getCachedCardById(m.game, m.id)
+    if (r && m.game === 'one-piece') {
+      // Older catalogs lack setId. Only repair it from an unambiguous match;
+      // never let a cached inventory price follow a card into the shelf.
+      if (!r.setId && m.lang !== 'ja') {
+        const resolved = await resolveCard(m.id, m.game)
+        if (resolved?.name === r.name && resolved?.set === r.set) r = resolved
       }
+      r = (await quoteOpMarkets([{ ...r, _lang: r._lang || m.lang }]))[0]
     }
-    const r: any = await resolveCard(m.id, m.game)
+    if (!r) r = await resolveCard(m.id, m.game)
     if (!r) return null
+    const ref = searchHistoryRef(r)!
     return {
-      id: r.id, name: r.name, setName: r.set || r.setName || '', number: r.number || '',
+      id: r.id, name: r.name, setName: ref.setName || '', number: r.number || '',
       image: r.image || '', price: r.price ?? null, game: m.game,
+      setId: ref.setId, tcgplayerId: ref.tcgplayerId, rarity: r.rarity,
+      _lang: ref.lang || m.lang, priceStamp: r.priceStamp, priceSource: r.priceSource,
     }
   } catch (e) {
     console.warn('[scan] resolveMatch failed for', m.id, e)

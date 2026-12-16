@@ -60,6 +60,7 @@
       </div>
       <p class="text-muted mt-2" style="font-size:11px">
         {{ historySource }}. Historical references, not individual sales.
+        <template v-if="conflictDays"> Dates with conflicting prices are omitted.</template>
       </p>
     </div>
   </div>
@@ -74,6 +75,7 @@ const props = defineProps({
   cardId: { type: String, default: '' },
   // Full card reference for non-Pokémon games / JP: { game, setId, setName, number, cardId, lang, tcgplayerId }
   cardRef: { type: Object, default: null },
+  priceVariant: { type: String, default: null },
   currentPrice: { type: Number, default: null },
   height: { type: Number, default: 280 },
   compact: { type: Boolean, default: false }
@@ -83,6 +85,7 @@ const loading = ref(true)
 const noData = ref(false)
 const rawHistory = ref(null)
 const chartSeries = ref([])
+const conflictDays = ref(0)
 const availableVariants = ref([])
 const selectedVariant = ref(null)
 const activeRange = ref('7d')
@@ -207,20 +210,30 @@ const priceStats = computed(() => {
   return { current, high, low, change, changePct, date, hasChange: prices.length > 1 }
 })
 
+let requestId = 0
 async function load() {
+  const id = ++requestId
   loading.value = true
   noData.value = false
+  rawHistory.value = null
+  chartSeries.value = []
+  availableVariants.value = []
+  selectedVariant.value = props.priceVariant || null
   try {
-    rawHistory.value = await fetchPriceHistory(props.cardRef || props.cardId)
-    if (rawHistory.value) {
-      availableVariants.value = Object.keys(rawHistory.value.variants)
-      selectedVariant.value = selectedVariant.value || availableVariants.value[0]
+    const history = await fetchPriceHistory(props.cardRef || props.cardId)
+    if (id !== requestId) return
+    rawHistory.value = history
+    availableVariants.value = Object.keys(history?.variants || {})
+    // Never substitute another finish when the saved printing is absent.
+    if (selectedVariant.value && !availableVariants.value.includes(selectedVariant.value)) {
+      noData.value = true
+      return
     }
     buildSeries()
-  } catch (e) {
-    noData.value = true
+  } catch {
+    if (id === requestId) noData.value = true
   } finally {
-    loading.value = false
+    if (id === requestId) loading.value = false
   }
 }
 
@@ -230,6 +243,7 @@ function buildSeries() {
     noData.value = true
     return
   }
+  conflictDays.value = result.conflictDays || 0
   const allSeries = Array.isArray(result) ? result : result.series
   selectedVariant.value = result.key || selectedVariant.value
   availableVariants.value = result.availableVariants || availableVariants.value
@@ -240,6 +254,7 @@ function setRange(range) {
   activeRange.value = range
   const result = buildRecordedChartSeries(rawHistory.value, selectedVariant.value)
   if (!result) return
+  conflictDays.value = result.conflictDays || 0
   const allSeries = Array.isArray(result) ? result : result.series
   applyRange(allSeries)
 }
@@ -291,12 +306,14 @@ function applyRange(allSeries) {
   }
 }
 
-watch(() => [props.cardId, props.cardRef], load, { immediate: false })
+// Shelf detail builds a fresh ref object on every render.
+watch(() => JSON.stringify([props.cardId, props.cardRef, props.priceVariant]), load)
 onMounted(() => {
   load()
   window.addEventListener('rarebox-theme', applyTheme)
 })
 onBeforeUnmount(() => {
+  ++requestId
   window.removeEventListener('rarebox-theme', applyTheme)
 })
 </script>

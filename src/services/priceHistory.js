@@ -32,8 +32,14 @@ function slugify(s) {
 }
 
 // "reverse holofoil" → "reverseHolofoil" (legacy tcgdex/app variant keys)
-function camelKey(sub) {
-  const parts = String(sub || 'normal').toLowerCase().split(/\s+/)
+function camelKey(sub, game) {
+  const normalized = String(sub || 'normal').trim().toLowerCase()
+  // Match the EN spot feed's exact names for vintage non-holo printings.
+  if (game === 'pokemon') {
+    if (normalized === '1st edition') return '1stEditionNormal'
+    if (normalized === 'unlimited') return 'unlimitedNormal'
+  }
+  const parts = (normalized || 'normal').split(/\s+/)
   return parts[0] + parts.slice(1).map(w => w[0].toUpperCase() + w.slice(1)).join('')
 }
 
@@ -190,8 +196,11 @@ export async function fetchPriceHistory(ref) {
   const card = setFile && !setFile.__miss ? setFile.cards?.[k.cardKey] : null
   if (card) {
     for (const [sub, pts] of Object.entries(card)) {
-      const key = camelKey(sub)
-      variants[key] = pts.map(([d, p]) => ({ date: dayToDate(d), price: p }))
+      const key = camelKey(sub, k.game)
+      // A source may use either an old or explicit label on different dates.
+      // Retain both histories when they normalize to the same printing.
+      const points = pts.map(([d, p]) => ({ date: dayToDate(d), price: p }))
+      variants[key] = (variants[key] || []).concat(points).sort((a, b) => a.date.localeCompare(b.date))
       if (pts.length) sources[key] = 'rarebox'
     }
   }
@@ -226,7 +235,22 @@ export async function fetchPriceHistory(ref) {
 
 /** The public history chart uses recorded points only, without shelf values. */
 export function buildRecordedChartSeries(historyData, variantKey = null) {
-  return buildChartSeries(historyData, null, variantKey)
+  const availableVariants = Object.keys(historyData?.variants || {})
+  if (variantKey && !availableVariants.includes(variantKey)) {
+    return { series: [], key: variantKey, availableVariants, conflictDays: 0 }
+  }
+  const { series, key } = buildChartSeries(historyData, null, variantKey)
+  const observations = new Map()
+  const ambiguous = new Set()
+  for (const { x, y } of series) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || y < 0) continue
+    const day = Math.floor(x / 86_400_000) * 86_400_000
+    if (observations.has(day) && observations.get(day) !== y) ambiguous.add(day)
+    observations.set(day, y)
+  }
+  const safe = [...observations].filter(([day]) => !ambiguous.has(day))
+    .map(([x, y]) => ({ x, y })).sort((a, b) => a.x - b.x)
+  return { series: safe, key, availableVariants, conflictDays: ambiguous.size }
 }
 
 export function buildChartSeries(historyData, currentPrice, variantKey = null) {
@@ -271,8 +295,10 @@ const VARIANT_LABELS = {
   reverseHolofoil: 'Reverse Holo',
   foil: 'Foil',
   '1stEdition': '1st Edition',
+  '1stEditionNormal': '1st Edition (non-holo)',
   '1stEditionHolofoil': '1st Ed Holo',
   unlimited: 'Unlimited',
+  unlimitedNormal: 'Unlimited (non-holo)',
   unlimitedHolofoil: 'Unlimited Holo',
 }
 
