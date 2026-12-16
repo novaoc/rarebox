@@ -33,6 +33,9 @@ jobs:
       - name: Audit locked dependencies
         run: npm audit --audit-level=moderate
 
+      - name: Test price publication against a local Git remote
+        run: python3 scripts/test_refresh_data_assets.py
+
       - name: Run harness evals
         run: npm run eval:harness
 

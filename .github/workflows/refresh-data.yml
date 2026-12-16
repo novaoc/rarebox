@@ -1,26 +1,13 @@
-# Daily refresh of the static data assets the local-only app ships with:
-#   public/riftbound-prices.json — Riftbound TCGplayer prices (tcgcsv)
-#   public/jp-prices.json        — Japanese Pokémon TCGplayer prices (tcgcsv)
-#   public/en-prices.json        — English Pokémon TCGplayer fallback (tcgcsv)
-#   public/sealed-index/*.json   — sealed products per game w/ UPC + price (tcgcsv)
-#   public/meta-decks/*.json     — scraped meta decks per game
-# Japanese One Piece raw prices are paused; keep the old price file as an
-# archive, not a current quote. The Japanese card catalog is unaffected.
-# tcgcsv updates once a day around 20:00 UTC; we pull an hour after, with a
-# 23:00 retry in case tcgcsv ran late (the scripts' last-updated stamp check
-# makes the retry a no-op when the first run already synced). Commits land on
-# main, which triggers the normal Vercel static deploy — the app itself stays
-# local-only and just fetches these files as assets.
-
+# Build the live app's checked-in JSON assets from the latest main branch.
+# The resulting normal fast-forward push triggers the public Vercel deploy.
 name: Refresh data assets
 
 on:
-  # Changes to a price builder should produce its assets right away, rather
-  # than waiting for the next cron. Generated JSON is intentionally excluded.
   push:
     branches: [main]
     paths:
       - '.github/workflows/refresh-data.yml'
+      - 'scripts/refresh_data_assets.sh'
       - 'scripts/build_*_prices.py'
       - 'scripts/build_name_index.py'
   schedule:
@@ -33,75 +20,22 @@ permissions:
 
 concurrency:
   group: refresh-data
+  cancel-in-progress: false
 
 jobs:
   refresh:
-    # Forks inherit this file — don't run their copies against tcgcsv and the
-    # deck sites (the scripts identify themselves as Rarebox). To self-refresh
-    # a fork, change this guard AND the User-Agent in scripts/build_*_prices.py.
     if: github.repository == 'novaoc/rarebox'
     runs-on: ubuntu-latest
-    # The sealed index walks every group of every category (~1900 groups,
-    # rate-limited to tcgcsv's 10 req/s) — most of the budget is that walk.
-    timeout-minutes: 35
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: main
 
       - name: Install scraper deps
         run: |
           pip install httpx beautifulsoup4
           sudo apt-get update -q && (sudo apt-get install -y 7zip || sudo apt-get install -y p7zip-full)
 
-      - name: Riftbound prices
-        run: python3 scripts/build_riftbound_prices.py
-
-      - name: Japanese Pokémon prices
-        run: python3 scripts/build_jp_prices.py
-
-      - name: English Pokémon prices (TCGCSV)
-        id: en-prices
-        continue-on-error: true # keep the last EN asset; still publish other feeds
-        run: python3 scripts/build_en_prices.py
-
-      - name: English Pokémon extras (cards pokemontcg.io lacks entirely — ME promos etc.)
-        run: python3 scripts/build_en_extras.py
-        continue-on-error: true # supplement going stale beats blocking prices
-
-      - name: Japanese Pokémon search index
-        run: python3 scripts/build_jp_index.py
-
-      - name: One Piece TCGplayer prices
-        run: python3 scripts/build_op_prices.py
-
-      - name: Yu-Gi-Oh! TCGplayer prices
-        run: python3 scripts/build_ygo_prices.py
-
-      - name: Typo-rescue name index
-        run: python3 scripts/build_name_index.py
-        continue-on-error: true # rescue index going stale beats blocking prices
-
-      - name: Sealed product index
-        run: python3 scripts/build_sealed_index.py
-
-      - name: Meta decks
-        run: python3 scripts/build_meta_decks.py
-        continue-on-error: true # scrapers depend on third-party HTML; stale decks beat no deploy
-
-      - name: Commit if changed
-        run: |
-          git add public/riftbound-prices.json public/jp-prices.json public/en-prices.json public/en-extras.json public/jp-index.json public/op-prices.json public/ygo-prices.json public/name-index.json scripts/data/ygo_products.json public/sealed-index public/meta-decks
-          if git diff --cached --quiet; then
-            echo "no data changes"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: refresh price & meta-deck data assets"
-          git pull --rebase origin main
-          git push
-
-      - name: Report English price refresh failure
-        if: ${{ always() && steps.en-prices.outcome == 'failure' }}
-        run: |
-          echo "::error::English Pokémon prices did not refresh; the last good file was retained."
-          exit 1
+      - name: Build and publish price assets
+        run: bash scripts/refresh_data_assets.sh
