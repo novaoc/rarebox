@@ -55,7 +55,9 @@ class EnglishPricesTest(unittest.TestCase):
             else:
                 self.assertEqual(result, 0)
                 self.assertEqual(json.loads(output.read_text()), {
-                    "stamp": "new", "prices": {"me55-1": 15.0, "me55c-1": 0},
+                    "schema": 2, "stamp": "new", "prices": {"me55-1": 15.0, "me55c-1": 0},
+                    "variants": {"me55-1": {"normal": {"market": 15.0}},
+                                 "me55c-1": {"normal": {"market": 0}}},
                 })
 
     def test_static_pull_retains_both_30th_anniversary_sets(self):
