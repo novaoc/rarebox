@@ -24,6 +24,7 @@ Same tcgcsv etiquette as the other build scripts: CI-only, custom UA,
 """
 
 import json
+import math
 import re
 import sys
 import time
@@ -64,6 +65,15 @@ def variant_slug(name: str) -> str:
     return VARIANT_ALIASES.get(slug, slug)
 
 
+def tcg_rows(url):
+    data = json.loads(fetch(url))
+    rows = data["results"]
+    if (not data.get("success", True) or data.get("errors")
+            or not isinstance(rows, list) or data.get("totalItems", len(rows)) != len(rows)):
+        raise ValueError(f"incomplete TCGCSV response: {url}")
+    return rows
+
+
 def main() -> int:
     # To generate Japanese prices:
     # 1. Discover the correct JP_CATEGORY ID on tcgcsv.com
@@ -72,32 +82,42 @@ def main() -> int:
     stamp = fetch("https://tcgcsv.com/last-updated.txt").strip()
     if OUT.exists():
         try:
-            if json.loads(OUT.read_text()).get("stamp") == stamp:
+            old = json.loads(OUT.read_text())
+            if old.get("stamp") == stamp and old.get("market"):
                 print(f"up to date ({stamp}), nothing to do")
                 return 0
         except (ValueError, OSError):
             pass
 
-    groups = json.loads(fetch(f"{TCGCSV}/{OP_CATEGORY}/groups"))["results"]
+    groups = tcg_rows(f"{TCGCSV}/{OP_CATEGORY}/groups")
     print(f"{len(groups)} One Piece groups")
 
     prices: dict[str, float] = {}
     price_src: dict[str, tuple] = {}
+    # Browse prices may include listing-provider gap fills or a max across
+    # editions. Shelf updates can use only an unambiguous TCGplayer market.
+    if not groups:
+        print("no One Piece groups — keeping last snapshot", file=sys.stderr)
+        return 1
+    candidates = {}
     gaps: list = []
     for g in groups:
         try:
-            prods = json.loads(fetch(f"{TCGCSV}/{OP_CATEGORY}/{g['groupId']}/products"))["results"]
-            rows = json.loads(fetch(f"{TCGCSV}/{OP_CATEGORY}/{g['groupId']}/prices"))["results"]
+            prods = tcg_rows(f"{TCGCSV}/{OP_CATEGORY}/{g['groupId']}/products")
+            rows = tcg_rows(f"{TCGCSV}/{OP_CATEGORY}/{g['groupId']}/prices")
         except Exception as e:  # noqa: BLE001
-            print(f"  {g.get('abbreviation') or g['groupId']}: fetch failed ({e}) — skipping", file=sys.stderr)
-            continue
+            print(f"  {g.get('abbreviation') or g['groupId']}: fetch failed ({e}) — keeping last snapshot", file=sys.stderr)
+            return 1
 
         by_pid: dict[int, float] = {}
+        editions = {}
         for r in rows:
             # marketPrice ONLY — a lone $100k midPrice listing poisoned a key
             # in the first build; gap-fill covers products without market data
             p = r.get("marketPrice")
-            if p and p > 0:
+            pid = r["productId"]
+            editions[pid] = editions.get(pid, 0) + 1
+            if type(p) in (int, float) and math.isfinite(p) and p >= 0:
                 if r["productId"] not in by_pid or p > by_pid[r["productId"]]:
                     by_pid[r["productId"]] = round(p, 2)
 
@@ -109,7 +129,11 @@ def main() -> int:
             num_key = number.split("/")[0].strip().upper()
             price = by_pid.get(p["productId"])
             key = f"{num_key}|{variant_slug(p.get('name', ''))}"
-            if not price:
+            # Count even unpriced products. An absent market on a chase
+            # printing is not evidence that the other printing is the one.
+            unique = key not in candidates and editions.get(p["productId"]) == 1
+            candidates[key] = price if unique else None
+            if price is None:
                 gap_numbers.append((key, num_key))
                 continue
             # A card's HOME group (OP03-xxx priced inside the OP-03 group)
@@ -124,6 +148,11 @@ def main() -> int:
         if gap_numbers:
             gaps.append((g.get("name", ""), gap_numbers))
         time.sleep(0.1)
+
+    market = {k: v for k, v in candidates.items() if v is not None}
+    if not market:
+        print("no exact One Piece prices — keeping last snapshot", file=sys.stderr)
+        return 1
 
     # ── gap-fill: PriceCharting, one query per set that has unpriced cards ──
     filled = 0
@@ -147,7 +176,7 @@ def main() -> int:
                 val = float(str(raw).replace("$", "").replace(",", ""))
             except (TypeError, ValueError):
                 continue
-            if m and val > 0:
+            if m and math.isfinite(val) and val > 0:
                 n = m.group(1).upper()
                 # several printings can share a number — keep the higher
                 # (the chase printing is the one with the empty dump entry)
@@ -160,7 +189,9 @@ def main() -> int:
         time.sleep(0.25)
     print(f"gap-filled {filled} prices via PriceCharting")
 
-    OUT.write_text(json.dumps({"stamp": stamp, "prices": prices}, separators=(",", ":")))
+    pending = OUT.with_suffix(".json.tmp")
+    pending.write_text(json.dumps({"stamp": stamp, "prices": prices, "market": market}, separators=(",", ":")))
+    pending.replace(OUT)
     luffy = {k: v for k, v in prices.items() if k.startswith("OP05-060") or k.startswith("EB02-061")}
     print(f"wrote {len(prices)} prices → {OUT} ({OUT.stat().st_size // 1024}KB)")
     print(f"sanity (Luffy): {luffy}")

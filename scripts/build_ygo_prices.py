@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build public/ygo-prices.json — TCGplayer market prices for Yu-Gi-Oh!,
 keyed `{setSlug}|{SET_CODE}|{raritySlug}` (+ a `{setSlug}|{SET_CODE}` key
-when the code has exactly one rarity in that set — the common case).
+when the code resolves to exactly one product and edition). "market" is
+limited to exact rarity-qualified TCGplayer Market Price keys. Missing quotes
+and ambiguous printings are never filled with a median asking price.
 
 Why: the 2026-06-12 audit found YGOPRODeck's price fields structurally
 unusable — median 68.8% drift vs TCGplayer market, 72.8% of cards >25% off.
@@ -14,12 +16,13 @@ Request economy (tcgcsv asks ≤10k/day):
   daily ppmd.7z archive was withdrawn by tcgcsv in 2026-10, see below)
 - product metadata (Number/Rarity per productId — changes only when new
   sets release): cached in scripts/data/ygo_products.json, fetched only
-  for groups missing from the cache (first run ~1,100 requests, then ~0-2/day)
+  for missing/empty groups (including sets first cached before release)
 
     python3 scripts/build_ygo_prices.py
 """
 
 import json
+import math
 import re
 import sys
 import time
@@ -28,6 +31,8 @@ from pathlib import Path
 
 TCGCSV = "https://tcgcsv.com/tcgplayer"
 YGO_CATEGORY = 2
+MIN_MARKET_KEYS = 20_000  # verified mature catalog: approximately 30k
+MARKET_REVISION = 1
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "public" / "ygo-prices.json"
 PRODUCTS_CACHE = ROOT / "scripts" / "data" / "ygo_products.json"
@@ -57,9 +62,12 @@ def rarity_slug(s: str) -> str:
 
 def main() -> int:
     stamp = fetch("https://tcgcsv.com/last-updated.txt").decode().strip()
+    previous = {}
     if OUT.exists():
         try:
-            if json.loads(OUT.read_text()).get("stamp") == stamp:
+            previous = json.loads(OUT.read_text())
+            if (previous.get("stamp") == stamp and previous.get("market")
+                    and previous.get("marketRevision") == MARKET_REVISION):
                 print(f"up to date ({stamp}), nothing to do")
                 return 0
         except (ValueError, OSError):
@@ -75,14 +83,18 @@ def main() -> int:
             cache = json.loads(PRODUCTS_CACHE.read_text())
         except (ValueError, OSError):
             cache = {}
-    todo = [g for g in groups if str(g["groupId"]) not in cache]
+    failed = set()
+    # Pre-announced groups may have no numbered products on the first visit.
+    # Revisit them; an empty object is not a completed product map.
+    todo = [g for g in groups if not cache.get(str(g["groupId"]))]
     print(f"product metadata: {len(cache)} cached groups, fetching {len(todo)}")
     for g in todo:
         gid = str(g["groupId"])
         try:
             prods = json.loads(fetch(f"{TCGCSV}/{YGO_CATEGORY}/{gid}/products"))["results"]
         except Exception as e:  # noqa: BLE001
-            print(f"  group {gid}: {e} — skipping", file=sys.stderr)
+            failed.add(gid)
+            print(f"  group {gid}: {e} — product metadata unavailable", file=sys.stderr)
             continue
         m = {}
         for p in prods:
@@ -94,12 +106,9 @@ def main() -> int:
                     rar = e.get("value") or ""
             if num:
                 m[str(p["productId"])] = [num, rar]
-        cache[gid] = m
+        if m:
+            cache[gid] = m
         time.sleep(0.1)
-    if todo:
-        PRODUCTS_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        PRODUCTS_CACHE.write_text(json.dumps(cache, separators=(",", ":")))
-
     # ── prices: per-group JSON ──
     # tcgcsv withdrew the daily ppmd.7z archive in 2026-10 (403: "temporarily
     # removed... no workarounds"). Their guidance is to pull prices via the
@@ -111,16 +120,18 @@ def main() -> int:
         try:
             rows = json.loads(fetch(f"{TCGCSV}/{YGO_CATEGORY}/{gid}/prices"))["results"]
         except Exception as e:  # noqa: BLE001
-            print(f"  group {gid}: {e} — skipping prices", file=sys.stderr)
+            failed.add(str(gid))
+            print(f"  group {gid}: {e} — price pull failed", file=sys.stderr)
             continue
+        # The consumer has no edition selector for YGO yet. Even when
+        # just one row has market data, two rows are not interchangeable.
         for r in rows:
-            p = r.get("marketPrice")
-            if p and p > 0:
-                pid = str(r["productId"])
-                if pid not in by_pid or p > by_pid[pid]:
-                    by_pid[pid] = round(p, 2)
+            pid = str(r["productId"])
+            by_pid.setdefault(pid, []).append(r.get("marketPrice"))
         time.sleep(0.1)
-    print(f"{len(by_pid)} priced products")
+    if failed:
+        print(f"{len(failed)} incomplete YGO groups; keeping last snapshot", file=sys.stderr)
+        return 1
 
     # ── keys ──
     # The APP looks up by YGOPRODeck set names; tcgcsv groups use TCGplayer
@@ -148,29 +159,51 @@ def main() -> int:
         return hit if hit and hit != gslug else None
 
     gname = {str(g["groupId"]): slug(g["name"]) for g in groups}
-    prices = {}
-    code_rarities = {}
+    # Include even unpriced products in the ambiguity test. Otherwise a
+    # missing high-rarity printing could be "priced" as the regular one.
+    candidates = {}
     for gid, prods in cache.items():
         gslug = gname.get(gid)
         if not gslug:
             continue
         for pid, (num, rar) in prods.items():
-            price = by_pid.get(pid)
-            if not price:
+            if not num or num in {"N/A", "N/A.", "-"}:
                 continue
             rs = rarity_slug(rar)
-            prices[f"{gslug}|{num}|{rs}"] = price
-            code_rarities.setdefault(f"{gslug}|{num}", set()).add(rs)
-            al = alias_of(gslug)
-            if al:
-                prices.setdefault(f"{al}|{num}|{rs}", price)
-                code_rarities.setdefault(f"{al}|{num}", set()).add(rs)
-    # unambiguous code-level keys (single rarity for that code in that set)
-    for ck, rs in code_rarities.items():
-        if len(rs) == 1:
-            prices[ck] = prices[f"{ck}|{next(iter(rs))}"]
+            for name in (gslug, alias_of(gslug)):
+                if not name:
+                    continue
+                code = f"{name}|{num}"
+                candidates.setdefault(code, set()).add(pid)
+                if rs:
+                    candidates.setdefault(f"{code}|{rs}", set()).add(pid)
 
-    OUT.write_text(json.dumps({"stamp": stamp, "prices": prices}, separators=(",", ":")))
+    prices, market = {}, {}
+    for key, pids in candidates.items():
+        if len(pids) != 1:
+            continue
+        quotes = by_pid.get(next(iter(pids)), [])
+        if len(quotes) != 1:
+            continue
+        price = quotes[0]
+        if type(price) not in (int, float) or not math.isfinite(price) or price < 0:
+            continue
+        prices[key] = round(price, 2)
+        if key.count("|") == 2:
+            market[key] = prices[key]
+
+    old_market = previous.get("market") or {}
+    if (len(market) < MIN_MARKET_KEYS
+            or len(market.keys() & old_market.keys()) < 0.9 * len(old_market)):
+        print(f"YGO coverage dropped to {len(market)} exact keys; keeping last snapshot", file=sys.stderr)
+        return 1
+    if todo:
+        PRODUCTS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        PRODUCTS_CACHE.write_text(json.dumps(cache, separators=(",", ":")))
+    pending = OUT.with_suffix(".json.tmp")
+    pending.write_text(json.dumps({"stamp": stamp, "marketRevision": MARKET_REVISION,
+                                   "prices": prices, "market": market}, separators=(",", ":")))
+    pending.replace(OUT)
     s1 = prices.get("legend-of-blue-eyes-white-dragon|LOB-001|ultra-rare")
     s2 = prices.get("metal-raiders|MRD-060|ultra-rare") or prices.get("metal-raiders|MRD-060")
     print(f"wrote {len(prices)} keys → {OUT} ({OUT.stat().st_size // 1024}KB)")
