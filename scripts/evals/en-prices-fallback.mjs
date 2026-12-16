@@ -194,9 +194,17 @@ await runEval('EN fallback build script sanity', async () => {
   assert(src.includes('last-updated.txt'), 'script must keep the tcgcsv stamp gate (rate-respectful rebuilds)')
   assert(!/releaseDate.*cutoff|datetime\.now|date\.today\(\)\s*-/.test(src), 'mapping must not be a date-cutoff heuristic')
   const workflow = read('.github/workflows/refresh-data.yml')
-  assert(workflow.includes('build_en_prices.py'), 'refresh-data workflow must run the EN price build')
-  assert(workflow.includes('public/en-prices.json'), 'refresh-data workflow must commit the EN price asset')
-  ok('build script wired into refresh-data with grounded mapping + guards')
+  assert(/^\s*run:\s+bash scripts\/refresh_data_assets\.sh\s*$/m.test(workflow),
+    'refresh-data workflow must run the price publication helper')
+  const publisher = read('scripts/refresh_data_assets.sh')
+  assert(/^\s*if ! build build_en_prices; then\s*$/m.test(publisher) &&
+    /^\s*python3 "scripts\/\$builder\.py" \|\| status=\$\?\s*$/m.test(publisher),
+    'price publication helper must run the EN price builder')
+  const assets = publisher.match(/^assets=\(([^)]*)\)$/m)?.[1].trim().split(/\s+/) ?? []
+  assert(assets.includes('public/en-prices.json') &&
+    /^\s*git add -- "\$\{assets\[@\]\}"\s*$/m.test(publisher),
+    'price publication helper must stage the EN price asset for its commit')
+  ok('workflow delegates to publication helper, which builds and stages EN prices')
 })
 
 await runEval('pickPokemonPrice / extractPokemonPrice align with getMarketPrice priority', async () => {
