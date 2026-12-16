@@ -48,7 +48,7 @@ def pokemon_names():
         raise ValueError("English Pokémon set index incomplete")
     def names_for_set(sid):
         rows = fetch(f"{POKEMON_CATALOG}/sets/{sid}.json")
-        return [["pokemon", sid, c["number"], c["name"]]
+        return [["pokemon", sid, c["number"], c["name"], c.get("id")]
                 for c in rows if c.get("number") and c.get("name")]
 
     # Synthetic extras can duplicate a canonical card and the current
