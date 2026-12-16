@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Show Mode · Rarebox Case Rail</title>
+<script>try{const t=localStorage.getItem('rarebox_case_rail_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="./collector.css">
+<script src="./collector.js" defer></script>
+</head>
+<body data-view="show">
+<a href="#main" class="skip">Skip to content</a>
+<header><div class="bar">
+<a href="./index.html" class="mark"><span class="sticker" aria-hidden="true">RB</span> rarebox</a>
+<nav aria-label="Demo views">
+<a href="./collector.html" data-exit-show>Collection</a>
+<a href="./show.html" aria-current="page">Show Mode</a>
+<a href="./vendor.html">Vendor</a>
+</nav>
+<button type="button" id="theme" class="btn theme" aria-label="Toggle color theme">Theme</button>
+</div></header>
+<main id="main" class="wrap">
+<section class="hero" aria-labelledby="title">
+<div class="hero-fixed"><p class="eyebrow">Collector <span class="tag">Sample data</span></p><h1 id="title">Show Mode</h1>
+<p class="muted desc">Bring your wants. Check a table. Keep on walking.</p></div>
+<a class="btn" href="./collector.html" data-exit-show>← Back to collection</a>
+</section>
+<div class="show-layout">
+<section class="panel stack" aria-labelledby="lookup-title">
+<div><p class="eyebrow">At a table</p><h2 id="lookup-title">Check against your wants</h2></div>
+<p class="muted">Paste a demo QR payload, or use the sample below. No camera, network request or live booth lookup.</p>
+<form id="qr-form" class="form-stack">
+<label>Sample QR payload<input id="qr-input" type="text" placeholder="rarebox-demo:park-table" autocomplete="off"></label>
+<div class="actions"><button type="submit" class="btn primary">Check this table</button><button type="button" class="btn" id="sample-qr">Use sample table</button></div>
+</form>
+<p id="show-status" class="status" role="status"></p>
+<div id="match-results" class="stack" hidden>
+<div class="divider"></div>
+<div><p class="eyebrow">Park Table · demo snapshot</p><h3 id="match-heading">On your wants</h3></div>
+<label><span>Show matches only</span><input type="checkbox" id="matches-only" checked></label>
+<div id="match-list" class="match-list"></div>
+</div>
+</section>
+<aside class="panel show-meta stack">
+<div><span class="tag">Coming up</span><h2>December Card Show</h2><small id="show-zone"></small></div>
+<form class="form-stack" id="date-form">
+<label>Show date<input id="show-date" type="date" required></label>
+<button class="btn" type="submit">Save show date</button>
+</form>
+<p id="date-status" class="status" role="status"></p>
+<div class="divider"></div>
+<div><p class="eyebrow">On your list · private fixture</p><ul><li>Eevee · first print · EN</li><li>Ahri, Inquisitive · signature · EN</li></ul></div>
+</aside>
+</div>
+<p class="footer-note muted"><small>Case Rail review. Sample table and prices only. Show Mode never lists, reserves or sells your collection.</small></p>
+</main>
+</body></html>

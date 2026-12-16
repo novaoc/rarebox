@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Collection · Rarebox Case Rail</title>
+<script>try{const t=localStorage.getItem('rarebox_case_rail_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="./collector.css">
+<script src="./collector.js" defer></script>
+</head>
+<body data-view="collector">
+<a href="#main" class="skip">Skip to content</a>
+<header><div class="bar">
+<a href="./index.html" class="mark"><span class="sticker" aria-hidden="true">RB</span> rarebox</a>
+<nav aria-label="Demo views">
+<a href="./collector.html" aria-current="page">Collection</a>
+<a href="./show.html">Show Mode</a>
+<a href="./vendor.html">Vendor</a>
+</nav>
+<button type="button" id="theme" class="btn theme" aria-label="Toggle color theme">Theme</button>
+</div></header>
+<main id="main" class="wrap">
+<section class="hero" aria-labelledby="title">
+<div class="hero-fixed"><p class="eyebrow">Collector <span class="tag">Sample data</span></p><h1 id="title">My collection</h1>
+<p class="muted desc">See what you own, what it’s worth and what changed.</p></div>
+<button id="open-add" class="btn primary" type="button">+ Add cards</button>
+</section>
+<section class="panel summary" aria-label="Estimated collection value">
+<div class="number">
+<p class="caption muted">Estimated market value</p>
+<output id="collection-total" class="stat">—</output>
+<output id="collection-change" class="change">—</output>
+<p class="caption"><small id="price-coverage"></small><br><small>Sample prices for today’s holdings. Not purchase or sale history.</small></p>
+</div>
+<div>
+<svg id="trend-chart" class="trend-visual" role="img" aria-label="Illustrative collection value trend" viewBox="0 0 400 92" preserveAspectRatio="none">
+<path d="M0 18H400 M0 48H400 M0 78H400" stroke="currentColor" opacity=".17" stroke-dasharray="4 5"/>
+<polygon id="trend-fill" points="" fill="currentColor" opacity=".10"/>
+<polyline id="trend-line" points="" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+</svg>
+<div class="chart-axis"><span id="chart-start">30 days ago</span><span>Today</span></div>
+<div class="periods" role="group" aria-label="Chart time range">
+<button type="button" class="chip" data-range="7" aria-pressed="false">7D</button>
+<button type="button" class="chip" data-range="30" aria-pressed="true">30D</button>
+<button type="button" class="chip" data-range="90" aria-pressed="false">90D</button>
+</div>
+</div>
+</section>
+<div class="layout">
+<section aria-labelledby="holdings-title">
+<div class="section-title"><div><p class="eyebrow">Shelves</p><h2 id="holdings-title">Your cards</h2></div><span id="holdings-count" class="muted"></span></div>
+<div class="toolbar">
+<label>Find in collection<input id="filter-search" type="search" placeholder="Name, set or card no."></label>
+<label>Game<select id="filter-game"><option value="">All games</option><option>Pokémon</option><option>Riftbound</option><option>One Piece</option></select></label>
+<label>Sort<select id="sort-cards"><option value="recent">Recently added</option><option value="value">Market value</option><option value="name">Name A–Z</option></select></label>
+<label>View<select id="layout-view"><option value="grid">Grid</option><option value="list">List</option></select></label>
+</div>
+<p id="collection-status" class="status" role="status"></p>
+<div class="grid" id="holdings"></div>
+</section>
+<aside class="panel summary-side">
+<div class="rail-panel"><p class="eyebrow">At the show</p><h2>Take your list with you</h2><p class="muted">Check a table against your wants without moving cards out of your shelves.</p><a class="btn" href="./show.html">Open Show Mode</a></div>
+</aside>
+</div>
+<p class="footer-note muted"><small>Case Rail review. Prices and inventory are synthetic. These controls save to this browser’s demo only.</small></p>
+</main>
+<dialog id="add-dialog" aria-labelledby="add-title">
+<div class="dialog-top"><div><p class="eyebrow">Collection</p><h2 id="add-title">Add an exact printing</h2></div><button class="btn" type="button" data-close="add-dialog" aria-label="Close add-dialog">Close</button></div>
+<form id="add-form" class="form-stack">
+<label>Find a card<input id="catalog-search" type="search" placeholder="Try Eevee, Luffy or Ahri" autocomplete="off"></label>
+<label>Set, card number and printing<select id="printing-choice" required></select></label>
+<p id="printing-note" class="details-identity"></p>
+<div class="paired">
+<label>Quantity<input id="add-quantity" type="number" min="1" max="99" step="1" value="1" required></label>
+<label>You paid per copy (USD, optional)<input id="add-cost" type="number" min="0" max="100000" step=".01" inputmode="decimal" placeholder="Leave blank if unknown"></label>
+</div>
+<button class="btn primary" type="submit" id="confirm-add">Add to collection</button>
+</form>
+</dialog>
+<dialog id="detail-dialog" aria-labelledby="detail-title">
+<div class="dialog-top"><div><p class="eyebrow">Printing detail</p><h2 id="detail-title">Card</h2></div><button class="btn" type="button" data-close="detail-dialog" aria-label="Close detail-dialog">Close</button></div>
+<div class="stack" id="detail-content"></div>
+</dialog>
+</body></html>

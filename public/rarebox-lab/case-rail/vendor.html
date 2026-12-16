@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Vendor register · Rarebox concept</title>
+<script>try{var t=localStorage.getItem('rarebox_case_rail_theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>
+<style>
+:root{color-scheme:light;--page:#f2f6f5;--paper:#fcfefd;--ink:#17282a;--muted:#465c5d;--line:#cad8d4;--accent:#145d60;--on-accent:white;--signal:#dfece8;--warn:#9a3737;font:16px/1.48 system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--page:#101a1b;--paper:#182829;--ink:#edf8f5;--muted:#aabfba;--line:#3a5653;--accent:#a4e7d5;--on-accent:#102628;--signal:#233b3a;--warn:#ffaaaa}}
+:root[data-theme=dark]{color-scheme:dark;--page:#101a1b;--paper:#182829;--ink:#edf8f5;--muted:#aabfba;--line:#3a5653;--accent:#a4e7d5;--on-accent:#102628;--signal:#233b3a;--warn:#ffaaaa}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--page)}button,input{font:inherit}button,a,input{min-height:44px}button,a{touch-action:manipulation}a{color:var(--accent);text-underline-offset:4px}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}button{border:1px solid var(--line);border-radius:11px;padding:.54rem .85rem;background:var(--paper);color:var(--ink);font-weight:670;cursor:pointer}button:hover{border-color:var(--accent)}button[disabled]{opacity:.58;cursor:not-allowed}button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}button.quiet{background:transparent}.muted{color:var(--muted)}.tiny{font-size:.78rem}.cap{font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;font-weight:750}.money{font-variant-numeric:tabular-nums}.top{border-bottom:1px solid var(--line);background:var(--paper)}.head,.shell{max-width:78rem;margin:auto;padding:0 clamp(.8rem,4vw,2.5rem)}.head{min-height:4.05rem;display:flex;gap:.75rem;justify-content:space-between;align-items:center}.head div{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}.brand{display:inline-flex;gap:.5rem;align-items:center;color:var(--ink);font-size:1.08rem;text-decoration:none;font-weight:900}.mark{display:grid;place-items:center;width:31px;height:31px;background:#ffd23f;color:#141414;border:2px solid #141414;border-radius:7px;box-shadow:2px 2px #141414;transform:rotate(-5deg);font-size:.77rem;font-weight:900}.head .role{color:var(--muted);font-weight:700;display:grid;place-items:center;padding:.15rem .45rem}.event{display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;margin:1.8rem 0 .9rem}.event h1{font-size:clamp(1.7rem,5.1vw,3rem);line-height:1.02;letter-spacing:-.05em;margin:.23rem 0}.event p{margin:.4rem 0 0}.event a{align-self:flex-end;display:grid;place-items:center;text-align:center;font-weight:750}.strip{display:flex;flex-wrap:wrap;gap:.3rem 1rem;padding:.68rem 0 .93rem}.strip span{color:var(--muted);font-size:.91rem}.strip b{color:var(--ink);margin-left:.3rem}.tabs{display:flex;gap:.3rem;border-bottom:1px solid var(--line);margin-bottom:1rem}.tabs button{border-color:transparent;border-radius:9px 9px 0 0;color:var(--muted);background:transparent}.tabs button[aria-current=true]{border-bottom:3px solid var(--accent);color:var(--ink)}.work{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(17rem,1fr);gap:1rem;align-items:start}.panel{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:clamp(.85rem,2vw,1.25rem)}.panel h2{font-size:1.19rem;margin:0 0 .3rem;letter-spacing:-.015em}.panel p{margin:.35rem 0 .75rem}.row{display:flex;justify-content:space-between;gap:.7rem;align-items:center;padding:.85rem 0;border-top:1px solid var(--line)}.row>div{min-width:0}.row p{margin:0}.row .label{font-weight:750}.row .tags{font-size:.82rem;color:var(--muted)}.row:last-child{padding-bottom:0}.row button{flex-shrink:0}.badge{display:inline-block;color:var(--ink);background:var(--signal);border-radius:5px;padding:.09rem .3rem;font-size:.76rem;font-weight:700}.empty{padding:1rem 0 .1rem}.reserve-grid,.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}.reserve-grid{margin:.8rem 0}.form-grid .wide{grid-column:1/-1}.field{display:grid;gap:.2rem;font-weight:660;color:var(--ink);font-size:.85rem}.field input{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:.38rem .53rem;background:var(--page);color:var(--ink)}.deal{position:sticky;top:1rem}.deal .actions{margin-top:.92rem;display:flex;gap:.45rem;flex-wrap:wrap}.deal .primary{flex-grow:1}.summary{font-variant-numeric:tabular-nums;margin:.65rem 0;padding:.55rem 0 0;border-top:1px solid var(--line);display:grid;gap:.3rem}.summary div{display:flex;justify-content:space-between;gap:.45rem}.status{padding:0;margin:1rem 0;min-height:0;margin-bottom:.25rem;font-weight:700}.status:empty{display:none}.status[data-error=true]{color:var(--warn)}.status:not(:empty){background:var(--signal);padding:.5rem .65rem;border-radius:9px}.foot{margin:1rem 0 2rem;font-size:.84rem;color:var(--muted)}.receipts{list-style:none;margin:0;padding:0}.receipts li{border-top:1px solid var(--line);padding:.65rem 0}.receipts li:last-child{padding-bottom:0}.receipt-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.2rem .7rem}.receipt-meta span{color:var(--muted)}.receipt-meta b{overflow-wrap:anywhere}.receipt-link{display:inline-flex;align-items:center}.small-rail{display:flex;flex-wrap:wrap;gap:.5rem}.search{max-width:22rem;margin:.6rem 0 .7rem}.receipt-button{margin-top:.4rem}.log-card{max-width:46rem}
+@media(max-width:730px){.work{grid-template-columns:1fr}.deal{position:static}.event{margin-top:1.25rem}.top .head{gap:.2rem}.head .role{padding:0 .25rem}.strip{padding:.28rem 0 .65rem}}
+@media(max-width:470px){.event{display:block}.event a{display:inline-flex}.tabs button{flex:1 1 auto;padding:.4rem .4rem}.head div{gap:.25rem}.top button{padding:.44rem .5rem}.row button{padding:.48rem .55rem}.work .deal.active{position:sticky;bottom:0;z-index:1;box-shadow:0 -8px 20px #0002}.work .deal.editing{position:static;box-shadow:none}}
+@media(max-width:335px){.field{font-size:.76rem}.panel{padding:.65rem}.tiny-switch{font-size:.81rem}.event p{font-size:.84rem}.small-rail button{flex:auto}}
+</style></head><body>
+<header class="top"><div class="head"><div><a class="brand" href="index.html"><strong class="mark" aria-hidden="true">RB</strong>rarebox</a><span class="role cap">Vendor</span></div><div><a class="role tiny-switch" href="collector.html">Collector</a><button type="button" data-action="theme" class="quiet" aria-label="Toggle light and dark theme">Theme</button></div></div></header>
+<main class="shell">
+<header class="event"><div><span class="cap">Case Rail · demo</span><h1>December Card Show</h1><p class="muted">A sample register with local test data. No payments are taken.</p></div><a href="show.html">Try buyer matching ↗</a></header>
+<div class="strip" id="strip" aria-label="Show totals"></div>
+<nav class="tabs" aria-label="Event tools"><button type="button" data-tab="table">Table</button><button type="button" data-tab="stock">Stock</button><button type="button" data-tab="log">Log</button></nav>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div id="surface"></div>
+<p class="foot">Drafts and test receipts stay in this preview browser. Asking prices, costs and payments here are fictional.</p>
+</main>
+<script>
+'use strict';
+const KEY='rarebox_case_rail_demo_v1',THEME='rarebox_case_rail_theme',LOT='lot-ahri-origins-signature-en',LISTING='listing-ahri-origins-signature-en',FLOAT=4000;
+const USD=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const fmt=c=>Number.isInteger(c)?USD.format(c/100):'Unknown';
+const parse=v=>/^(?:\d+|\d*\.\d{1,2})$/.test(v)&&Number(v)<=100000?Math.round(Number(v)*100):null;
+const qty=(v,max=3)=>Number.isInteger(v)&&v>=0&&v<=max;
+const serial=()=>globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(16).slice(2);
+const $=s=>document.querySelector(s);
+const label='Ahri, Inquisitive',printing='Origins Signature · EN';
+const fallback=()=>({lots:[{id:LOT,quantity:3,costCents:1200}],stages:[],entries:[],draft:null});
+let tab='table',editing=false,query='',temporary=null,loadError=false;
+function snapshot(){
+ try {
+  const raw=localStorage.getItem(KEY); if(raw==null)return fallback();
+  const s=JSON.parse(raw);
+  if(!s||!Array.isArray(s.lots)||!Array.isArray(s.stages)||!Array.isArray(s.entries))throw new Error('Invalid state');
+  const l=s.lots.find(x=>x?.id===LOT), t=s.stages.find(x=>x?.id===LISTING);
+  if(!l||!qty(l.quantity)||!Number.isInteger(l.costCents)||l.costCents<0)throw new Error('Invalid test lot');
+  if(t&&(!qty(t.quantity,l.quantity)||t.lotId!==LOT||!Number.isInteger(t.askCents)||t.askCents<0))throw new Error('Invalid test listing');
+  if(!s.entries.every(e=>e&&['sale','reversal'].includes(e.kind)&&typeof e.id==='string'&&Number.isSafeInteger(e.paidCents)&&Number.isSafeInteger(e.cashCents)&&Number.isSafeInteger(e.externalCents)&&Number.isSafeInteger(e.grossCents)))throw new Error('Invalid test journal');
+  if(s.draft&&(!(s.draft.listingId===LISTING&&typeof s.draft.id==='string')||['amount','cash','external'].some(k=>typeof s.draft[k]!=='string'))){s.draft=null}
+  return s;
+ } catch {loadError=true;return null}
+}
+function read(){return snapshot()||temporary||fallback()}
+function persist(s){
+ if(loadError){announce('Preview storage is unavailable. No change was saved.',true);return false}
+ try{localStorage.setItem(KEY,JSON.stringify(s));temporary=s;return true}
+ catch{announce('Could not save this change. Stock and cash have not changed.',true);return false}
+}
+const lot=s=>s.lots.find(x=>x.id===LOT);
+const listing=s=>s.stages.find(x=>x.id===LISTING)||{id:LISTING,lotId:LOT,quantity:0,askCents:2500};
+function setListing(s,t){s.stages=[...s.stages.filter(x=>x.id!==LISTING),t]}
+function totals(s){return s.entries.reduce((a,e)=>({count:a.count+(e.kind==='sale'?1:-1),paid:a.paid+e.paidCents,cash:a.cash+e.cashCents,external:a.external+e.externalCents,gross:a.gross+e.grossCents}),{count:0,paid:0,cash:FLOAT,external:0,gross:0})}
+function announce(m='',e=false){$('#status').textContent=m;$('#status').dataset.error=String(e)}
+function display(){
+ const s=read(),l=lot(s),t=listing(s),sum=totals(s),d=s.draft;
+ const enabled=loadError?'disabled':'';
+ if(loadError&&!$('#status').textContent)announce('Preview storage is unavailable. This register is read-only.',true);
+ $('#strip').innerHTML='<span>Drawer <b class="money">'+fmt(sum.cash)+'</b></span><span>Sales <b class="money">'+fmt(sum.paid)+'</b></span><span>On table <b>'+t.quantity+'</b></span>';
+ document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===tab)));
+ let left='';
+ if(tab==='table'){
+  const shown=!!t.quantity&&(!query||[label.toLowerCase(),printing.toLowerCase()].some(x=>x.includes(query.toLowerCase())));
+  left='<section class="panel"><h2 id="table-heading" tabindex="-1">Table stock</h2>'+(!t.quantity?'<div class="empty"><p class="muted">No copies staged. Reserve a few from your shelf without removing them.</p><button class="primary" data-tab="stock">Stage show stock</button></div>':'<label class="field search">Find a staged card<input id="search" type="search" placeholder="Card or printing"></label><div id="stock-results" '+(shown?'':'hidden')+'><div class="row"><div><p class="label">'+label+'</p><p class="tags">'+printing+' · '+t.quantity+' staged</p><p><strong class="money">'+fmt(t.askCents)+'</strong> ask</p></div><button data-action="select" '+enabled+'>Log sale</button></div></div><p id="no-results" class="muted" '+(shown?'hidden':'')+'>No staged cards match.</p>')+'</section>';
+ } else if(tab==='stock'){
+  left='<section class="panel"><h2>Stage exact copies</h2><p class="muted">Keep cards in your collection until a sale is recorded.</p><div class="row"><div><p class="label">'+label+'</p><p class="tags">'+printing+'</p></div><span class="badge">'+(l.quantity-t.quantity)+' available</span></div><p><b>'+l.quantity+'</b> owned · <b>'+t.quantity+'</b> staged for this show</p><form id="reserve"><div class="reserve-grid"><label class="field">Staged copies<input type="number" inputmode="numeric" min="0" max="'+l.quantity+'" step="1" required name="quantity" value="'+t.quantity+'"></label><label class="field">Ask per copy ($)<input type="text" inputmode="decimal" required name="ask" value="'+(t.askCents/100).toFixed(2)+'"></label></div><button class="primary" '+enabled+'>Save staging</button></form></section>';
+ } else{
+  const reversed=new Set(s.entries.filter(e=>e.kind==='reversal').map(e=>e.reverses));
+  left='<section class="panel log-card"><h2 id="log-heading" tabindex="-1">Show log</h2><p class="muted">Cash from sales only changes the drawer. External payments are counted separately.</p><div class="summary"><div><span>Opening cash</span><b>'+fmt(FLOAT)+'</b></div><div><span>Drawer now</span><b>'+fmt(sum.cash)+'</b></div><div><span>Sale receipts · '+sum.count+'</span><b>'+fmt(sum.paid)+'</b></div><div><span>External payments</span><b>'+fmt(sum.external)+'</b></div><div><span>Gross profit on recorded sales</span><b>'+fmt(sum.gross)+'</b></div></div>'+(!s.entries.length?'<p>No receipts yet.</p>':'<ul class="receipts">'+[...s.entries].reverse().map(e=>{
+   const reverse=e.kind==='reversal',isReversed=reversed.has(e.id);
+   return '<li><div class="receipt-meta"><b>'+(reverse?'Reversed sale':(isReversed?'Sale · reversed':'Sale'))+' · '+label+'</b><strong class="money">'+fmt(e.paidCents)+'</strong></div><div class="receipt-meta tiny"><span>'+fmt(e.cashCents)+' cash · '+fmt(e.externalCents)+' external</span><span>'+printing+'</span></div>'+(!reverse&&!isReversed?'<button class="receipt-button" data-action="reverse" data-receipt="'+s.entries.indexOf(e)+'" '+enabled+'>Reverse sale</button>':'')+'</li>'
+  }).join('')+'</ul>')+'</section>';
+ }
+ const deal=!d?'<section class="panel deal"><h2>Draft sale</h2><p class="muted">Select a staged copy to start. Ask and actual payment will be recorded separately.</p></section>': '<section class="panel deal active '+(editing?'editing':'')+'" aria-labelledby="deal-heading"><h2 id="deal-heading">'+(editing?'Review sale':'Draft sale')+'</h2><p><strong>'+label+'</strong><br><span class="muted tiny">'+printing+' · 1 copy · '+fmt(t.askCents)+' ask</span></p><form id="tender"><div class="form-grid"><label class="field wide">Actual amount ($)<input type="text" inputmode="decimal" autocomplete="off" required name="amount"></label><label class="field">Cash ($)<input type="text" inputmode="decimal" autocomplete="off" required name="cash"></label><label class="field">External ($)<input type="text" inputmode="decimal" autocomplete="off" required name="external"></label></div><div class="actions"><button type="button" class="quiet" data-action="cancel">Clear draft</button><button class="primary" '+enabled+'>'+(editing?'Confirm sale':'Review sale')+'</button></div></form></section>';
+ $('#surface').innerHTML=tab==='log'?left:'<div class="work">'+left+deal+'</div>';
+ if($('#search'))$('#search').value=query;
+ const inputs=$('#tender')?.elements;
+ if(inputs){for(const k of ['amount','cash','external']){inputs[k].value=d[k];inputs[k].readOnly=editing}}
+}
+function saveDraftFields(f){
+ const s=read();if(!s.draft)return;
+ for(const k of ['amount','cash','external'])s.draft[k]=String(f.elements[k].value).slice(0,10);
+ persist(s);
+}
+window.addEventListener('storage',e=>{if(e.key===KEY){editing=false;display()} if(e.key===THEME){if(['light','dark'].includes(e.newValue))document.documentElement.dataset.theme=e.newValue;else delete document.documentElement.dataset.theme}});
+document.addEventListener('input',e=>{
+ if(e.target.id==='search'){
+  query=e.target.value;const vis=[label.toLowerCase(),printing.toLowerCase()].some(x=>x.includes(query.toLowerCase()));
+  $('#stock-results').hidden=!vis;$('#no-results').hidden=vis;
+ }
+ if(e.target.form?.id==='tender'&&!editing)saveDraftFields(e.target.form);
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tab){tab=b.dataset.tab;editing=false;display();if(tab==='stock'&&!b.isConnected)$('#reserve input')?.focus();return;}
+ const a=b.dataset.action;if(!a)return;
+ if(a==='theme'){const h=document.documentElement;const cur=h.dataset.theme|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');const n=cur==='dark'?'light':'dark';h.dataset.theme=n;try{localStorage.setItem(THEME,n)}catch{}return}
+ const s=read(),l=lot(s),t=listing(s);
+ if(a==='select'){
+  if(s.draft){$('#tender input')?.focus();return;}
+  if(!t.quantity){announce('There are no staged copies to sell.',true);return}
+  const ask=(t.askCents/100).toFixed(2);
+  s.draft={id:serial(),listingId:LISTING,amount:ask,cash:ask,external:'0.00'};editing=false;
+  if(persist(s)){announce();display();$('#tender input')?.focus()}
+ }
+ if(a==='cancel'){s.draft=null;editing=false;if(persist(s)){announce('Draft cleared. No stock or cash changed.');display()}}
+ if(a==='reverse'){
+  const at=Number(b.dataset.receipt),sold=s.entries[at];
+  if(!sold||sold.kind!=='sale'||s.entries.some(e=>e.kind==='reversal'&&e.reverses===sold.id)){announce('This sale is already reversed.',true);return}
+  if(!sold.lot||sold.lot.id!==LOT||sold.lot.costCents!==l.costCents||l.quantity>=3){announce('This lot changed. The receipt cannot be reversed automatically.',true);return}
+  l.quantity++;setListing(s,{...t,quantity:t.quantity+1});
+  s.entries.push({id:serial(),kind:'reversal',reverses:sold.id,paidCents:-sold.paidCents,cashCents:-sold.cashCents,externalCents:-sold.externalCents,grossCents:-sold.grossCents});
+  if(persist(s)){announce('Sale reversed. Exact printing and cost restored to the original lot and table.');display();$('#log-heading')?.focus()}
+ }
+});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ const s=read(),l=lot(s),t=listing(s),f=e.target;
+ if(f.id==='reserve'){
+  const n=f.elements.quantity.valueAsNumber, ask=parse(f.elements.ask.value.trim());
+  if(!qty(n,l.quantity)||ask===null){announce('Enter available copies and a valid asking price.',true);return}
+  setListing(s,{...t,quantity:n,askCents:ask});
+  if(n===0){s.draft=null;editing=false}
+  if(persist(s)){announce(n?('Staged '+n+' '+(n===1?'copy':'copies')+'. Your shelf still owns '+l.quantity+'.'):'All copies released from this show. Your shelf did not change.');tab='table';display();$('#table-heading')?.focus()}
+ }
+ if(f.id==='tender'){
+  const d=s.draft;if(!d){announce('There is no draft to confirm.',true);return}
+  const [paid,cash,external]=['amount','cash','external'].map(k=>parse(f.elements[k].value.trim()));
+  if(paid===null||cash===null||external===null||cash+external!==paid){announce('Cash and external payment must add up to the actual amount.',true);return}
+  if(t.quantity<1||l.quantity<1){announce('That copy is no longer staged.',true);return}
+  if(!editing){
+   for(const k of ['amount','cash','external'])d[k]=f.elements[k].value.trim();
+   if(persist(s)){editing=true;announce('Review: '+fmt(paid)+' actual · '+fmt(cash)+' cash · '+fmt(external)+' external. Stock has not changed.');display();$('#tender button[type=submit], #tender button.primary')?.focus()}
+   return;
+  }
+  if(s.entries.some(e=>e.id===d.id)){announce('This sale was already recorded.',true);return}
+  s.entries.push({id:d.id,kind:'sale',listingId:LISTING,lot:{id:l.id,costCents:l.costCents},askCents:t.askCents,paidCents:paid,cashCents:cash,externalCents:external,grossCents:paid-l.costCents});
+  l.quantity--;setListing(s,{...t,quantity:t.quantity-1});s.draft=null;
+  if(persist(s)){editing=false;tab='log';announce('Sale recorded. '+fmt(cash)+' added to the drawer.');display();$('#log-heading')?.focus()}
+ }
+});
+display();
+</script></body></html>

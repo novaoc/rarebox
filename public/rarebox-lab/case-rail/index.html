@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en" data-integrated="true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="Review-only Rarebox landing concept. One home for your TCG collection and your card-show table.">
+<title>Rarebox | Your cards. In good order.</title>
+<script>try {const v=localStorage.getItem('rarebox_case_rail_theme');if(v==='light'||v==='dark')document.documentElement.dataset.theme=v}catch(e){}</script>
+<style>
+:root{
+  color-scheme:light;--page:#f2f6f5;--paper:#fcfefd;--ink:#17282a;--muted:#465c5d;--line:#cad8d4;--accent:#145d60;--on-accent:#fff;--well:#e4eeeb;--field:#dcebe5;--stroke:#769895;--on-feature:#edf8f5;--feature:#123b39;--feature-muted:#bed6ce;--feature-border:#426a63
+}
+:root[data-theme="dark"]{color-scheme:dark;--page:#101a1b;--paper:#182829;--ink:#edf8f5;--muted:#aabfba;--line:#3a5653;--accent:#a4e7d5;--on-accent:#102628;--well:#213435;--field:#152e2d;--stroke:#779e97;--on-feature:#edf8f5;--feature:#183735;--feature-muted:#bed6ce;--feature-border:#527771}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--page:#101a1b;--paper:#182829;--ink:#edf8f5;--muted:#aabfba;--line:#3a5653;--accent:#a4e7d5;--on-accent:#102628;--well:#213435;--field:#152e2d;--stroke:#779e97;--on-feature:#edf8f5;--feature:#183735;--feature-muted:#bed6ce;--feature-border:#527771}}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:1rem}
+body{margin:0;background:var(--page);color:var(--ink);font:1rem/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,a{-webkit-tap-highlight-color:transparent}
+button{font:inherit}a{color:inherit;text-decoration-thickness:.07em;text-underline-offset:.25em}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+h1,h2,h3,p{margin:0}
+.wrap{width:min(1216px,calc(100% - 96px));margin-inline:auto}
+.skip{position:absolute;top:.5rem;left:.5rem;background:var(--paper);padding:.75rem;transform:translateY(-150%);z-index:4}.skip:focus{transform:none}
+.header{border-bottom:1px solid var(--line)}.head-inner{display:flex;align-items:center;gap:1.25rem;min-height:68px}
+.brand{display:inline-flex;align-items:center;gap:.4rem;flex-shrink:0;letter-spacing:-.045em;font-size:1.65rem;font-weight:900;text-decoration:none}.brand svg{width:36px;height:36px;flex:none}.brand:focus-visible{border-radius:.3rem}
+.main-nav{margin-inline-start:auto;display:flex;align-items:center;gap:1.5rem}.main-nav a{font-size:.94rem;font-weight:700;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}.main-nav a:hover{text-decoration:underline}
+.controls{display:flex;gap:.55rem;margin-inline-start:auto;align-items:center}.theme{appearance:none;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--ink);width:44px;height:44px;flex:none;cursor:pointer}.theme:hover{background:var(--well)}.theme svg{width:18px;height:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.7rem 1.05rem;min-height:46px;border:1px solid transparent;border-radius:6px;font-weight:770;text-decoration:none;line-height:1.2;text-align:center;white-space:normal}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.btn.primary:hover{filter:brightness(.93)}
+.btn.quiet{background:var(--paper);border-color:var(--line);color:var(--ink)}.btn.quiet:hover{background:var(--well)}
+.btn.text{padding-inline:.1rem;color:var(--accent);justify-content:flex-start}
+.hero{position:relative;padding:clamp(2.75rem,7vw,6rem) 0 3.4rem;display:grid;grid-template-columns:1fr 1.02fr;gap:clamp(2rem,5vw,5rem);align-items:center}
+.meta{display:flex;align-items:center;gap:.5rem;font:700 .73rem/1.2 ui-monospace,Consolas,monospace;letter-spacing:.075em;text-transform:uppercase;color:var(--muted)}.meta::before{content:"";width:8px;height:8px;background:var(--accent);border-radius:2px;flex:none}
+.hero h1{font-size:clamp(3.1rem,6.7vw,6.3rem);line-height:.97;letter-spacing:-.078em;margin:.8rem 0 1.35rem;font-weight:830}
+.hero h1 span{color:var(--accent);display:block}
+.lead{font-size:clamp(1.05rem,1.5vw,1.28rem);line-height:1.55;color:var(--muted);max-width:37ch}
+.actions{display:flex;flex-wrap:wrap;gap:.65rem 1rem;margin-top:1.45rem}
+.promise{margin-top:1.25rem;color:var(--muted);font-size:.87rem}
+.hero-visual{min-width:0;background:var(--field);border:1px solid var(--line);position:relative;isolation:isolate;overflow:hidden;border-radius:1rem;padding:1rem;min-height:430px;display:grid;align-content:space-between}
+.hero-visual::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,transparent 0 39px,var(--line) 40px,transparent 41px),repeating-linear-gradient(0deg,transparent 0 39px,var(--line) 40px,transparent 41px);opacity:.56;mask-image:linear-gradient(135deg,black 55%,transparent)}
+.figure-meta{display:flex;align-items:center;justify-content:space-between;gap:.5rem;color:var(--muted);font:700 .64rem/1.25 ui-monospace,Consolas,monospace;letter-spacing:.075em;text-transform:uppercase}.tag{border:1px solid var(--line);padding:.34rem .5rem;background:var(--paper);border-radius:.25rem;color:var(--muted);font:750 .64rem/1.2 ui-monospace,Consolas,monospace;letter-spacing:.015em}
+.art-stack{height:clamp(11rem,23vw,18rem);position:relative;margin:1.05rem .2rem 0;isolation:isolate}
+.sample-card{display:block;position:relative;isolation:isolate;aspect-ratio:2.5/3.5;border:1px solid #ffffff62;border-radius:.55rem;overflow:hidden;background:var(--cardBg);color:var(--cardInk);box-shadow:0 14px 28px -10px #071b2380;flex:none}
+.sample-card::after{content:"";position:absolute;inset:.28rem;border:1px solid currentColor;border-radius:.3rem;opacity:.32;pointer-events:none}
+.art-stack .sample-card{position:absolute;width:31%;max-width:164px;top:8%;left:17%;transform:rotate(-17deg)}
+.art-stack .sample-card:nth-child(2){left:37%;top:0;z-index:2;transform:rotate(2deg)}
+.art-stack .sample-card:nth-child(3){left:57%;top:10%;z-index:1;transform:rotate(18deg)}
+.sorrel{--cardBg:#ceacdb;--cardInk:#362947;--cardMark:#634b88;--cardLight:#f4dceb;--cardDark:#6a568f}
+.kelp{--cardBg:#8bc0a6;--cardInk:#133d36;--cardMark:#2a725f;--cardLight:#d5eb97;--cardDark:#267767}
+.ember{--cardBg:#edbe75;--cardInk:#502e28;--cardMark:#92533c;--cardLight:#ffe2a0;--cardDark:#9e4835}
+.card-code,.card-name{position:absolute;z-index:1;left:10%;max-width:83%;font:850 clamp(.48rem,1.1vw,.78rem)/1.2 ui-monospace,Consolas,monospace;letter-spacing:.04em;text-transform:uppercase}.card-code{top:10%}.card-name{bottom:9%}
+.card-orbit{position:absolute;inset:18% 8%;border-radius:50%;background:repeating-radial-gradient(ellipse at center,var(--cardLight) 0 2%,transparent 3% 13%);transform:rotate(-29deg);opacity:.66}
+.card-totem{position:absolute;inset:25% 15%;background:linear-gradient(145deg,var(--cardLight),var(--cardMark) 47%,var(--cardDark) 82%);clip-path:polygon(42% 0,58% 21%,83% 6%,83% 32%,100% 39%,79% 70%,87% 92%,57% 81%,30% 100%,27% 80%,0 78%,19% 51%,5% 25%,36% 31%);filter:drop-shadow(2px 6px 3px #0004)}
+.kelp .card-totem{clip-path:polygon(50% 0,96% 36%,80% 61%,94% 90%,62% 80%,48% 100%,35% 80%,5% 92%,21% 63%,4% 36%)}
+.ember .card-totem{clip-path:polygon(48% 0,72% 16%,78% 38%,98% 54%,66% 47%,93% 86%,62% 66%,64% 100%,43% 78%,16% 96%,27% 62%,1% 69%,13% 43%,35% 27%)}
+.shelf-strip{position:relative;z-index:3;border:1px solid var(--line);background:var(--paper);border-radius:.7rem;padding:.85rem 1rem;display:grid;grid-template-columns:1fr minmax(80px,35%);gap:.7rem;align-items:center;margin:.25rem .2rem .2rem}
+.shelf-strip h2{font-size:.82rem;letter-spacing:.01em;color:var(--muted)}.shelf-strip b{font-size:clamp(1.42rem,2.6vw,2.04rem);letter-spacing:-.06em;line-height:1.22;display:block;font-variant-numeric:tabular-nums}.shelf-strip p{color:var(--muted);font-size:.75rem}.shelf-strip svg{color:var(--accent);width:100%;height:3.5rem}
+.games{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.6rem;padding:1rem 0;border-block:1px solid var(--line);margin-bottom:clamp(3.4rem,7vw,6rem)}
+.games strong{font:750 .71rem/1.25 ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.games span{font-weight:725;font-size:.94rem}
+.section-head{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.83fr);gap:2rem;align-items:end;margin-bottom:1.35rem}
+.section-head h2,.endcap h2{font-size:clamp(2.03rem,4vw,3.65rem);letter-spacing:-.06em;line-height:1.06;margin-top:.4rem}.section-head>p{color:var(--muted);max-width:40ch}
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.role{min-width:0;padding:clamp(1rem,3vw,2rem);border:1px solid var(--line);border-radius:.85rem;background:var(--paper);display:flex;flex-direction:column;gap:.8rem}
+.role.vendor{color:var(--on-feature);background:var(--feature);border-color:var(--feature-border)}.role.vendor .rail-label,.role.vendor p{color:var(--feature-muted)}.role.vendor .btn{color:#102628;background:#a4e7d5;border-color:#a4e7d5}.role.vendor .btn:focus-visible{outline-color:#a4e7d5}
+.role h3{font-size:clamp(1.66rem,3.6vw,3rem);letter-spacing:-.06em;line-height:1.06}.role p{color:var(--muted);max-width:42ch}.role .btn{align-self:flex-start;margin-top:auto}
+.rail-label{display:flex;gap:.7rem;align-items:center;justify-content:space-between;font:750 .68rem/1.1 ui-monospace,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rail-label .index{border:1px solid currentColor;border-radius:3px;padding:.35rem .37rem}
+.role-label{display:flex;flex-wrap:wrap;gap:.3rem .6rem;align-items:baseline}.role-label small{font-size:.9rem;font-weight:680}
+.mini-screen{min-width:0;border:1px solid var(--line);border-radius:.52rem;background:var(--well);padding:.7rem;min-height:124px;display:grid;gap:.5rem;align-content:center}
+.mini-screen.seller{border-color:var(--feature-border);background:#0d2d2b;color:#edf8f5}
+.mini-heading{display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-size:.76rem;font-weight:730}
+.minigrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem}
+.minisleeve{padding:.33rem;background:var(--paper);border:1px solid var(--line);border-radius:.24rem;min-width:0;font:.67rem/1.26 ui-monospace,Consolas,monospace}
+.minisleeve span{display:block;height:22px;margin-bottom:.25rem;border-radius:2px;background:var(--cardBg);border-left:4px solid var(--cardMark)}.minisleeve b{display:block;overflow-wrap:anywhere;font-weight:740}
+.seller-row{display:grid;grid-template-columns:minmax(63px,1fr) auto auto;gap:.45rem;line-height:1.3;font-size:.72rem;padding:.28rem .04rem;border-bottom:1px solid var(--feature-border);align-items:center}.seller-row span:nth-child(2){color:var(--feature-muted);text-align:right}.seller-row strong{font-variant-numeric:tabular-nums}
+.show-callout{margin:1rem 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1.25rem;border:1px solid var(--line);background:var(--well);border-radius:.68rem;padding:1rem 1.25rem}
+.show-callout p{font-size:.9rem;color:var(--muted);max-width:78ch}.show-callout h3{font-size:1.2rem;letter-spacing:-.03em;margin-bottom:.25rem}.show-callout .tag{display:inline-block;margin-bottom:.35rem}
+.feature-zone{margin-top:clamp(3.4rem,7vw,6rem)}
+.feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.feature-panel{border-top:1px solid var(--stroke);padding:.9rem .05rem 0}.feature-panel h3{font-size:1.2rem;letter-spacing:-.03em}.feature-panel p{margin:.32rem 0 .85rem;color:var(--muted);font-size:.92rem;min-height:2.75em}
+details{border-block-start:1px solid var(--line);margin-top:.28rem;color:var(--muted);font-size:.9rem}
+summary{cursor:pointer;color:var(--ink);font-weight:740;padding:.75rem .2rem;min-height:44px}
+details ul{padding:0 0 .8rem 1.25rem;margin:.13rem 0 .25rem}details li{margin:.38rem 0}
+.details-link{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-weight:720}
+.trust-grid{margin-top:2.8rem;display:grid;grid-template-columns:1fr 1fr;gap:1rem}.trust-grid>section{border:1px solid var(--line);background:var(--paper);border-radius:.64rem;padding:1.15rem 1.3rem}.trust-grid h3{font-size:1.16rem;letter-spacing:-.026em}.trust-grid p{color:var(--muted);margin:.36rem 0 .4rem;font-size:.91rem}
+.endcap{margin-top:clamp(3.4rem,7vw,6rem);padding:clamp(1.3rem,4vw,3.4rem);background:var(--field);border:1px solid var(--line);border-radius:.9rem;display:grid;grid-template-columns:1fr auto;align-items:center;gap:1.1rem}.endcap p{color:var(--muted);margin-top:.46rem}.endcap .actions{margin-top:0}
+.footer{margin:2rem 0 0;padding:1.2rem 0 2rem;color:var(--muted);font-size:.87rem;border-top:1px solid var(--line)}.footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:.65rem 1rem;flex-wrap:wrap}.footer nav{display:flex;flex-wrap:wrap;gap:.7rem 1.2rem}.footer a{min-height:44px;display:inline-flex;align-items:center}
+@media(max-width:1000px){.wrap{width:calc(100% - 56px)}.hero{gap:1.9rem}.hero-visual{min-height:365px}.art-stack{height:clamp(11rem,25vw,15rem)}}
+@media(max-width:720px){.wrap{width:calc(100% - 36px)}.head-inner{gap:.7rem;min-height:62px}.brand{font-size:1.43rem}.brand svg{width:30px;height:30px}.main-nav{display:none}.controls .head-cta{display:none}.hero{padding:2.7rem 0 2rem;grid-template-columns:1fr;gap:1.35rem}.hero h1{font-size:clamp(2.7rem,10.5vw,4.7rem)}.hero-visual{min-height:320px;padding:.68rem}.art-stack{height:clamp(10.6rem,53vw,15.5rem);margin:.9rem 0 0}.art-stack .sample-card{max-width:156px}.section-head{grid-template-columns:1fr;gap:.55rem}.roles,.feature-grid{grid-template-columns:1fr}.feature-panel p{min-height:0}.show-callout,.endcap{grid-template-columns:1fr}.show-callout .btn{justify-self:start}.trust-grid{grid-template-columns:1fr}.games{gap:.4rem .9rem}.games strong{flex-basis:100%}}
+@media(max-width:340px){.wrap{width:calc(100% - 28px)}.controls .head-cta{display:none}.hero h1{font-size:2.55rem}.hero-visual{min-height:280px}.art-stack{height:9.4rem}.shelf-strip{padding:.6rem;grid-template-columns:1fr 70px}.figure-meta{font-size:.58rem}.role,.show-callout{padding:.85rem}.actions .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header" id="top"><div class="wrap head-inner">
+<a class="brand" href="#top" aria-label="Rarebox, top"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"> <style> .face { fill: #ffd23f; } @media (prefers-color-scheme: dark) { .face { fill: #e8c558; } } </style> <g transform="rotate(-6 16 16)"> <rect x="5" y="5" width="24" height="24" rx="7" fill="#141414"/> <rect class="face" x="2.5" y="2.5" width="24" height="24" rx="7" stroke="#141414" stroke-width="2.5"/> <text x="14.5" y="19.5" text-anchor="middle" font-family="-apple-system,'Segoe UI',sans-serif" font-size="12" font-weight="900" fill="#141414">RB</text> </g> </svg> <span>rarebox</span></a>
+<nav class="main-nav" aria-label="Landing"><a href="#roles">Collector &amp; Vendor</a><a href="#features">Features</a><a href="#privacy">Privacy</a></nav>
+<div class="controls"><button class="theme" data-theme-toggle aria-label="Switch to dark mode" type="button"><span aria-hidden="true" data-theme-icon></span></button><a class="btn quiet head-cta" href="#roles">Explore Rarebox</a></div>
+</div></header>
+<main id="main">
+<div class="wrap">
+<section class="hero" aria-labelledby="hero-title">
+<div><p class="meta">TCG collection and card shows</p><h1 id="hero-title">Your cards.<span>In good order.</span></h1>
+<p class="lead">Keep the cards you collect in <strong>Binder</strong>. Run the table you sell from in <strong>Booth</strong>. Two ways to use Rarebox, one collection.</p>
+<div class="actions"><a class="btn primary" href="#roles">Find your workspace <span aria-hidden="true">↓</span></a><a class="btn text" href="#features">See all features <span aria-hidden="true">↗</span></a></div>
+<p class="promise">Free and open source. No account needed.</p></div>
+<div class="hero-visual" aria-label="A Case Rail preview with three fictional trading cards and an example shelf valuation">
+<div class="figure-meta"><span>Collection view / 01</span><span class="tag">Example data</span></div>
+<div class="art-stack" aria-hidden="true"><span class="sample-card sorrel"><span class="card-code">RB–007</span><span class="card-orbit"></span><span class="card-totem"></span><span class="card-name">Sorrel wisp</span></span><span class="sample-card kelp"><span class="card-code">RB–016</span><span class="card-orbit"></span><span class="card-totem"></span><span class="card-name">Kelp guardian</span></span><span class="sample-card ember"><span class="card-code">RB–023</span><span class="card-orbit"></span><span class="card-totem"></span><span class="card-name">Emberwing</span></span></div>
+<div class="shelf-strip"><div><h2>My shelf · Estimated value</h2><b>$248.60</b><p>8 of 10 priced · Sample 30-day view</p></div>
+<svg viewBox="0 0 138 56" role="img" aria-label="Illustrative thirty-day line, not market data" preserveAspectRatio="none"><path d="M2 43H136 M2 25H136" stroke="currentColor" stroke-opacity=".18" fill="none"/><path d="M2 40L16 34L28 39L42 29L57 30L66 41L78 33L89 19L105 23L118 12L136 18" fill="none" stroke="currentColor" stroke-width="2.4" vector-effect="non-scaling-stroke"/><circle cx="136" cy="18" r="2.6" fill="currentColor"/></svg></div>
+</div>
+</section>
+<div class="games" aria-label="Six supported trading card games"><strong>Six games</strong><span>Pokémon</span><span>Magic: The Gathering</span><span>Yu-Gi-Oh!</span><span>Disney Lorcana</span><span>One Piece</span><span>Riftbound</span></div>
+<section id="roles" aria-labelledby="roles-title">
+<div class="section-head"><div><p class="meta">Two ways to use Rarebox</p><h2 id="roles-title">The binder or the table.</h2></div><p>Start with what you do most. If you sell at your first show, you don’t have to start your collection over.</p></div>
+<div class="roles">
+<article class="role" id="binder" aria-labelledby="binder-title">
+<div class="rail-label"><span>Collector workspace</span><span class="index">01</span></div>
+<div class="role-label"><h3 id="binder-title">Binder</h3><small>For collectors</small></div>
+<p>See what’s on your shelves, what it’s worth, and what you’re still hunting. Scan or search for the right printing and add it without leaving your collection.</p>
+<div class="mini-screen" aria-label="Example collector shelf, with three exact printing labels"><div class="mini-heading"><span>Recent additions</span><span class="tag">Example</span></div><div class="minigrid">
+<div class="minisleeve sorrel"><span></span><b>#007 · Holo</b></div><div class="minisleeve kelp"><span></span><b>#016 · EN</b></div><div class="minisleeve ember"><span></span><b>#023 · Graded</b></div>
+</div></div>
+<a class="btn primary" href="#collect-features" data-demo="collector">Explore Binder <span aria-hidden="true">↗</span></a>
+</article>
+<article class="role vendor" id="booth" aria-labelledby="booth-title">
+<div class="rail-label"><span>Vendor workspace</span><span class="index">02</span></div>
+<div class="role-label"><h3 id="booth-title">Booth</h3><small>For vendors</small></div>
+<p>Set up for a show, find what’s at your table, share your stock by QR, and record sales and trades as they happen.</p>
+<div class="mini-screen seller" aria-label="Example vendor stock with quantities and asking prices"><div class="mini-heading"><span>Table 07 · Stock</span><span>Asking prices</span></div>
+<div class="seller-row"><span>Emberwing · #023</span><span>×1</span><strong>$34</strong></div>
+<div class="seller-row"><span>Kelp Guardian · #016</span><span>×2</span><strong>$18</strong></div></div>
+<a class="btn" href="#show-features" data-demo="vendor">Explore Booth <span aria-hidden="true">↗</span></a>
+</article>
+</div>
+<aside class="show-callout" id="show-mode" aria-labelledby="show-mode-title">
+<div><span class="tag">Concept preview · not in production</span><h3 id="show-mode-title">Going to a show to buy?</h3><p>Show Mode is a temporary Collector view for your show day. Open your wants, scan a vendor’s booth QR, and see the cards on your list. Then go back to your shelves.</p></div>
+<a class="btn quiet" href="#show-features" data-demo="show">Explore buyer tools <span aria-hidden="true">↗</span></a></aside>
+</section>
+
+<section class="feature-zone" id="features" aria-labelledby="features-title">
+<div class="section-head"><div><p class="meta">From first pull to show day</p><h2 id="features-title">Everything Rarebox does.</h2></div><p>For the cards you keep, the decks you play, and the deals you make in person.</p></div>
+<div class="feature-grid">
+<section class="feature-panel" id="collect-features">
+<h3>Collect &amp; track</h3><p>Build shelves for singles, sealed products, and graded cards. Know what you own and see how prices have changed.</p>
+<details><summary>Browse collector features</summary><ul><li>Set browsing, collection search, and camera scanning.</li><li>Named shelves, quantities, condition, grades, and cost basis.</li><li>Market estimates, historical price charts, and price alerts.</li><li>Set progress, missing cards, and wantlists.</li></ul></details>
+<a class="details-link" href="https://docs.rarebox.io/guide/overview">Collector guide ↗</a></section>
+<section class="feature-panel" id="play-features">
+<h3>Trade &amp; play</h3><p>Check both sides of a trade. Put a deck together with a clear view of which cards you still need.</p>
+<details><summary>Browse trading and deck tools</summary><ul><li>Compare both sides of a trade and their estimated values.</li><li>Build decks, see cards you already own, and estimate the cost to finish.</li><li>Browse and import supported competitive deck lists.</li></ul></details>
+<a class="details-link" href="https://docs.rarebox.io/guide/deck-builder">Deck guide ↗</a></section>
+<section class="feature-panel" id="show-features">
+<h3>At a card show</h3><p>Vendors can share what’s on the table. Buyers can check for wants before they dig through a binder.</p>
+<details><summary>Browse show features</summary><ul><li>Vendor stock, asking prices, shareable links, and QR codes.</li><li>Table Mode for recording buys, sales, trades, and cash movements, with a log and Excel export.</li><li>Buyer booth browsing, saved shops, and wantlist matches.</li><li>Scheduled Collector Show Mode is a design preview, not a live feature.</li></ul></details>
+<a class="details-link" href="https://docs.rarebox.io/guide/booth">Card Booth guide ↗</a></section>
+</div>
+<div class="trust-grid">
+<section id="transfer"><h3>Bring your binder with you.</h3><p>Import a collection or paste a card list. Export a backup or transfer your shelves to another device.</p><a class="details-link" href="https://docs.rarebox.io/guide/backup-and-transfer">Backup and transfer ↗</a></section>
+<section id="privacy"><h3>Your collection stays yours.</h3><p>Rarebox stores your shelves in your browser, without an account. Cached tools can work offline; fresh prices need a connection. Booth links share the data they carry.</p><a class="details-link" href="https://docs.rarebox.io/guide/overview">How Rarebox works ↗</a></section>
+</div>
+</section>
+<section class="endcap" aria-labelledby="end-title"><div><p class="meta">Free and open source</p><h2 id="end-title">Make room for your next pull.</h2><p>Start with one card, or bring your whole collection.</p></div><div class="actions"><a href="#roles" class="btn primary">Choose a workspace</a><a class="btn quiet" href="https://github.com/novaoc/rarebox">View source ↗</a></div></section>
+</div>
+</main>
+<footer class="footer"><div class="wrap"><p>Rarebox design preview · Fictional cards and values</p><nav aria-label="Project links"><a href="https://rarebox.io/">Current Rarebox ↗</a><a href="https://docs.rarebox.io/">Docs ↗</a><a href="https://www.producthunt.com/products/rarebox">Product Hunt ↗</a></nav></div></footer>
+<script>
+const themeButton=document.querySelector('[data-theme-toggle]'), themeIcon=document.querySelector('[data-theme-icon]'), scheme=matchMedia('(prefers-color-scheme: dark)');
+function theme(){return document.documentElement.dataset.theme || (scheme.matches?'dark':'light')}
+function syncTheme(){
+ const isDark=theme()==='dark';
+ themeButton.setAttribute('aria-label',isDark?'Switch to light mode':'Switch to dark mode');
+ themeIcon.innerHTML=isDark?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3m0-16-3 3M7 17l-3 3"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.8 14.4A9 9 0 0 1 9.6 3.2a9 9 0 1 0 11.2 11.2z"/></svg>';
+}
+syncTheme();
+themeButton.addEventListener('click',()=>{const value=theme()==='dark'?'light':'dark';document.documentElement.dataset.theme=value;try{localStorage.setItem('rarebox_case_rail_theme',value)}catch(e){}syncTheme()});
+scheme.addEventListener('change',syncTheme);
+if(document.documentElement.dataset.integrated==='true'){
+ const local={collector:'./collector.html',vendor:'./vendor.html',show:'./show.html'};
+ for(const a of document.querySelectorAll('[data-demo]'))a.setAttribute('href',local[a.dataset.demo]);
+}
+</script>
+</body>
+</html>
