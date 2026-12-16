@@ -20,6 +20,7 @@ on:
     paths:
       - '.github/workflows/refresh-data.yml'
       - 'scripts/build_*_prices.py'
+      - 'scripts/build_name_index.py'
   schedule:
     - cron: "0 21 * * *"
     - cron: "0 23 * * *"
