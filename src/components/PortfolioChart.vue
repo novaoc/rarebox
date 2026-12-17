@@ -10,11 +10,17 @@
     </div>
     <p v-if="loading" class="history-note" role="status">Loading recorded prices…</p>
     <template v-else>
+      <p v-if="sealedShelf && !showSaved" class="history-note history-source" aria-live="polite">
+        Archived prices available for {{ exactCount }} of {{ measured.length }} sealed holdings.
+      </p>
       <p v-if="filtered.length" class="history-note history-coverage" aria-live="polite">
-        <strong>{{ selected.source === 'saved' ? 'Saved shelf estimates' : 'Recorded prices' }}</strong> ·
+        <strong>{{ sourceLabel }}</strong> ·
         {{ selected.covered }} of {{ selected.total }} {{ selected.total === 1 ? 'holding' : 'holdings' }}
         · {{ filtered.length }} recorded {{ filtered.length === 1 ? 'date' : 'dates' }}
         <template v-if="filtered.length > 1"> · {{ dateText(filtered[0].x) }} to {{ dateText(filtered.at(-1).x) }}</template>
+      </p>
+      <p v-if="sealedShelf && !showSaved && filtered.length > 1" class="history-note guide-change">
+        Change between these dates: <strong>{{ signedMoney(guideChange) }}</strong>
       </p>
       <apexchart v-if="filtered.length > 1" type="area" :height="Math.max(height, 280)"
         :options="chartOptions" :series="chartSeries" />
@@ -24,8 +30,8 @@
           <p>One dated observation. A trend needs two dates.</p>
         </div>
       </div>
-      <p v-else class="history-empty" role="status">{{ hasRecorded ? 'No dated prices or saved estimates in this period.' : 'No dated prices or saved estimates yet.' }}</p>
-      <button v-if="filtered.length < 2 && hasRecorded && activeRange !== 'all'"
+      <p v-else class="history-empty" role="status">{{ emptyMessage }}</p>
+      <button v-if="filtered.length < 2 && hasMoreDates"
         type="button" class="range-btn" @click="activeRange = 'all'">View all dates</button>
       <p v-if="filtered.length && selected.covered < selected.total" class="history-note">
         The line covers only these holdings, not your full shelf value.
@@ -35,16 +41,21 @@
         <template v-if="selected.source === 'saved'">
           Older snapshots may include purchase costs. These are saved shelf estimates, not verified historical market prices.
         </template>
+        <template v-else-if="sealedShelf"> These are archived price guides, not completed sales.</template>
         <template v-else-if="filtered.length > 1">The line connects recorded dates only. Conflicting prices for the same day are omitted.</template>
       </p>
+      <button v-if="sealedShelf && hasSaved" type="button" class="history-source-action"
+        :aria-pressed="showSaved" @click="showSaved = !showSaved">
+        {{ showSaved ? 'Back to archived sealed prices' : 'View saved shelf estimates instead' }}
+      </button>
     </template>
   </section>
 </template>
 
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
-import { exactSeries, mergeObservedPrices, savedShelfEstimates, selectShelfHistory } from '../utils/portfolioHistory'
-import { estimatedTotal, exactCurrentObservation, lotQuantity, matchesSavedObservation, money } from '../utils/shelfValuation.js'
+import { DAY, exactSeries, mergeObservedPrices, savedShelfEstimates, selectShelfHistory } from '../utils/portfolioHistory'
+import { estimatedTotal, exactCurrentObservation, lotQuantity, matchesSavedObservation, money, signedMoney } from '../utils/shelfValuation.js'
 import { fetchPriceHistory, itemHistoryRef } from '../services/priceHistory'
 import { fetchSealedHistory } from '../services/sealedHistory.js'
 import { usePortfolioStore } from '../stores/portfolio'
@@ -60,9 +71,29 @@ const loading = ref(true)
 const chartSeries = ref([])
 const activeRange = ref('all')
 const measured = ref([])
-const hasRecorded = computed(() => measured.value.some(lot => lot.exact.length || lot.saved.length))
-const selected = computed(() => selectShelfHistory(measured.value, activeRange.value))
+const showSaved = ref(false)
+const sealedShelf = computed(() => measured.value.length > 0 && measured.value.every(lot => lot.type === 'sealed'))
+const exactCount = computed(() => measured.value.filter(lot => lot.exact.length > 0).length)
+const hasSaved = computed(() => measured.value.some(lot => lot.saved.length > 0))
+const basis = computed(() => sealedShelf.value ? (showSaved.value ? 'saved' : 'exact') : 'auto')
+const selected = computed(() => selectShelfHistory(measured.value, activeRange.value, Date.now(), basis.value))
 const filtered = computed(() => selected.value.points)
+const hasRecorded = computed(() => exactCount.value > 0 || hasSaved.value)
+const hasMoreDates = computed(() => activeRange.value !== 'all' &&
+  selectShelfHistory(measured.value, 'all', Date.now(), basis.value).points.length > filtered.value.length)
+const sourceLabel = computed(() => selected.value.source === 'saved'
+  ? 'Saved shelf estimates'
+  : sealedShelf.value ? 'Archived sealed prices' : 'Recorded prices')
+const emptyMessage = computed(() => {
+  if (sealedShelf.value) {
+    if (showSaved.value) return 'No saved shelf estimates in this period.'
+    return exactCount.value ? 'No archived sealed prices in this period.' : 'No archived prices matched these sealed products.'
+  }
+  return hasRecorded.value ? 'No dated prices or saved estimates in this period.' : 'No dated prices or saved estimates yet.'
+})
+const guideChange = computed(() => filtered.value.length > 1
+  ? Math.round((filtered.value.at(-1).y - filtered.value[0].y) * 100) / 100
+  : null)
 const dateText = ms => new Date(ms).toLocaleDateString(undefined, { timeZone: 'UTC', dateStyle: 'medium' })
 
 const ranges = [
@@ -194,6 +225,7 @@ async function buildPortfolioHistory() {
       }
       const quantity = lotQuantity(item)
       return {
+        type: item.type,
         quantity,
         currentCents: Math.round((estimatedTotal(item) ?? 0) * 100),
         exact: mergeObservedPrices(archive, observed, live ? [live] : []),
@@ -211,11 +243,26 @@ watch([filtered, activeRange], ([display]) => {
   const color = display.length >= 2 && display.at(-1).y < display[0].y
     ? 'var(--danger-text)' : 'var(--rail)'
   // Set x-axis tick format based on range — prevents "hours" showing on 7D/1M
-  const dtFmt = rangeDateFormats[activeRange.value] || { format: 'MMM yyyy' }
+  const span = (display.at(-1)?.x || 0) - (display[0]?.x || 0)
+  const dtFmt = rangeDateFormats[activeRange.value] || { format: span <= 180 * DAY ? 'dd MMM' : 'MMM yyyy' }
+  let low = Infinity, high = -Infinity
+  for (const { y } of display) { low = Math.min(low, y); high = Math.max(high, y) }
+  const flat = display.length > 1 && low === high
+  const pad = flat ? Math.max(.05, low * .01) : Math.max(.02, (high - low) * .05)
+  const precision = (flat ? pad * 2 : high - low) < 20 ? 2 : 0
+  const axisDollar = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD',
+    minimumFractionDigits: precision, maximumFractionDigits: precision })
   chartOptions.value = {
     ...chartOptions.value,
     colors: [color],
     markers: { ...chartOptions.value.markers, size: display.length <= 12 ? 3 : 0 },
+    yaxis: {
+      ...chartOptions.value.yaxis,
+      min: display.length > 1 ? Math.max(0, low - pad) : undefined,
+      max: display.length > 1 ? high + pad : undefined,
+      tickAmount: 4,
+      labels: { ...chartOptions.value.yaxis.labels, formatter: value => axisDollar.format(value) },
+    },
     xaxis: {
       ...chartOptions.value.xaxis,
       labels: {
@@ -231,7 +278,7 @@ watch([filtered, activeRange], ([display]) => {
       tickAmount: activeRange.value === '7d' ? 7 : activeRange.value === '1m' ? 6 : undefined,
     },
   }
-  chartSeries.value = [{ name: selected.value.source === 'saved' ? 'Saved shelf estimates' : 'Recorded prices', data: display }]
+  chartSeries.value = [{ name: sourceLabel.value, data: display }]
 })
 
 // Debounce rebuild so rapid price refreshes don't trigger multiple full chart rebuilds
@@ -255,6 +302,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .history-note { color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+.history-source, .guide-change { margin-block: 4px; }
+.history-source-action { min-height: 44px; padding: 6px 0; color: var(--text-primary); text-decoration: underline; background: none; border: none; cursor: pointer; text-align: left; font: inherit; font-size: .78rem; }
 .history-empty { padding: 18px 0; max-width: 48ch; }
 .single-observation { display: flex; align-items: flex-start; gap: 10px; }
 .single-observation-dot { margin-top: .42em; width: .72em; height: .72em; flex-shrink: 0; border-radius: 50%; background: var(--rail); }

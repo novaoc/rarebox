@@ -1,3 +1,5 @@
+import { resolveLegacySealedIdentity } from './sealedIdentity.js'
+
 const DAY = 86400000
 const CACHE_MS = 5 * 60 * 1000
 const cache = new Map()
@@ -42,7 +44,14 @@ export function readSealedSeries(doc, ref, now = Date.now()) {
 }
 
 export async function fetchSealedHistory(item) {
-  const ref = sealedHistoryRef(item)
+  let ref = sealedHistoryRef(item)
+  if (!ref) {
+    const recovered = await resolveLegacySealedIdentity(item)
+    if (!recovered) return []
+    // An ephemeral reference for this chart, never written back to the lot.
+    const { game, lang, sku: tcgplayerId } = recovered
+    ref = sealedHistoryRef({ type: 'sealed', game, _lang: lang, tcgplayerId })
+  }
   if (!ref) return []
   let hit = cache.get(ref.file)
   if (!(hit?.expires > Date.now())) {

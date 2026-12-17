@@ -158,13 +158,19 @@ export function comparableHistory(lots, now = Date.now()) {
 // Pick a like-for-like series inside the selected window. A saved-estimate
 // line can restore legacy shelf history, but it is never spliced into the
 // exact-guide line or used as evidence of a past price for a printing.
-export function selectShelfHistory(lots, range, now = Date.now()) {
+export function selectShelfHistory(lots, range, now = Date.now(), basis = 'auto') {
   const choose = (field, source) => ({
     ...comparableHistory(lots.map(lot => ({ ...lot, series: shelfWindow(lot[field] || [], range, now) })), now),
     source,
   })
-  const exact = choose('exact', 'exact')
-  const saved = choose('saved', 'saved')
+  const exact = () => choose('exact', 'exact')
+  const saved = () => choose('saved', 'saved')
+  if (basis === 'exact') return exact()
+  if (basis === 'saved') return saved()
+  return preferredHistory(exact(), saved())
+}
+
+function preferredHistory(exact, saved) {
   const trend = result => Math.min(result.points.length, 2)
   if (trend(saved) !== trend(exact)) return trend(saved) > trend(exact) ? saved : exact
   if (!trend(exact)) return exact

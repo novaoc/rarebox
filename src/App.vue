@@ -454,6 +454,9 @@ onErrorCaptured((err, instance, info) => {
 .storage-error p { margin: 1rem 0; }
 
 .app-layout {
+  /* The Binder filters and header share the same status-area-aware edge. */
+  --app-safe-area-top: env(safe-area-inset-top, 0px);
+  --app-header-height: calc(var(--header-height) + var(--app-safe-area-top));
   min-height: 100vh;
   display: flex;
   flex-direction: column;
@@ -469,8 +472,8 @@ onErrorCaptured((err, instance, info) => {
   gap: 16px;
   /* installed PWAs draw under the phone status bar (iOS black-translucent,
      Android edge-to-edge) — pad the top bar clear of clock/battery */
-  height: calc(var(--header-height) + env(safe-area-inset-top, 0px));
-  padding: env(safe-area-inset-top, 0px) clamp(12px, 3vw, 28px) 0;
+  height: var(--app-header-height);
+  padding: var(--app-safe-area-top) clamp(12px, 3vw, 28px) 0;
   background: var(--bg-primary);
   border-bottom: var(--bw) solid var(--ink);
 }

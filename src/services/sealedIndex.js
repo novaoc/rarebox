@@ -50,6 +50,20 @@ function loadFile(file) {
   return cache.get(file).promise
 }
 
+// Reuse the same local catalogue cache as the picker. A failed language
+// partition cannot prove an identity unique, so recover nothing on failure.
+export async function loadSealedIdentityCatalog(game) {
+  if (!Object.hasOwn(GAME_FILES, game)) return null
+  const files = GAME_FILES[game]
+  const groups = await Promise.all(files.map(loadFile))
+  if (groups.some(rows => !rows.length)) return null
+  return groups.flatMap((rows, i) => rows.map(([id, name, set, upc]) => ({
+    id: String(id), name, set, upc, game,
+    lang: files[i] === 'pokemon-jp'
+      || (game === 'one-piece' && /\bJapanese\b|\(JP\)/i.test(name)) ? 'ja' : 'en',
+  })))
+}
+
 export function sealedImageUrl(productId) {
   return `https://tcgplayer-cdn.tcgplayer.com/product/${productId}_200w.jpg`
 }
