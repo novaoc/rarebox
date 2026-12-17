@@ -62,16 +62,58 @@ export function mergeObservedPrices(...sources) {
     .filter(Boolean).sort((a, b) => a.x - b.x)
 }
 
-// Keep the same holdings for the entire line. If a single recent quote would
-// erase a longer comparison, prefer the jointly recorded basket with history;
-// the UI tells collectors exactly how many holdings this still represents.
+// If every holding has different recorded dates, choose a fixed subset
+// that actually overlaps. No value is carried forward or substituted.
 export function comparableHistory(lots, now = Date.now()) {
   const tomorrow = (Math.floor(now / DAY) + 1) * DAY
-  const eligible = lots.map(lot => ({
-    ...lot, series: lot.series.filter(row => row.x < tomorrow),
+  const eligible = lots.filter(lot => Number.isSafeInteger(lot.quantity) && lot.quantity > 0).map(lot => ({
+    ...lot, series: mergeObservedPrices(lot.series.filter(row => row.x < tomorrow)),
   }))
+  const withTotal = result => ({ ...result, total: lots.length })
   const all = sharedHistory(eligible)
-  if (all.points.length > 1) return all
-  const withHistory = sharedHistory(eligible.filter(lot => lot.series.length > 1))
-  return withHistory.points.length > 1 ? { ...withHistory, total: lots.length } : all
+  if (all.points.length > 1) return withTotal(all)
+  const withHistory = eligible.filter(lot => lot.series.length > 1)
+  const history = sharedHistory(withHistory)
+  if (history.points.length > 1) return withTotal(history)
+  if (!withHistory.length) return withTotal(all)
+
+  const byDay = new Map()
+  for (const [index, lot] of withHistory.entries()) {
+    for (const { x } of lot.series) {
+      if (!byDay.has(x)) byDay.set(x, new Set())
+      byDay.get(x).add(index)
+    }
+  }
+  const days = [...byDay.keys()].sort((a, b) => a - b)
+  // Bound comparisons for large shelves: consider high-coverage days and
+  // spread some candidates through the archive. Each lot's own endpoints
+  // also qualify, so two actual observations can never yield a blank chart.
+  const dense = [...days].sort((a, b) => byDay.get(b).size - byDay.get(a).size || b - a).slice(0, 32)
+  const spaced = Array.from({ length: 32 }, (_, i) => days[Math.round(i * (days.length - 1) / 31)])
+  const anchors = [...new Set([...dense, ...spaced])].sort((a, b) => a - b)
+  let best = { indexes: [], span: -1, end: -1 }
+  const seen = new Set()
+  function consider(start, end) {
+    if (start >= end) return
+    const key = start + ':' + end
+    if (seen.has(key)) return
+    seen.add(key)
+    const first = byDay.get(start), last = byDay.get(end)
+    const span = end - start
+    if (Math.min(first.size, last.size) < best.indexes.length) return
+    const [smaller, larger] = first.size <= last.size ? [first, last] : [last, first]
+    const indexes = []
+    for (const index of smaller) if (larger.has(index)) indexes.push(index)
+    if (indexes.length > best.indexes.length ||
+      (indexes.length === best.indexes.length && (span > best.span || (span === best.span && end > best.end)))) {
+      best = { indexes, span, end }
+    }
+  }
+  for (const { series } of withHistory) consider(series[0].x, series.at(-1).x)
+  for (let i = 0; i < anchors.length; i++) {
+    for (let j = i + 1; j < anchors.length; j++) consider(anchors[i], anchors[j])
+  }
+  return best.indexes.length
+    ? withTotal(sharedHistory(best.indexes.map(index => withHistory[index])))
+    : withTotal(all)
 }

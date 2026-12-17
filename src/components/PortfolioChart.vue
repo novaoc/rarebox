@@ -23,9 +23,9 @@
           <p>One dated observation. A trend needs two dates.</p>
         </div>
       </div>
-      <p v-else class="history-empty" role="status">No comparable recorded prices yet.</p>
+      <p v-else class="history-empty" role="status">No matching dated prices to chart yet.</p>
       <p v-if="filtered.length" class="history-note">
-        Dates are UTC. Current quantities are used for the same holdings at each date, not past transactions.
+        Dates are UTC. The chart tracks the same holdings at each date using current quantities, not past transactions.
         <template v-if="filtered.length > 1"> The line connects recorded dates only. Conflicting prices for the same day are omitted.</template>
       </p>
     </template>

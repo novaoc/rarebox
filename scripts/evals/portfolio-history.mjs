@@ -85,3 +85,28 @@ assert.equal(exactCurrentObservation({ ...gifted, marketObservation: sealedQuote
 assert.equal(exactCurrentObservation({ ...gifted, _lang: 'ja', marketObservation: sealedQuote }), null)
 assert.equal(exactCurrentObservation({ ...gifted, currentValue: 23, marketObservation: sealedQuote }), null)
 console.log('PASS single observed cohort, exact dates, separate known-cost estimate, legacy blank and intentional $0')
+
+// Production regression: every lot has history, but not all on the same
+// dates. Draw a fixed measured cohort and keep coverage honest.
+const mixedLargeShelf = [
+  ...Array.from({ length: 160 }, () => ({ quantity: 1, series: sourceB })),
+  ...Array.from({ length: 71 }, () => ({ quantity: 3, series: [
+    point('2025-01-02', 300), point('2026-01-04', 400),
+  ] })),
+  { quantity: 1, series: pricedSlab },
+]
+const fixed = comparableHistory(mixedLargeShelf, stale)
+assert.equal(fixed.total, 232)
+assert.equal(fixed.covered, 160)
+assert.deepEqual(fixed.points.map(p => p.y), [1760, 1920, 2080])
+const onDifferentDates = comparableHistory([
+  { quantity: 3, series: [point('2026-01-06', 7), point('2026-01-07', 0)] },
+  { quantity: 1, series: [point('2026-01-08', 90), point('2026-01-09', 99)] },
+], stale)
+assert.equal(onDifferentDates.covered, 1)
+assert.equal(onDifferentDates.points.length, 2)
+assert.deepEqual(comparableHistory([
+  { quantity: 1, series: [{ x: x + 20, y: 0 }, { x: x + 500, y: 0 }] },
+  { quantity: 2, series: [point('2027-03-01', 5)] },
+], stale), { covered: 1, total: 2, points: [{ x, y: 0 }] })
+console.log('PASS 232-holding staggered history chooses a fixed observed subset')
