@@ -1,58 +1,74 @@
-// Fetches live meta deck data from a static asset built daily in CI
-// (scripts/build_meta_decks.py does the scraping + card resolution —
-// the app is local-only, no serverless endpoints)
-// Client just caches the result for 24h
+import pokemonPlayedDeck from '../data/pokemonPlayedDeck.json'
 
+// Static assets are built by the refresh job. Cache fetch time is never a source date.
 const CACHE_KEY = 'rarebox_meta_decks_cache'
-const CACHE_TTL = 1000 * 60 * 60 * 24 // 24 hours
-const CACHE_VERSION = 2 // bump to invalidate stale fallback data
+const CACHE_TTL = 1000 * 60 * 60 * 24
+const CACHE_VERSION = 3
+const MAX_SNAPSHOT_AGE = 48 * 60 * 60 * 1000
 
-function getCacheKey(game) {
-  return `${CACHE_KEY}_${game || 'pokemon'}`
+export const META_SOURCES = {
+  pokemon: { name: 'Limitless TCG', url: 'https://limitlesstcg.com/decks/lists' },
+  mtg: { name: 'MTGTop8', url: 'https://www.mtgtop8.com/format?f=ST' },
+  lorcana: { name: 'inkDecks', url: 'https://inkdecks.com/lorcana-decks' },
+  'one-piece': { name: 'OPTCG.ONE', url: 'https://www.optcg.one/decklists' },
+  riftbound: { name: 'RiftDecks', url: 'https://riftdecks.com/riftbound-decks' },
+  yugioh: { name: 'YGOPRODeck', url: 'https://ygoprodeck.com/tournaments/' },
+}
+
+function snapshotStatus(result) {
+  const time = Date.parse(result.generatedAt)
+  return { ...result, stale: Number.isFinite(time) && Date.now() - time > MAX_SNAPSHOT_AGE }
+}
+
+function withPlayedList(game, result) {
+  const played = game === 'pokemon' ? [pokemonPlayedDeck] : []
+  return { ...result, decks: [...played, ...result.decks] }
+}
+
+export function getMetaExamples(game) {
+  return withPlayedList(game, {
+    source: 'examples',
+    decks: getFallbackDecks(game).map(deck => ({ ...deck, game, listKind: 'example' })),
+    generatedAt: null,
+    stale: false,
+  })
 }
 
 export async function fetchLiveMetaDecks(game = 'pokemon') {
-  const cacheKey = getCacheKey(game)
-
-  // Check cache first
+  const cacheKey = `${CACHE_KEY}_${game}`
+  let cached
   try {
-    const cached = JSON.parse(localStorage.getItem(cacheKey))
-    if (cached && cached.version === CACHE_VERSION && Date.now() - cached.timestamp < CACHE_TTL) {
-      return cached.decks
+    const entry = JSON.parse(localStorage.getItem(cacheKey))
+    if (entry?.version === CACHE_VERSION && entry.result?.decks?.length) {
+      cached = entry
+      if (Date.now() - cached.fetchedAt < CACHE_TTL) return withPlayedList(game, snapshotStatus(cached.result))
     }
   } catch {}
 
-  // Try the pre-built static asset
-  let serverDecks = []
+  // No cross-origin calls are made from this screen. A missing JSON route may be SPA HTML.
   try {
     const res = await fetch(`/meta-decks/${game}.json`, { signal: AbortSignal.timeout(10000) })
-    if (res.ok) {
+    if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
       const data = await res.json()
-      if (data.decks?.length) serverDecks = data.decks
+      const decks = (Array.isArray(data.decks) ? data.decks : [])
+        .filter(deck => typeof deck?.name === 'string' && Array.isArray(deck.cards) && deck.cards.length > 0)
+        .slice(0, 10)
+        .map(deck => ({
+          ...deck,
+          game,
+          listKind: deck.listKind || (game === 'pokemon' ? 'core' : 'unverified'),
+        }))
+      const stamp = typeof data.generatedAt === 'string' ? Date.parse(data.generatedAt) : NaN
+      const generatedAt = Number.isFinite(stamp) && stamp <= Date.now() ? new Date(stamp).toISOString() : null
+      if (decks.length) {
+        const result = { source: 'snapshot', decks, generatedAt }
+        try { localStorage.setItem(cacheKey, JSON.stringify({ version: CACHE_VERSION, fetchedAt: Date.now(), result })) } catch {}
+        return withPlayedList(game, snapshotStatus(result))
+      }
     }
   } catch {}
 
-  const fallback = getFallbackDecks(game)
-
-  // Merge: keep server decks that have cards, pad with fallback to 10
-  const validServer = serverDecks.filter(d => d.cards?.length > 0)
-  const existingNames = new Set(validServer.map(d => d.archetype || d.name))
-  const extras = fallback.filter(d => !existingNames.has(d.archetype || d.name))
-  const merged = [...validServer, ...extras].slice(0, 10)
-
-  // Don't cache fallback-only data — it gets stale and prevents
-  // users from seeing deck data updates until 24h expire.
-  if (validServer.length > 0) {
-    localStorage.setItem(cacheKey, JSON.stringify({
-      version: CACHE_VERSION,
-      timestamp: Date.now(),
-      decks: merged,
-    }))
-  } else {
-    // No server data — remove any stale cache so fallback updates take effect immediately
-    try { localStorage.removeItem(cacheKey) } catch {}
-  }
-  return merged
+  return cached ? withPlayedList(game, { ...snapshotStatus(cached.result), source: 'cached' }) : getMetaExamples(game)
 }
 
 // ── Fallback meta decks for all TCGs ──────────────────────────────────

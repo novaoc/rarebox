@@ -5,6 +5,7 @@ import { getMarketPrice } from '../services/pokemonApi'
 import { multiSearch, resolveCard, searchRiftboundBySet, searchLorcanaBySet } from '../services/tcg/multiSearch'
 
 const STORAGE_KEY = 'rarebox_decks'
+export const hasDeckPrice = price => Number.isFinite(price) && price >= 0
 
 function generateId() {
   return crypto.randomUUID()
@@ -72,7 +73,7 @@ export const useDeckStore = defineStore('decks', () => {
       // $0 is a real market price — never collapse with || null
       const raw = card.price != null ? card.price : getMarketPrice(card)
       const p = typeof raw === 'number' ? raw : raw?.price
-      const price = (typeof p === 'number' && Number.isFinite(p)) ? p : null
+      const price = hasDeckPrice(p) ? p : null
       const image = card.image || card.images?.small || ''
       const game = card.game || deck.game || 'pokemon'
 
@@ -106,7 +107,8 @@ export const useDeckStore = defineStore('decks', () => {
         setCode: cardData.setCode || '',
         number: cardData.number || '',
         quantity: cardData.quantity || 1,
-        price: cardData.price || null,
+        price: hasDeckPrice(cardData.price) ? cardData.price : null,
+        ...(cardData.identityStatus === 'source-only' ? { identityStatus: 'source-only' } : {}),
         image: cardData.image || '',
         game: cardData.game || deck.game || 'pokemon',
       })
@@ -149,27 +151,38 @@ export const useDeckStore = defineStore('decks', () => {
       }
     }
 
-    let totalCost = 0
+    let totalCostCents = 0
+    let pricedNeededCards = 0
+    let unmatchedCards = 0
     let totalCards = 0
     let ownedCards = 0
     let neededCards = 0
 
     for (const card of deck.cards) {
       const needed = card.quantity || 1
-      const owned = Math.min(ownedMap[card.cardId] || 0, needed)
+      const unmatched = card.identityStatus === 'source-only'
+      if (unmatched) unmatchedCards += needed
+      const owned = unmatched ? 0 : Math.min(ownedMap[card.cardId] || 0, needed)
       const stillNeeded = needed - owned
 
       totalCards += needed
       ownedCards += owned
       neededCards += stillNeeded
-      totalCost += (card.price || 0) * stillNeeded
+      if (!unmatched && hasDeckPrice(card.price)) {
+        // Market estimates are in USD. Sum in cents to avoid binary rounding drift.
+        totalCostCents += Math.round(card.price * 100) * stillNeeded
+        pricedNeededCards += stillNeeded
+      }
     }
 
     return {
       totalCards,
       ownedCards,
       neededCards,
-      totalCost,
+      totalCost: totalCostCents / 100,
+      pricedNeededCards,
+      unpricedNeededCards: neededCards - pricedNeededCards,
+      unmatchedCards,
       completionPct: totalCards > 0 ? Math.round((ownedCards / totalCards) * 100) : 0,
       isComplete: neededCards === 0 && totalCards > 0,
     }
@@ -225,6 +238,12 @@ export const useDeckStore = defineStore('decks', () => {
 
   async function importMetaDeck(metaDeck) {
     const deck = createDeck(metaDeck.name, metaDeck.game || 'pokemon')
+    if (['core', 'example', 'event', 'unverified'].includes(metaDeck.listKind)) {
+      updateDeck(deck.id, {
+        listKind: metaDeck.listKind,
+        quoteDate: typeof metaDeck.quoteDate === 'string' ? metaDeck.quoteDate : null,
+      })
+    }
     const promises = metaDeck.cards.map(async (card) => {
       if (card.cardId) {
         addCardRaw(deck.id, {
@@ -234,7 +253,8 @@ export const useDeckStore = defineStore('decks', () => {
           setCode: card.setCode || '',
           number: card.number || '',
           quantity: card.quantity,
-          price: card.price || null,
+          price: card.price ?? null,
+          identityStatus: card.identityStatus,
           image: card.image || '',
           game: card.game || metaDeck.game || 'pokemon',
         })
@@ -290,10 +310,10 @@ export const useDeckStore = defineStore('decks', () => {
     const deck = decks.value.find(d => d.id === deckId)
     if (!deck) return
     const promises = deck.cards.map(async (card) => {
-      if (card.price) return
+      if (card.identityStatus === 'source-only' || hasDeckPrice(card.price)) return
       try {
         const fullCard = await resolveCard(card.cardId, card.game)
-        if (fullCard?.price != null) card.price = fullCard.price
+        if (hasDeckPrice(fullCard?.price)) card.price = fullCard.price
       } catch {}
     })
     await Promise.allSettled(promises)

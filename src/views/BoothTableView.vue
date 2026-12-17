@@ -1,5 +1,5 @@
 <template>
-  <div class="bt-page" v-if="booth">
+  <div class="bt-page" v-if="booth && portfolio.initialized">
     <!-- Sticky head: exit, recap, the two things you reach for between deals -->
     <header class="bt-head">
       <router-link :to="`/booth/${booth.id}`" class="btn btn-ghost btn-sm">← Done</router-link>
@@ -27,7 +27,10 @@
     <div class="bt-tools">
       <input ref="filterInput" v-model="filter" class="input bt-filter" placeholder="🔍 Find a listing…" />
       <button class="btn btn-secondary" :disabled="atCap" @click="openSearch">+ Add</button>
+      <router-link class="btn btn-secondary" :to="{ name: 'TradeAnalyzer', query: { from: 'booth', boothId: booth.id } }">Compare a trade</router-link>
     </div>
+    <p class="bt-cap-note">Set the agreed price before tapping Sold. One copy per sale.</p>
+    <p v-if="inventoryError" class="text-danger" role="alert">{{ inventoryError }}</p>
     <p v-if="atCap" class="bt-cap-note">Booth is full ({{ MAX_BOOTH_ITEMS }}) — remove something or split into a second booth.</p>
 
     <div v-if="!visibleItems.length" class="empty-state">
@@ -51,12 +54,12 @@
         </div>
         <div class="bt-item-main">
           <div class="bt-item-name">{{ it.name }}</div>
-          <div class="bt-item-sub">{{ [it.setName, it.number ? '#' + it.number : ''].filter(Boolean).join(' · ') }}</div>
+          <div class="bt-item-sub">{{ lotLabel(it) }}</div>
           <div v-if="demandFlags.get(i)" class="bt-iso-flag" :title="'Wanted by ' + demandFlags.get(i).join(', ')">
             🎯 ISO — {{ demandFlags.get(i)[0] }}<template v-if="demandFlags.get(i).length > 1"> +{{ demandFlags.get(i).length - 1 }}</template>
           </div>
           <div class="bt-item-meta">
-            <span class="bt-price">$<input type="number" min="0" step="0.01" class="bt-price-input" v-model.number="it.price" @change="it.price = Math.max(0, +it.price || 0); persist()" /></span>
+            <span class="bt-price">$<input type="number" min="0" step="0.01" class="bt-price-input" :aria-label="'Sale price for ' + it.name" v-model.number="it.price" @change="it.price = Math.max(0, +it.price || 0); persist()" /></span>
             <span v-if="(it.qty || 1) > 1" class="badge badge-info">×{{ it.qty }}</span>
             <button class="btn btn-ghost btn-icon" aria-label="Remove listing (not a sale)" @click="removeQuiet(i)">✕</button>
           </div>
@@ -88,7 +91,7 @@
       <div v-if="logOpen" class="bt-log-list">
         <div v-for="e in today" :key="e.id" class="bt-log-row">
           <span class="bt-log-time">{{ fmtTime(e.ts) }}</span>
-          <span class="bt-log-name">{{ e.name }}</span>
+          <span class="bt-log-name">{{ e.name }} · {{ lotLabel(e) }}</span>
           <span class="badge" :class="kindBadge(e)">{{ kindLabel(e) }}</span>
         </div>
       </div>
@@ -130,26 +133,20 @@
               <span class="bt-search-name">{{ c.name }} <span v-if="c.sealed" class="badge badge-info bt-sealed">Sealed</span><span v-else-if="c.jp" class="badge badge-info bt-sealed">JP</span>
                 <span class="bt-search-sub">{{ [c.set, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ') }}</span>
               </span>
-              <template v-if="c.graded">
-                <span v-if="buyMode" class="bt-cost-wrap">paid $<input type="number" min="0" step="0.01" class="bt-cost" v-model.number="c._cost" /></span>
-                <span class="bt-grade-btns">
-                  <button v-if="c.psa9" class="btn btn-secondary btn-sm" :disabled="atCap" @click="addGraded(c, 'PSA 9', c.psa9, buyMode)">9 · {{ fmtMoney(c.psa9) }}</button>
-                  <button v-if="c.psa10" class="btn btn-primary btn-sm" :disabled="atCap" @click="addGraded(c, 'PSA 10', c.psa10, buyMode)">10 · {{ fmtMoney(c.psa10) }}</button>
-                </span>
-              </template>
+              <BoothSlabPicker v-if="c.graded" :product="c" :buy="buyMode" :disabled="atCap" @pick="addFromSearch($event, buyMode)" />
               <template v-else-if="buyMode">
-                <span class="bt-cost-wrap">paid $<input type="number" min="0" step="0.01" class="bt-cost" v-model.number="c._cost" :placeholder="c.price ? c.price.toFixed(2) : '0'" /></span>
-                <button class="btn btn-primary btn-sm" :disabled="atCap" @click="addFromSearch(c, true)"><RbIcon name="coin" :size="14" /> Buy</button>
+                <span class="bt-cost-wrap">paid $<input type="number" min="0" step="0.01" class="bt-cost" v-model.number="c._cost" placeholder="Paid" /></span>
+                <button class="btn btn-primary btn-sm" :disabled="atCap || moneyOrNull(c._cost) == null" @click="addFromSearch(c, true)"><RbIcon name="coin" :size="14" /> Buy</button>
               </template>
               <template v-else>
-                <span class="bt-search-price">{{ c.price ? fmtMoney(c.price) : '—' }}</span>
+                <span class="bt-search-price">{{ c.price != null ? fmtMoney(c.price) : '—' }}</span>
                 <button class="btn btn-primary btn-sm" :disabled="atCap" @click="addFromSearch(c)">+ Add</button>
               </template>
             </div>
             <p v-if="searchBusy || gradedBusy" class="text-muted bt-search-msg">Searching…</p>
             <p v-else-if="searched && searchCat === 'graded' && !visibleResults.length" class="text-muted bt-search-msg">No graded market found — graded prices come from PriceCharting and need a connection.</p>
             <p v-else-if="searched && !visibleResults.length" class="text-muted bt-search-msg">No {{ searchCat === 'all' ? 'matches' : searchCat }} — try fewer words or another type.</p>
-            <p v-else-if="!searched" class="text-muted bt-search-msg">Singles and sealed, all six games. Bought a collection mid-show? Flip the toggle and the cost comes off your table cash.</p>
+            <p v-else-if="!searched" class="text-muted bt-search-msg">Singles, sealed and graded slabs. Bought a collection mid-show? Flip the toggle and the cost comes off your table cash.</p>
           </div>
         </div>
         <div class="modal-footer">
@@ -173,32 +170,34 @@
               <img v-if="trade.it.img" :src="trade.it.img" class="bt-search-img" @error="$event.target.style.display='none'" />
               <span v-else class="bt-search-img bt-search-noimg"><RbIcon name="card" :size="22" /></span>
               <span class="bt-search-name">{{ trade.it.name }}
-                <span class="bt-search-sub">{{ [trade.it.setName, trade.it.number ? '#' + trade.it.number : ''].filter(Boolean).join(' · ') }}</span>
+                <span class="bt-search-sub">{{ lotLabel(trade.it) }}</span>
               </span>
               <span class="bt-search-price">{{ fmtMoney(trade.it.price) }}</span>
             </div>
           </div>
 
           <span class="bt-trade-label">What came in? <span class="text-muted">(optional — search &amp; take)</span></span>
+          <label class="bt-mini"><input type="checkbox" v-model="tradeGraded" /> Search graded slabs</label>
           <form class="bt-search-bar" @submit.prevent="runTradeSearch">
             <input v-model="tradeQuery" class="input" placeholder="e.g. OP-05 booster box" />
             <button class="btn btn-secondary btn-sm" type="submit" :disabled="tradeBusy || tradeQuery.trim().length < 2">{{ tradeBusy ? '…' : 'Search' }}</button>
           </form>
           <div v-if="tradeResults.length" class="bt-search-list bt-trade-results">
-            <div v-for="c in tradeResults" :key="(c.sealed ? 's' : 'c') + c.game + c.id" class="bt-search-row">
+            <div v-for="c in tradeResults" :key="(c.graded ? 'g' : c.sealed ? 's' : 'c') + c.game + c.id" class="bt-search-row">
               <img v-if="c.image" :src="c.image" class="bt-search-img" loading="lazy" @error="$event.target.style.display='none'" />
               <span v-else class="bt-search-img bt-search-noimg"><RbIcon name="card" :size="22" /></span>
               <span class="bt-search-name">{{ c.name }} <span v-if="c.sealed" class="badge badge-info bt-sealed">Sealed</span><span v-else-if="c.jp" class="badge badge-info bt-sealed">JP</span>
                 <span class="bt-search-sub">{{ [c.set, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ') }}</span>
               </span>
-              <span class="bt-search-price">{{ c.price ? fmtMoney(c.price) : '—' }}</span>
-              <button class="btn btn-primary btn-sm" @click="takeIncoming(c)"><RbIcon name="download" :size="14" /> Take</button>
+              <BoothSlabPicker v-if="c.graded" :product="c" action="Take" @pick="takeIncoming" />
+              <span v-else class="bt-search-price">{{ c.price != null ? fmtMoney(c.price) : '—' }}</span>
+              <button v-if="!c.graded" class="btn btn-primary btn-sm" @click="takeIncoming(c)"><RbIcon name="download" :size="14" /> Take</button>
             </div>
           </div>
 
           <div v-if="tradeIncoming.length" class="bt-incoming">
             <div v-for="(inc, ii) in tradeIncoming" :key="ii" class="bt-incoming-row">
-              <span class="bt-search-name">{{ inc.name }}<span class="bt-search-sub">{{ inc.setName }}</span></span>
+              <span class="bt-search-name">{{ inc.name }}<span class="bt-search-sub">{{ lotLabel(inc) }}</span></span>
               <label class="bt-mini">value $<input type="number" min="0" step="0.01" class="bt-cost" v-model.number="inc.value" /></label>
               <label class="bt-mini bt-list-toggle"><input type="checkbox" v-model="inc.list" /> list it</label>
               <button class="btn btn-ghost btn-icon" aria-label="Remove incoming item" @click="tradeIncoming.splice(ii, 1)">✕</button>
@@ -214,7 +213,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary" @click="closeTrade">Cancel</button>
-          <button class="btn btn-primary" @click="logTrade">
+          <button class="btn btn-primary" :disabled="!tradeValid" @click="logTrade">
             Log trade{{ tradeIncoming.filter(x => x.list).length ? ` (+${tradeIncoming.filter(x => x.list).length} to table)` : '' }}
           </button>
         </div>
@@ -312,11 +311,15 @@ import { exportBoothLedger } from '../utils/boothExcel'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
 import { rankForTable, dedupeForTable } from '../utils/tableSearchRank'
 import { searchGradedProducts } from '../services/priceServer'
+import BoothSlabPicker from '../components/BoothSlabPicker.vue'
 import { tokenMatch } from '../utils/search'
 import { generateSecret, displayUrl, deriveChannel, deriveSigChannel, publishState, subscribeSig } from '../utils/remoteQr'
 import { phonePeer } from '../utils/remoteP2p'
-import { shelfAdd, shelfRemove, returnToSource, reclaimFromSource } from '../utils/boothShelf'
+import { lotLabel, catalogListing, moneyOrNull } from '../utils/boothInventory'
+import { canMoveListing, linkedLot, restoreLot, shelfAdd, shelfRemove, returnToSource, reclaimFromSource } from '../utils/boothShelf'
 
+import { usePortfolioStore } from '../stores/portfolio'
+const portfolio = usePortfolioStore()
 const route = useRoute()
 const booths = ref(loadBooths())
 const booth = computed(() => booths.value.find(b => b.id === route.params.id))
@@ -368,7 +371,7 @@ const matchedItems = computed(() => {
   const q = filterDebounced.value.trim()
   const out = []
   for (let i = 0; i < items.length; i++) {
-    if (!q || tokenMatch(q, items[i].name, items[i].setName, items[i].number)) out.push({ it: items[i], i })
+    if (!q || tokenMatch(q, items[i].name, lotLabel(items[i]), items[i].certNumber, items[i].upc)) out.push({ it: items[i], i })
   }
   return out
 })
@@ -427,20 +430,30 @@ function decrementListing(i) {
   return snapshot
 }
 
+const inventoryError = ref('')
+function validListing(it) {
+  const ok = it && canMoveListing(booth.value, it)
+  inventoryError.value = ok ? '' : 'Listing out of sync. Check your booth shelf before continuing.'
+  return ok
+}
+
 function sell(i) {
   const it = booth.value.items[i]
-  if (!it) return
+  if (!validListing(it)) return
+  const paid = moneyOrNull(it.price)
+  if (paid == null) return
   const entry = addEntry(journal.value, {
     boothId: booth.value.id, boothName: booth.value.name, kind: 'sale',
-    name: it.name, setName: it.setName, price: it.price, cash: it.price,
+    listing: it, purchasePrice: linkedLot(booth.value, it)?.purchasePrice,
+    name: it.name, setName: it.setName, price: paid, cash: paid,
     game: it.game, type: it.type, cardId: it.cardId,
   })
   const snapshot = decrementListing(i)
-  shelfRemove(booth.value, snapshot, 1)
+  const lot = shelfRemove(booth.value, snapshot, 1)
   persist()
   showUndo({
     label: `Sold ${snapshot.name} — ${fmtMoney(snapshot.price)}`,
-    journalIds: [entry.id], snapshot, index: i, incoming: [],
+    journalIds: [entry.id], lot, row: it, snapshot, index: i, incoming: [],
   })
 }
 
@@ -449,13 +462,15 @@ const trade = ref(null) // { i, it }
 const tradeQuery = ref('')
 const tradeResults = ref([])
 const tradeBusy = ref(false)
+const tradeGraded = ref(false)
 const tradeIncoming = ref([]) // { ...itemFields, value, list }
 const tradeCashDir = ref('')
 const tradeCashAmt = ref(0)
 
 function openTrade(i) {
   const it = booth.value.items[i]
-  if (!it) return
+  if (!validListing(it)) return
+  tradeGraded.value = false
   trade.value = { i, it }
   tradeQuery.value = ''
   tradeResults.value = []
@@ -463,15 +478,32 @@ function openTrade(i) {
   tradeCashDir.value = ''
   tradeCashAmt.value = 0
 }
-function closeTrade() { trade.value = null }
+function closeTrade() { tradeSeq++; tradeBusy.value = false; trade.value = null }
 
 let tradeSeq = 0
+watch([tradeQuery, tradeGraded], () => {
+  tradeSeq++
+  tradeBusy.value = false
+  tradeResults.value = []
+})
+const tradeValid = computed(() => {
+  const incoming = tradeIncoming.value
+  const available = MAX_BOOTH_ITEMS - booth.value.items.length + (trade.value?.it.qty === 1 ? 1 : 0)
+  return incoming.filter(i => i.list).length <= available
+    && incoming.every(i => moneyOrNull(i.value) != null)
+    && (!tradeCashDir.value || moneyOrNull(tradeCashAmt.value) != null)
+})
 async function runTradeSearch() {
   const q = tradeQuery.value.trim()
   if (q.length < 2) return
   const seq = ++tradeSeq
   tradeBusy.value = true
   try {
+    if (tradeGraded.value) {
+      const graded = await searchGradedProducts(q, { limit: 12 })
+      if (seq === tradeSeq) tradeResults.value = graded
+      return
+    }
     const { cards, sealed } = await smartSearch(q, { pageSize: 16, sealedLimit: 10 })
     if (seq !== tradeSeq) return
     tradeResults.value = dedupeForTable(rankForTable([...cards, ...sealed], q))
@@ -484,70 +516,61 @@ async function runTradeSearch() {
 }
 
 function takeIncoming(c) {
-  tradeIncoming.value.push({
-    type: c.sealed ? 'sealed' : 'card',
-    game: c.game || 'pokemon',
-    cardId: c.id || '',
-    name: c.name || '',
-    setName: c.set || '',
-    number: c.number || '',
-    img: c.image || '',
-    value: c.price ? Math.round(c.price * 100) / 100 : 0,
-    list: true,
-  })
+  const item = catalogListing(c)
+  tradeIncoming.value.push({ ...item, value: item.market, list: true })
 }
 
 function logTrade() {
-  if (!trade.value) return
+  if (!trade.value || !tradeValid.value) return
   const { i } = trade.value
   const it = booth.value.items[i]
-  if (!it) { closeTrade(); return }
+  if (it !== trade.value.it || !validListing(it)) { closeTrade(); return }
   const tradeId = generateJournalId()
-  const cash = tradeCashDir.value === 'in' ? +(tradeCashAmt.value || 0)
-    : tradeCashDir.value === 'out' ? -(tradeCashAmt.value || 0) : 0
+  const cash = tradeCashDir.value === 'in' ? moneyOrNull(tradeCashAmt.value)
+    : tradeCashDir.value === 'out' ? -moneyOrNull(tradeCashAmt.value) : 0
   const ids = []
   ids.push(addEntry(journal.value, {
     boothId: booth.value.id, boothName: booth.value.name, kind: 'trade-out',
+    listing: it, purchasePrice: linkedLot(booth.value, it)?.purchasePrice,
     name: it.name, setName: it.setName, price: it.price, cash,
     game: it.game, type: it.type, cardId: it.cardId, tradeId,
   }).id)
+  const snapshot = decrementListing(i)
+  const lot = shelfRemove(booth.value, snapshot, 1)
   const listed = []
   const received = [] // every trade-in, listed or not — undo must reverse all shelf mirrors
   for (const inc of tradeIncoming.value) {
     ids.push(addEntry(journal.value, {
       boothId: booth.value.id, boothName: booth.value.name, kind: 'trade-in',
-      name: inc.name, setName: inc.setName, price: inc.value || 0, cash: 0,
+      listing: inc, purchasePrice: moneyOrNull(inc.value),
+      name: inc.name, setName: inc.setName, price: moneyOrNull(inc.value), cash: 0,
       game: inc.game, type: inc.type, cardId: inc.cardId, tradeId,
     }).id)
-    const incomingItem = {
-      type: inc.type, game: inc.game, cardId: inc.cardId, name: inc.name,
-      setName: inc.setName, number: inc.number, qty: 1,
-      price: inc.value || 0, img: inc.img,
-    }
-    // trade-ins are inventory whether or not they go on the table;
-    // cost basis = the value you gave up for them
-    shelfAdd(booth.value, incomingItem, { qty: 1, purchasePrice: inc.value || 0 })
+    const { value, list, ...lotFields } = inc
+    const incomingItem = { ...lotFields, price: moneyOrNull(value) }
+    shelfAdd(booth.value, incomingItem, { qty: 1, purchasePrice: incomingItem.price })
     received.push(incomingItem)
-    if (inc.list && !atCap.value) {
+    if (list && !atCap.value) {
       booth.value.items.unshift(incomingItem)
       listed.push(incomingItem)
     }
   }
-  const snapshot = decrementListing(booth.value.items.indexOf(it))
-  shelfRemove(booth.value, snapshot, 1)
   persist()
   closeTrade()
   showUndo({
     label: `Traded ${snapshot.name}${listed.length ? ` (+${listed.length} listed)` : ''}`,
-    journalIds: ids, snapshot, index: i, incoming: received,
+    journalIds: ids, lot, row: it, snapshot, index: i, incoming: received,
   })
 }
 
 function removeQuiet(i) {
   const it = booth.value.items[i]
-  if (!it) return
+  if (!validListing(it)) return
   const snapshot = { ...it }
-  returnToSource(booth.value, it)
+  if (!returnToSource(booth.value, it)) {
+    inventoryError.value = 'Source shelf missing. Your stock has not changed.'
+    return
+  }
   booth.value.items.splice(i, 1)
   persist()
   showUndo({ label: `Removed ${it.name}`, journalIds: [], snapshot, index: i, incoming: [], delisted: true, wholeRow: true })
@@ -563,11 +586,10 @@ function undo() {
   const a = lastAction.value
   if (!a) return
   const items = booth.value.items
-  // shelf mirror: a sale/trade-out comes back, trade-ins leave again,
-  // a delisted row is re-listed as new inventory
-  const undoQty = a.wholeRow ? (a.snapshot.qty || 1) : 1
-  if (a.delisted) reclaimFromSource(booth.value, a.snapshot, undoQty)
-  shelfAdd(booth.value, a.snapshot, { qty: undoQty, purchasePrice: 0 })
+  if (a.delisted ? !reclaimFromSource(booth.value, a.snapshot) : !restoreLot(booth.value, a.lot)) {
+    inventoryError.value = 'The original lot has changed. Undo stopped to avoid a duplicate.'
+    return
+  }
   for (const inc of a.incoming || []) shelfRemove(booth.value, inc, inc.qty || 1)
   // Items a trade listed onto the table leave with the undo
   for (const inc of a.incoming || []) {
@@ -575,8 +597,7 @@ function undo() {
     if (at !== -1) items.splice(at, 1)
   }
   // The outgoing row may still exist (qty was decremented) — find it by identity
-  const found = !a.wholeRow && items.find(it =>
-    it.name === a.snapshot.name && it.cardId === a.snapshot.cardId && it.price === a.snapshot.price)
+  const found = a.row && items.includes(a.row) ? a.row : null
   if (found && !a.wholeRow) found.qty = (found.qty || 1) + 1
   else items.splice(Math.min(a.index, items.length), 0, { ...a.snapshot, qty: a.wholeRow ? a.snapshot.qty : 1 })
   for (const id of a.journalIds || []) removeEntry(journal.value, id)
@@ -602,10 +623,10 @@ const CATS = [
 const searchCat = ref('all')
 const gradedResults = ref([])
 const gradedBusy = ref(false)
-let gradedFor = ''
+const gradedFor = ref('')
 
 const visibleResults = computed(() => {
-  if (searchCat.value === 'graded') return gradedResults.value
+  if (searchCat.value === 'graded') return gradedFor.value === searchQuery.value.trim() ? gradedResults.value : []
   if (searchCat.value === 'singles') return searchResults.value.filter(c => !c.sealed)
   if (searchCat.value === 'sealed') return searchResults.value.filter(c => c.sealed)
   return searchResults.value
@@ -615,37 +636,29 @@ function catCount(id) {
   if (id === 'all') return searchResults.value.length
   if (id === 'singles') return searchResults.value.filter(c => !c.sealed).length
   if (id === 'sealed') return searchResults.value.filter(c => c.sealed).length
-  return gradedFor === searchQuery.value.trim() ? gradedResults.value.length : null
+  return gradedFor.value === searchQuery.value.trim() ? gradedResults.value.length : null
 }
 
 function setCat(id) {
   searchCat.value = id
   if (id === 'graded') ensureGraded()
+  else if (searched.value && !searchResults.value.length) runSearch()
 }
 
 async function ensureGraded() {
   const q = searchQuery.value.trim()
-  if (q.length < 2 || gradedFor === q) return
+  if (q.length < 2 || gradedFor.value === q) return
   gradedBusy.value = true
+  gradedFor.value = ''
+  gradedResults.value = []
   try {
-    gradedResults.value = await searchGradedProducts(q, { limit: 14 })
-    gradedFor = q
+    const results = await searchGradedProducts(q, { limit: 14 })
+    if (searchQuery.value.trim() !== q) return
+    gradedResults.value = results
+    gradedFor.value = q
   } catch { gradedResults.value = [] } finally { gradedBusy.value = false }
 }
 
-function addGraded(c, gradeLabel, price, asBuy = false) {
-  addFromSearch({
-    gradedAs: gradeLabel,
-    game: '',
-    id: c.id,
-    name: `${c.name} · ${gradeLabel}`,
-    set: c.set,
-    number: '',
-    price,
-    image: c.image,
-    _cost: c._cost,
-  }, asBuy)
-}
 const searchBusy = ref(false)
 const searched = ref(false)
 const addedFlash = ref(false)
@@ -662,6 +675,13 @@ async function runSearch() {
   const q = searchQuery.value.trim()
   if (q.length < 2) return
   const seq = ++searchSeq
+  if (searchCat.value === 'graded') {
+    searched.value = true
+    searchBusy.value = false
+    searchUnderstood.value = []
+    searchResults.value = []
+    return ensureGraded()
+  }
   searchBusy.value = true
   try {
     const { cards, sealed, understood } = await smartSearch(q, { pageSize: 24, sealedLimit: 12 })
@@ -677,34 +697,23 @@ async function runSearch() {
   } finally {
     if (seq === searchSeq) { searchBusy.value = false; searched.value = true }
   }
-  gradedFor = ''
+  gradedFor.value = ''
   gradedResults.value = []
   if (searchCat.value === 'graded') ensureGraded()
 }
 
 function addFromSearch(c, asBuy = false) {
   if (atCap.value) return
-  const listing = {
-    type: c.gradedAs ? 'graded' : (c.sealed ? 'sealed' : 'card'),
-    game: c.game || 'pokemon',
-    cardId: c.id || '',
-    name: c.name || '',
-    setName: c.set || '',
-    number: c.number || '',
-    _lang: c._lang || null,
-    qty: 1,
-    price: c.price ? Math.round(c.price * 100) / 100 : 0,
-    img: c.image || '',
-  }
+  const listing = catalogListing(c)
+  const cost = asBuy ? moneyOrNull(c._cost) : 0
+  if (cost == null) return
   booth.value.items.unshift(listing)
-  shelfAdd(booth.value, listing, { qty: 1, purchasePrice: asBuy ? +(c._cost ?? c.price ?? 0) : 0 })
+  shelfAdd(booth.value, listing, { qty: 1, purchasePrice: cost })
   if (asBuy) {
-    // cost defaults to market when the input is left blank
-    const cost = Math.round(((c._cost ?? c.price) || 0) * 100) / 100
     addEntry(journal.value, {
       boothId: booth.value.id, boothName: booth.value.name, kind: 'buy',
-      name: c.name || '', setName: c.set || '', price: cost, cash: -cost,
-      game: c.game || '', type: listing.type, cardId: c.id || '', // graded buys ledger as 'graded', not 'card'
+      listing, purchasePrice: cost, name: listing.name, setName: listing.setName, price: cost, cash: -cost,
+      game: listing.game, type: listing.type, cardId: listing.cardId,
     })
   }
   persist()
@@ -865,8 +874,8 @@ onBeforeUnmount(() => {
 .bt-chip-trade { background: var(--bg-card); }
 .bt-neg { color: var(--danger); }
 
-.bt-tools { display: flex; gap: 8px; margin: 12px 0 4px; }
-.bt-filter { flex: 1; font-size: 16px; /* ≥16px stops iOS zoom-on-focus */ }
+.bt-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
+.bt-filter { flex: 1 1 215px; min-width: 0; font-size: 16px; /* ≥16px stops iOS zoom-on-focus */ }
 .bt-cap-note { font-size: 12.5px; color: var(--text-secondary); margin: 6px 0; }
 
 .bt-items { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
@@ -925,6 +934,7 @@ onBeforeUnmount(() => {
 .bt-search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
 .bt-search-bar .input { flex: 1; font-size: 16px; }
 .bt-search-list { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.bt-search-row:has(.slab-tools) { flex-wrap: wrap; }
 .bt-search-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1.5px solid var(--border-subtle); border-radius: 10px; font-size: 13.5px; }
 .bt-search-img { width: 38px; height: 52px; object-fit: contain; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; flex-shrink: 0; }
 .bt-search-noimg { display: inline-flex; align-items: center; justify-content: center; font-size: 20px; opacity: .4; }

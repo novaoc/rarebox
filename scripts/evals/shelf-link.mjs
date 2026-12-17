@@ -140,8 +140,8 @@ runEval('PortfolioView shelf-link polish source guards', () => {
     'instanceShelfId must be derived from route.params.id at setup')
   assert(/store\.portfolios\.find\(\s*p\s*=>\s*p\.id\s*===\s*instanceShelfId\s*\)/.test(view),
     'portfolio computed must resolve via instanceShelfId, not live route')
-  assert(/getPortfolioStats\(\s*instanceShelfId\s*\)/.test(view),
-    'stats must use instanceShelfId, not live route.params.id')
+  assert(/ShelfValueSummary :items="portfolio.items"/.test(view) && /PortfolioChart :portfolios="\[portfolio\]"/.test(view),
+    'value and chart inputs must use the same instance-bound shelf')
   assert(!/store\.portfolios\.find\(\s*p\s*=>\s*p\.id\s*===\s*route\.params\.id\s*\)/.test(view),
     'portfolio must not re-bind to live route.params.id during leave transition')
   assert(!/getPortfolioStats\(\s*route\.params\.id\s*\)/.test(view),

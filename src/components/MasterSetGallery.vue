@@ -69,22 +69,30 @@
               :key="card.id"
               class="msg-card"
               :class="{ need: !isOwned(card) && !marks[card.id], got: marks[card.id] && !isOwned(card) }"
-              @click="tapCard(card)"
             >
-              <div class="msg-img-wrap">
-                <img v-if="card.images?.small" :src="card.images.small" :alt="card.name" loading="lazy" class="msg-img" />
-                <div v-else class="msg-img-ph">{{ card.number }}</div>
-                <span v-if="!isOwned(card) && !marks[card.id]" class="msg-tag msg-tag-need">NOT OWNED</span>
-                <span v-else-if="marks[card.id] && !isOwned(card)" class="msg-tag msg-tag-got">FOUND ✓</span>
-              </div>
-              <div class="msg-card-name">{{ card.name }}</div>
-              <div class="msg-card-num">#{{ card.number }}</div>
+              <button
+                type="button"
+                class="msg-comfort-primary"
+                :aria-label="compactPrimaryLabel(card)"
+                :aria-pressed="isOwned(card) ? undefined : !!marks[card.id]"
+                @click="tapCard(card)"
+              >
+                <span class="msg-img-wrap">
+                  <img v-if="card.images?.small" :src="card.images.small" :alt="card.name" loading="lazy" class="msg-img" />
+                  <span v-else class="msg-img-ph">{{ card.number }}</span>
+                  <span v-if="!isOwned(card) && !marks[card.id]" class="msg-tag msg-tag-need">NOT OWNED</span>
+                  <span v-else-if="marks[card.id] && !isOwned(card)" class="msg-tag msg-tag-got">FOUND ✓</span>
+                </span>
+                <span class="msg-card-name">{{ card.name }}</span>
+                <span class="msg-card-num">#{{ card.number }}</span>
+              </button>
               <!-- Owned cards enlarge on tap; not-owned tap marks found, so
                    they get an explicit button to show the card to a vendor -->
               <button
                 v-if="!isOwned(card)"
                 type="button"
                 class="msg-enlarge"
+                :aria-label="`Preview ${card.name || 'card'} #${card.number || ''}`"
                 @click.stop="preview = card"
               ><RbIcon name="magnifier" :size="13" /> Show bigger</button>
             </div>
@@ -206,6 +214,7 @@ const ownedIds = computed(() => new Set((props.group.items || []).map(i => i.car
 const ownedKeys = computed(() => {
   const s = new Set()
   for (const i of props.group.items || []) {
+    if (i.cardId) continue // same name/number can be different printings
     const name = (i.cardData?.name || '').toLowerCase()
     if (!name) continue
     const num = String(i.cardData?.number || '')
@@ -498,8 +507,12 @@ onMounted(async () => {
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 12px;
 }
-.msg-card { cursor: pointer; }
+.msg-comfort-primary {
+  display: block; width: 100%; min-height: 44px; cursor: pointer;
+  text-align: start; background: transparent; color: var(--ink); border: none;
+}
 .msg-img-wrap {
+  display: block;
   position: relative;
   border: 2px solid var(--ink);
   border-radius: 9px;

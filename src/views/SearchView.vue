@@ -1,186 +1,161 @@
 <template>
   <div class="search-view">
-    <!-- Search bar -->
     <div class="search-bar-wrapper">
-      <div class="search-input-row">
+      <div class="search-types" role="group" aria-label="Search for">
+        <button v-for="type in searchTypes" :key="type.id" :aria-pressed="kind === type.id"
+          class="type-button" @click="chooseType(type.id)">{{ type.title }}</button>
+      </div>
+      <form class="search-input-row" role="search" @submit.prevent="doSearch()">
         <div class="search-input-wrap">
-          <span class="search-icon">⌕</span>
-          <input
-            v-model="query"
-            class="input search-input"
-            placeholder="Search any TCG card — Pokémon, Magic, Yu-Gi-Oh!, Lorcana..."
-            @input="onInput"
-            @keyup.enter="doSearch"
-          />
-          <button v-if="query" class="btn btn-ghost btn-icon search-clear" @click="clearSearch">✕</button>
+          <RbIcon class="search-icon" name="magnifier" :size="18" aria-hidden="true" />
+          <input ref="input" v-model="query" class="input search-input" maxlength="120"
+            autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false"
+            :aria-label="kind === 'sealed' ? 'Search sealed products' : 'Search cards'"
+            :placeholder="kind === 'sealed' ? 'Set, box or product' : 'Name, nickname, set or #'"
+            @input="onInput" @keydown.esc="clearSearch" />
+          <button type="button" v-if="query" class="btn btn-ghost search-clear" aria-label="Clear search" @click="clearSearch">✕</button>
         </div>
-        <button class="btn btn-primary" @click="doSearch" :disabled="loading">
-          <span v-if="loading" class="spinner spinner-sm"></span>
-          <span v-else>Search</span>
-        </button>
+        <button class="btn btn-primary" :disabled="loading || !query.trim()">Search</button>
+      </form>
+      <p class="search-hint" v-if="kind === 'graded'">Find the exact card first. Choose the grading company and grade next for a slab price.</p>
+      <p class="search-hint" v-else-if="kind === 'sealed'">Find boxes, packs and sealed products by set or product name.</p>
+      <p class="search-hint" v-else-if="!searched">{{ role === 'vendor' ? 'Check the printing and price before you buy or list.' : 'Find a printing to check its history or add to your shelf.' }}</p>
+      <div class="examples" v-if="!searched">
+        <span>Try</span>
+        <button v-for="example in examples" :key="example" @click="runExample(example)">{{ example }}</button>
       </div>
     </div>
 
-    <!-- TCG filter pills -->
-    <div class="tcg-filters" v-if="searched && !loading">
-      <button
-        v-for="f in tcgFilters"
-        :key="f.id"
-        class="btn btn-sm"
-        :class="activeFilter === f.id ? 'btn-primary' : 'btn-secondary'"
-        @click="activeFilter = f.id"
-      >{{ f.label }}</button>
-    </div>
-
-    <!-- Results -->
     <div v-if="searched">
-      <div class="search-meta" v-if="!loading">
-        <span class="text-secondary">{{ totalCount }} result{{ totalCount !== 1 ? 's' : '' }} for "{{ lastQuery }}"</span>
-      </div>
-
-      <div v-if="loading" class="search-loading flex-center">
+      <div v-if="loading" class="search-loading flex-center" role="status" aria-label="Searching">
         <div class="spinner spinner-lg"></div>
       </div>
-
-      <div v-else-if="results.length === 0" class="empty-state">
-        <div class="icon"><RbIcon name="magnifier" :size="44" /></div>
-        <h3>No cards found</h3>
-        <p>Try a different name or check the spelling</p>
+      <div v-else-if="suggestion" class="query-suggestion">
+        <p>That set code wasn’t recognized. No prices have been assumed.</p>
+        <button class="btn btn-secondary" @click="runExample(suggestion)">Did you mean {{ suggestion }}?</button>
       </div>
-
-      <div v-else class="cards-grid">
-        <div
-          v-for="card in filteredResults"
-          :key="card.id"
-          class="card-result"
-          @click="tapCard(card)"
-          :class="{ selected: selectedCard?.id === card.id, revealed: revealedCard === card.id }"
-        >
-          <div class="card-img-wrap">
-            <img
-              :src="card.image || card.images?.small"
-              :alt="card.name"
-              loading="lazy"
-              class="card-img"
-              draggable="false"
-            />
-            <div class="card-overlay">
-              <button class="btn btn-primary btn-sm" @click.stop="openAddModal(card)">
-                + Add
-              </button>
-              <button class="btn btn-secondary btn-sm" @click.stop="selectCard(card)">
-                Details
-              </button>
-            </div>
-          </div>
-          <div class="card-meta">
-            <div class="card-name">{{ card.name }}</div>
-            <div class="card-set-info">
-              <span class="card-game-badge" :class="'game-' + card.game">{{ gameLabel(card.game) }}</span>
-              {{ card.set }}
-            </div>
-            <div class="card-price-row">
-              <span v-if="getPrice(card) != null" class="card-price">${{ getPrice(card)?.toFixed(2) }}</span>
-              <span v-else class="text-muted" style="font-size:11px">No price</span>
-              <span class="card-rarity badge badge-accent" v-if="card.rarity">{{ shortRarity(card.rarity) }}</span>
-            </div>
-          </div>
+      <template v-else>
+        <p v-if="understood.length" class="search-hint">{{ understood.join(' · ') }}</p>
+        <div class="tcg-filters" role="group" aria-label="Filter by game">
+          <button v-for="f in tcgFilters" :key="f.id" class="btn btn-sm"
+            :class="activeFilter === f.id ? 'btn-primary' : 'btn-secondary'"
+            :aria-pressed="activeFilter === f.id" @click="chooseGame(f.id)">{{ f.label }}</button>
         </div>
-      </div>
-
-      <!-- Pagination -->
-      <div v-if="totalPages > 1 && !loading" class="pagination">
-        <button class="btn btn-secondary btn-sm" :disabled="page === 1" @click="goPage(page - 1)">← Prev</button>
-        <span class="text-muted">Page {{ page }} of {{ totalPages }}</span>
-        <button class="btn btn-secondary btn-sm" :disabled="page >= totalPages" @click="goPage(page + 1)">Next →</button>
-      </div>
+        <div class="search-meta" role="status">
+          <span>{{ totalCount }} result{{ totalCount !== 1 ? 's' : '' }} for “{{ lastQuery }}”</span>
+          <button v-if="otherCount" class="cross-link" @click="chooseType(kind === 'sealed' ? 'card' : 'sealed')">
+            {{ kind === 'sealed' ? 'View cards' : 'View sealed products' }} ({{ otherCount }})
+          </button>
+        </div>
+        <div v-if="!results.length" class="empty-state">
+          <div class="icon"><RbIcon name="magnifier" :size="44" /></div>
+          <h3>{{ failed ? 'Search unavailable' : kind === 'sealed' ? 'No sealed products found' : 'No cards found' }}</h3>
+          <p>{{ failed ? 'Check your connection and try again.' : 'Try a different name, set code or game.' }}</p>
+        </div>
+        <div v-else class="cards-grid">
+          <button v-for="card in results" :key="card.game + ':' + card.id" class="card-result"
+            @click="selectCard(card)" :class="{ selected: selectedCard === card }">
+            <span class="card-img-wrap">
+              <img :src="card.image || card.images?.small" :alt="card.name" loading="lazy" class="card-img"
+                draggable="false" @error="fallbackArt" />
+            </span>
+            <span class="card-meta">
+              <span class="card-name">{{ card.name }}</span>
+              <span class="card-set-info">{{ gameLabel(card.game) }} · {{ card.set }}</span>
+              <span class="card-printing">{{ printing(card) }}</span>
+              <span class="card-price-row" v-if="kind !== 'graded'">
+                <span v-if="getPrice(card) != null" class="card-price">${{ getPrice(card).toFixed(2) }}</span>
+                <span v-else class="text-muted">No price</span>
+              </span>
+              <span v-else class="card-price-row">Choose grade →</span>
+            </span>
+          </button>
+        </div>
+        <div v-if="totalPages > 1" class="pagination">
+          <button class="btn btn-secondary btn-sm" :disabled="page === 1" @click="goPage(page - 1)">← Prev</button>
+          <span class="text-muted">Page {{ page }} of {{ totalPages }}</span>
+          <button class="btn btn-secondary btn-sm" :disabled="page >= totalPages" @click="goPage(page + 1)">Next →</button>
+        </div>
+      </template>
     </div>
 
-    <!-- Card detail panel -->
     <transition name="slide-up">
-      <div v-if="selectedCard" class="card-detail-panel">
-        <button
-          type="button"
-          class="panel-grab-zone"
-          aria-label="Close details"
-          @click="selectedCard = null"
+      <div v-if="selectedCard" ref="details" class="card-detail-panel" role="region" aria-labelledby="result-title"
+        tabindex="-1" @keydown.esc="closeDetails">
+        <button type="button" class="panel-grab-zone" aria-label="Close details" @click="closeDetails"
           @touchstart.passive="sheetTouchY = $event.changedTouches[0].clientY"
-          @touchend="($event.changedTouches[0].clientY - sheetTouchY > 48) && (selectedCard = null)"
-        ><span class="panel-grab" aria-hidden="true"></span></button>
+          @touchend="($event.changedTouches[0].clientY - sheetTouchY > 48) && closeDetails()">
+          <span class="panel-grab" aria-hidden="true"></span>
+        </button>
         <div class="panel-header">
-          <h3>{{ selectedCard.name }}</h3>
-          <button class="btn btn-ghost btn-icon" @click="selectedCard = null">✕</button>
+          <h3 id="result-title">{{ selectedCard.name }}</h3>
+          <button class="btn btn-ghost btn-icon" aria-label="Close card" @click="closeDetails">✕</button>
         </div>
         <div class="panel-body">
           <div class="panel-top">
             <div class="panel-art-frame">
-              <img :src="selectedCard.image || selectedCard.images?.large || selectedCard.images?.small" class="panel-card-img" draggable="false" @error="$event.target.style.display='none'" />
+              <img :key="selectedCard.id" :src="selectedCard._raw?.images?.large || selectedCard.image || selectedCard.images?.small"
+                :alt="selectedCard.name" class="panel-card-img" draggable="false" @error="fallbackArt" />
             </div>
             <div class="panel-card-info">
-              <div class="panel-card-set">{{ selectedCard.set }} · #{{ selectedCard.number }}</div>
-              <div class="panel-card-rarity">{{ selectedCard.rarity }}</div>
-              <div class="panel-card-type">{{ selectedCard.supertype }} · {{ selectedCard.subtypes?.join(', ') }}</div>
-
-              <div class="price-list mt-3" v-if="selectedCard.tcgplayer?.prices">
-                <div class="price-list-title">TCGPlayer Prices</div>
-                <div
-                  v-for="(vals, key) in selectedCard.tcgplayer.prices"
-                  :key="key"
-                  class="price-row"
-                >
-                  <span class="price-variant">{{ formatVariantLabel(key) }}</span>
-                  <span class="price-val">${{ vals.market?.toFixed(2) || vals.mid?.toFixed(2) || '—' }}</span>
-                </div>
-              </div>
-
-              <div class="panel-actions mt-3">
-                <button class="btn btn-primary w-full" @click="openAddModal(selectedCard)">
-                  + Add to Shelf
-                </button>
-              </div>
-
-              <!-- Price alert -->
-              <div class="alert-section mt-3">
-                <div v-if="!showAlertForm && !activeAlert.length">
-                  <button class="btn btn-secondary btn-sm w-full" @click="showAlertForm = true">
-                    <RbIcon name="bell" :size="14" /> Set Price Alert
-                  </button>
-                </div>
-                <div v-if="activeAlert.length" class="active-alerts">
-                  <div v-for="a in activeAlert" :key="a.id" class="active-alert-row">
-                    <span class="alert-badge">
-                      <RbIcon name="bell" :size="12" /> {{ a.condition === 'above' ? '↑' : '↓' }} ${{ a.threshold.toFixed(2) }}
-                    </span>
-                    <button class="btn btn-ghost btn-icon btn-sm" @click="removeAlertById(a.id)" title="Remove">✕</button>
-                  </div>
-                  <button class="btn btn-ghost btn-sm" style="font-size:11px" @click="showAlertForm = true">+ Add another</button>
-                </div>
-                <div v-if="showAlertForm" class="alert-form">
-                  <div class="alert-form-row">
-                    <select v-model="alertCondition" class="input" style="width:auto;font-size:13px;padding:4px 8px">
-                      <option value="above">Above</option>
-                      <option value="below">Below</option>
-                    </select>
-                    <span style="color:var(--text-muted);font-size:13px">$</span>
-                    <input v-model.number="alertThreshold" type="number" step="0.01" min="0" class="input" style="width:100px;font-size:13px;padding:4px 8px" placeholder="0.00" />
-                    <button class="btn btn-primary btn-sm" :disabled="!alertThreshold" @click="saveAlert">Set</button>
-                    <button class="btn btn-ghost btn-sm" @click="showAlertForm = false">Cancel</button>
-                  </div>
-                </div>
-              </div>
+              <div>{{ selectedCard.set }}</div>
+              <div class="search-hint">{{ printing(selectedCard) }}</div>
+              <strong class="detail-price" v-if="kind !== 'graded'">
+                {{ getPrice(selectedCard) == null ? 'No price' : '$' + getPrice(selectedCard).toFixed(2) }}
+              </strong>
+              <small v-if="selectedCard.priceStamp && kind !== 'graded'">Guide · {{ String(selectedCard.priceStamp).slice(0, 10) }}</small>
             </div>
           </div>
-
-          <!-- Price history chart -->
-          <div class="panel-chart">
+          <div v-if="kind === 'card'" class="panel-chart">
             <div class="section-title mb-3">Price History</div>
-            <PriceChart
-              :cardId="selectedCard.id"
-              :cardRef="selectedHistoryRef"
-              :priceVariant="selectedCard.priceVariant || null"
-              :currentPrice="getPrice(selectedCard)"
-              :height="240"
-            />
+            <PriceChart :cardId="selectedCard.id" :cardRef="selectedHistoryRef"
+              :priceVariant="selectedCard.priceVariant || null" :currentPrice="getPrice(selectedCard)" :height="280" />
+          </div>
+          <div class="price-list" v-if="kind === 'card' && variants.length">
+            <div class="price-row" v-for="v in variants" :key="v.key">
+              <span>{{ v.label }}{{ v.market == null ? ' · mid' : '' }}</span>
+              <strong>${{ (v.market ?? v.mid).toFixed(2) }}</strong>
+            </div>
+          </div>
+          <div class="panel-actions">
+            <template v-if="role === 'vendor'">
+              <select v-if="booths.length > 1" v-model="boothId" class="select" aria-label="Booth">
+                <option v-for="b in booths" :key="b.id" :value="b.id">{{ b.name }}</option>
+              </select>
+              <router-link :to="boothLink" class="btn btn-primary">{{ boothId ? 'Find in booth' : 'Set up a booth' }}</router-link>
+            </template>
+            <button class="btn" :class="role === 'vendor' ? 'btn-secondary' : 'btn-primary'" @click="openAddModal(selectedCard)">
+              {{ kind === 'graded' ? 'Choose grade & price' : '+ Add to Shelf' }}
+            </button>
+          </div>
+          <!-- Price alert -->
+          <div v-if="kind === 'card'" class="alert-section mt-3">
+            <div v-if="!showAlertForm && !activeAlert.length">
+              <button class="btn btn-secondary btn-sm w-full" @click="showAlertForm = true">
+                <RbIcon name="bell" :size="14" /> Set Price Alert
+              </button>
+            </div>
+            <div v-if="activeAlert.length" class="active-alerts">
+              <div v-for="a in activeAlert" :key="a.id" class="active-alert-row">
+                <span class="alert-badge">
+                  <RbIcon name="bell" :size="12" /> {{ a.condition === 'above' ? '↑' : '↓' }} ${{ a.threshold.toFixed(2) }}
+                </span>
+                <button class="btn btn-ghost btn-icon btn-sm" @click="removeAlertById(a.id)" title="Remove">✕</button>
+              </div>
+              <button class="btn btn-ghost btn-sm" style="font-size:11px" @click="showAlertForm = true">+ Add another</button>
+            </div>
+            <div v-if="showAlertForm" class="alert-form">
+              <div class="alert-form-row">
+                <select v-model="alertCondition" class="input" style="width:auto;font-size:13px;padding:4px 8px">
+                  <option value="above">Above</option>
+                  <option value="below">Below</option>
+                </select>
+                <span style="color:var(--text-muted);font-size:13px">$</span>
+                <input v-model.number="alertThreshold" type="number" step="0.01" min="0" class="input" style="width:100px;font-size:13px;padding:4px 8px" placeholder="0.00" />
+                <button class="btn btn-primary btn-sm" :disabled="!alertThreshold" @click="saveAlert">Set</button>
+                <button class="btn btn-ghost btn-sm" @click="showAlertForm = false">Cancel</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -191,6 +166,7 @@
       <AddItemModal
         v-if="showAddModal"
         :card="modalCard"
+        :default-type="kind === 'card' ? null : kind"
         :tcg-card="addingTcgCard"
         @close="showAddModal = false"
         @added="onAdded"
@@ -201,8 +177,13 @@
 
 <script setup>
 import RbIcon from '../components/icons/RbIcon.vue'
-import { ref, computed, onMounted } from 'vue'
-import { getMarketPrice, formatVariantLabel } from '../services/pokemonApi'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useWorkspace } from '../composables/useWorkspace.js'
+import { loadBooths } from '../utils/booth.js'
+import { sleeveDataUri } from '../utils/offlineArt.js'
+import { attachExactEnPrices, getEnPriceAsset } from '../services/tcg/enPrices.js'
+import { getMarketPrice, getAllVariants, getJapaneseCatalogCard } from '../services/pokemonApi'
 import { multiSearch } from '../services/tcg/multiSearch'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
 import { getAlertsForCard, addAlert, removeAlert, requestNotificationPermission } from '../utils/alerts'
@@ -217,7 +198,7 @@ const searched = ref(false)
 const lastQuery = ref('')
 const totalCount = ref(0)
 const page = ref(1)
-const pageSize = 20
+const pageSize = 30
 const totalPages = computed(() => Math.ceil(totalCount.value / pageSize))
 const selectedCard = ref(null)
 const selectedHistoryRef = computed(() => searchHistoryRef(selectedCard.value))
@@ -236,13 +217,6 @@ const tcgFilters = [
   { id: 'one-piece', label: 'One Piece' },
   { id: 'riftbound', label: 'Riftbound' },
 ]
-const allResults = ref([])
-
-const filteredResults = computed(() => {
-  if (activeFilter.value === 'all') return results.value
-  return results.value.filter(c => c.game === activeFilter.value)
-})
-
 const gameLabels = { pokemon: 'PKM', mtg: 'MTG', yugioh: 'YGO', lorcana: 'LRC', 'one-piece': 'OP', riftbound: 'RIF' }
 function gameLabel(game) { return gameLabels[game] || game }
 
@@ -280,84 +254,207 @@ function removeAlertById(id) {
   alertsVersion.value++
 }
 
-let debounceTimer = null
+const route = useRoute()
+const { role } = useWorkspace()
+const searchTypes = [
+  { id: 'card', title: 'Cards' },
+  { id: 'sealed', title: 'Sealed' },
+  { id: 'graded', title: 'Slabs' },
+]
+const kind = ref('card')
+const examples = computed(() => kind.value === 'sealed'
+  ? ['151 booster box', 'Surging Sparks ETB']
+  : ['Moonbreon', 'ME01', 'Luffy OP-05', 'Pikachu SV8 ENG'])
+const input = ref(null)
+const details = ref(null)
+const suggestion = ref(null)
+const failed = ref(false)
+const otherCount = ref(0)
+const booths = ref([])
+const boothId = ref('')
+const boothLink = computed(() => {
+  if (!boothId.value) return '/booth'
+  // Pass a public catalog search, never a price, quantity or saved holding.
+  // The booth picker still requires a user to confirm a matching printing.
+  const q = lastQuery.value
+  return { name: 'BoothEdit', params: { id: boothId.value }, query: kind.value === 'card' ? { q } : { q, type: kind.value } }
+})
+const variants = computed(() => getAllVariants(selectedCard.value?._raw || selectedCard.value)
+  .filter(v => Number.isFinite(v.market ?? v.mid)))
 
-function onInput() {
-  clearTimeout(debounceTimer)
-  if (query.value.length >= 3) {
-    debounceTimer = setTimeout(doSearch, 500)
-  }
+function printing(card) {
+  if (card.sealed) return 'Sealed · #' + card.id
+  return [card.number && '#' + card.number, card._lang === 'ja' && 'JP', card.rarity].filter(Boolean).join(' · ')
 }
 
+function fallbackArt(event) {
+  const img = event.target
+  if (!img.src.startsWith('data:')) img.src = sleeveDataUri(img.alt)
+}
+
+let debounceTimer = null
 let searchSeq = 0
 const understood = ref([])
-async function doSearch(resetPage = true) {
-  if (!query.value.trim()) return
-  // Template handlers pass the DOM event as the first arg — anything that
-  // isn't an explicit `false` (pagination) means "new search, reset".
-  if (resetPage !== false) { page.value = 1; activeFilter.value = 'all' }
-  const seq = ++searchSeq // debounced keystrokes can land out of order
+
+function resetResults() {
+  clearTimeout(debounceTimer)
+  ++searchSeq
+  loading.value = false
+  searched.value = false
+  selectedCard.value = null
+  suggestion.value = null
+  otherCount.value = 0
+  results.value = []
+  totalCount.value = 0
+  understood.value = []
+  page.value = 1
+}
+
+function onInput() {
+  resetResults()
+  if (query.value.trim().length >= 3) debounceTimer = setTimeout(doSearch, 450)
+}
+
+function chooseType(type) {
+  if (kind.value === type) return
+  kind.value = type
+  if (query.value.trim()) doSearch()
+  else input.value?.focus()
+}
+
+function chooseGame(game) {
+  if (activeFilter.value === game) return
+  activeFilter.value = game
+  doSearch()
+}
+
+function runExample(example) {
+  query.value = example
+  doSearch()
+}
+
+function clearSearch() {
+  resetResults()
+  query.value = ''
+  activeFilter.value = 'all'
+  input.value?.focus()
+}
+
+async function doSearch(targetPage = 1) {
+  clearTimeout(debounceTimer)
+  const term = query.value.trim()
+  if (!term) return clearSearch()
+  const seq = ++searchSeq
+  selectedCard.value = null
+  suggestion.value = null
+  failed.value = false
+  page.value = targetPage
   loading.value = true
   searched.value = true
-  lastQuery.value = query.value
+  lastQuery.value = term
+  const providers = activeFilter.value === 'all' ? null : [activeFilter.value]
   try {
-    // Page 1 goes through the full query brain (nicknames, set codes,
-    // numbers, rarity, typo rescue); deeper pages keep the legacy pager
-    if (page.value === 1) {
-      const r = await smartSearch(query.value, { pageSize })
+    if (targetPage === 1) {
+      // Keep the same parser as Table Mode, decks, wantlists and trades.
+      const r = await smartSearch(term, { pageSize, sealedLimit: 30, providers, confirmCodes: true })
       if (seq !== searchSeq) return
-      allResults.value = r.cards || []
-      results.value = r.cards || []
-      totalCount.value = r.understood.length ? (r.cards || []).length : (r.total || (r.cards || []).length)
+      const inGame = card => !providers || providers.includes(card.game)
+      const sealed = r.sealed.filter(inGame)
+      const cards = r.cards.filter(inGame)
+      suggestion.value = r.suggestion
       understood.value = r.understood
+      otherCount.value = kind.value === 'sealed' ? cards.length : sealed.length
+      results.value = kind.value === 'sealed' ? sealed : cards
+      // A recognized shorthand must never be re-submitted as a literal
+      // provider query on the next page.
+      totalCount.value = kind.value === 'sealed' || r.understood.length
+        ? results.value.length : Math.max(r.total || 0, results.value.length)
     } else {
-      const data = await multiSearch(query.value, { page: page.value, pageSize })
+      const data = await multiSearch(term, { page: targetPage, pageSize, providers })
       if (seq !== searchSeq) return
-      allResults.value = data.cards || []
       results.value = data.cards || []
       totalCount.value = data.totalCount || 0
     }
-  } catch (e) {
+  } catch {
     if (seq !== searchSeq) return
-    allResults.value = []
-    results.value = []
+    failed.value = true
+    otherCount.value = 0
     totalCount.value = 0
+    results.value = []
     understood.value = []
   } finally {
     if (seq === searchSeq) loading.value = false
   }
 }
-onMounted(() => warmSearchIntel())
+
+onMounted(() => {
+  warmSearchIntel()
+  input.value?.focus({ preventScroll: true })
+})
+// Deep links are supported; typed queries stay in memory, not browser history.
+watch(() => [route.query.q, route.query.add], ([q, add]) => {
+  resetResults()
+  activeFilter.value = 'all'
+  kind.value = ['sealed', 'graded'].includes(add) ? add : 'card'
+  query.value = typeof q === 'string' ? q.slice(0, 120).trim() : ''
+  if (query.value) doSearch()
+}, { immediate: true })
+onBeforeUnmount(resetResults)
 
 async function goPage(p) {
-  page.value = p
-  await doSearch(false)
+  await doSearch(p)
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-function clearSearch() {
-  query.value = ''
-  results.value = []
-  allResults.value = []
-  searched.value = false
+let trigger
+function closeDetails() {
   selectedCard.value = null
-  activeFilter.value = 'all'
+  trigger?.focus({ preventScroll: true })
 }
 
-function selectCard(card) {
-  selectedCard.value = selectedCard.value?.id === card.id ? null : card
-}
-
-// Tap-to-reveal on touch devices (desktop reveals on hover; taps no-op there)
-const revealedCard = ref(null)
-const _canHover = typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches
-function tapCard(card) {
-  if (_canHover) { selectCard(card); return } // desktop: click = details, as before
-  revealedCard.value = revealedCard.value === card.id ? null : card.id
+async function selectCard(card) {
+  trigger = document.activeElement
+  showAlertForm.value = false
+  alertThreshold.value = null
+  if (role.value === 'vendor') {
+    const saved = loadBooths()
+    booths.value = Array.isArray(saved) ? saved.filter(b => b?.id) : []
+    boothId.value = booths.value[0]?.id || ''
+  }
+  selectedCard.value = card
+  await nextTick()
+  details.value?.focus({ preventScroll: true })
+  if (details.value) details.value.scrollTop = 0
+  if (kind.value !== 'card' || card.game !== 'pokemon' || card.sealed) return
+  if (card.jp || card._lang === 'ja') {
+    const raw = await getJapaneseCatalogCard(card.id)
+    if (selectedCard.value !== card || !raw) return
+    const price = getMarketPrice(raw, 'normal')
+    if (showAddModal.value && modalCard.value?.id === card.id) modalCard.value = raw
+    // The archive carries its own actual finish keys. The legacy JP quote
+    // map calls the numbered base SKU "normal" even when it is holographic.
+    selectedCard.value = { ...card, _raw: raw, price, priceStamp: price == null ? null : raw._priceStamp }
+    return
+  }
+  let raw = card._raw
+  if (!raw && !card.id?.startsWith('x-')) {
+    // Compact offline rows hold only a display scalar. Rebuild the original
+    // variant map by exact catalog ID, not by name, before adding to a shelf.
+    const asset = await getEnPriceAsset()
+    if (selectedCard.value !== card || !asset.variants) return
+    raw = attachExactEnPrices({ ...card, _dataset: true }, asset)
+  }
+  if (!raw?.tcgplayer?.prices) return
+  const quote = getMarketPrice(raw)
+  selectedCard.value = { ...card, _raw: raw, price: quote?.price ?? null,
+    priceVariant: quote?.variant || null, priceStamp: raw._priceStamp || card.priceStamp }
 }
 
 function openAddModal(card) {
-  if (card.game && card.game !== 'pokemon') {
+  if (card.sealed) {
+    modalCard.value = null
+    addingTcgCard.value = { ...card, tcgplayerId: card.id, price: getPrice(card) }
+  } else if (card.game && card.game !== 'pokemon') {
     // Non-Pokémon card — use tcgCard prop
     modalCard.value = null
     const identity = searchHistoryRef(card)
@@ -386,6 +483,8 @@ function openAddModal(card) {
 const addingTcgCard = ref(null)
 
 function getPrice(card) {
+  // Only the sealed index uses 0 as its missing-price sentinel.
+  if (card.sealed && card.price === 0) return null
   // Multi-TCG cards have price pre-extracted ($0 is real)
   if (card.price != null) return card.price
   // Pokémon cards from old flow use getMarketPrice on _raw
@@ -397,26 +496,6 @@ function getPrice(card) {
   return null
 }
 
-function shortRarity(rarity) {
-  const map = {
-    'Rare Holo': 'Holo R',
-    'Rare Ultra': 'Ultra R',
-    'Rare Secret': 'Secret R',
-    'Rare Rainbow': 'Rainbow',
-    'Rare Holo EX': 'EX',
-    'Rare Holo GX': 'GX',
-    'Rare Holo V': 'V',
-    'Rare Holo VMAX': 'VMAX',
-    'Rare Holo VSTAR': 'VSTAR',
-    'Illustration Rare': 'IR',
-    'Special Illustration Rare': 'SIR',
-    'Hyper Rare': 'HR',
-    'Double Rare': '2R',
-    'Triple Rare': '3R',
-  }
-  return map[rarity] || (rarity?.length > 10 ? rarity.substring(0, 8) + '…' : rarity)
-}
-
 function onAdded() {
   showAddModal.value = false
   addingTcgCard.value = null
@@ -424,158 +503,67 @@ function onAdded() {
 </script>
 
 <style scoped>
-.search-view { max-width: 1200px; margin: 0 auto; }
-
-.search-bar-wrapper {
-  background: var(--bg-card);
-  border: var(--bw) solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
-  padding: 20px;
-  margin-bottom: 24px;
+.search-view { max-width: 1160px; margin: 0 auto; overflow-wrap: anywhere; }
+.search-bar-wrapper { margin-bottom: 18px; }
+.search-types { display: flex; margin-bottom: 16px; border-bottom: 1px solid var(--border-subtle); }
+.type-button, .examples button, .cross-link {
+  min-height: 44px; color: var(--text-secondary); font: inherit; font-weight: 600;
+  background: none; border: 0; cursor: pointer; padding: 0 12px;
 }
-.search-input-row { display: flex; gap: 10px; }
-.search-input-wrap {
-  flex: 1;
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.search-icon {
-  position: absolute;
-  left: 12px;
-  font-size: 16px;
-  color: var(--text-muted);
-  pointer-events: none;
-}
-.search-input { padding-left: 36px; padding-right: 36px; font-size: 15px; }
-.search-clear { position: absolute; right: 4px; }
-
-.tcg-filters { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
-
-.search-meta { margin-bottom: 16px; font-size: 13px; }
+.type-button { font-size: 15px; padding-inline: clamp(6px, 3vw, 20px); border-bottom: 3px solid transparent; }
+.type-button[aria-pressed="true"] { color: var(--text-primary); border-color: currentColor; }
+.search-input-row { display: flex; gap: 8px; }
+.search-input-wrap { display: flex; flex: 1; min-width: 0; position: relative; align-items: center; }
+.search-icon { position: absolute; left: 12px; color: var(--text-muted); pointer-events: none; }
+.search-input { font-size: 16px; padding-inline: 38px 44px; min-width: 0; min-height: 48px; }
+.search-clear { position: absolute; right: 2px; min-height: 44px; min-width: 44px; padding: 0; }
+.search-hint, .examples, .search-meta, .query-suggestion { font-size: 14px; color: var(--text-secondary); margin: 10px 0; }
+.examples, .search-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; }
+.examples button, .cross-link { padding: 0; text-decoration: underline; text-underline-offset: 4px; }
+.query-suggestion button { margin-top: 12px; max-width: 100%; white-space: normal; }
+.tcg-filters { display: flex; gap: 6px; margin: 12px 0; flex-wrap: wrap; }
+.search-view .btn { min-height: 44px; white-space: normal; }
 .search-loading { padding: 60px; }
-
 .cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
-  margin-bottom: 24px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(155px,100%), 1fr));
+  gap: 20px 14px; margin-bottom: 20px;
 }
-
 .card-result {
-  background: var(--bg-card);
-  border: var(--bw) solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs);
-  overflow: hidden;
-  cursor: pointer;
-  transition: transform 0.12s, box-shadow 0.12s, background 0.12s;
+  border: 0; cursor: pointer; text-align: left; min-width: 0; padding: 0;
+  background: none; color: inherit; font: inherit; align-self: start;
 }
-.card-result:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow-sm); }
-.card-result.selected { background: var(--accent-dim); }
-
-.card-img-wrap { position: relative; overflow: hidden; background: var(--bg-secondary); border-bottom: 1px solid var(--border-subtle); aspect-ratio: 2.5/3.5; }
-.card-img { width: 100%; height: 100%; object-fit: contain; display: block; transition: transform 0.3s; pointer-events: none; -webkit-user-drag: none; user-drag: none; }
-.card-result:hover .card-img { transform: scale(1.04); }
-
-.card-overlay {
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  opacity: 0;
-  transition: opacity 0.2s;
+.card-img-wrap {
+  display: block; overflow: hidden; padding: 5%; background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius); aspect-ratio: 2.5/3.5;
 }
-.card-result:hover .card-overlay { opacity: 1; }
-
-/* Touch: buttons stay hidden until the card is tapped once — art first.
-   A second tap (on a button) acts; tapping the card again hides them. */
-.card-result.revealed .card-overlay { opacity: 1; }
-@media (hover: none) {
-  .card-overlay .btn { font-size: 12px; padding: 6px 12px; }
-}
-
-.card-meta { padding: 10px; }
-.card-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-set-info { font-size: 10px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
-.card-game-badge { font-size: 8px; font-weight: 800; padding: 1px 4px; border: 1px solid var(--on-accent); border-radius: 4px; text-transform: uppercase; letter-spacing: 0.3px; flex-shrink: 0; }
-.game-pokemon { background: var(--accent); color: var(--on-accent); }
-.game-mtg { background: #f8991c; color: var(--on-accent); }
-.game-lorcana { background: var(--pink); color: var(--on-accent); }
-.game-one-piece { background: var(--danger); color: #fff; }
-.game-riftbound { background: var(--info); color: #fff; }
-.game-yugioh { background: var(--danger); color: #fff; }
-.card-price-row { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
-.card-price { font-size: 11px; font-weight: 800; color: var(--on-accent); background: var(--accent); border: 1.5px solid var(--on-accent); border-radius: 6px; padding: 1px 6px; }
-.card-rarity { font-size: 9px !important; padding: 1px 5px !important; }
-
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 20px 0;
-}
-
-/* Detail panel */
+.card-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.card-result:is(:hover,:focus-visible,.selected) .card-img-wrap { outline: 2px solid currentColor; }
+.card-meta { display: grid; padding-top: 8px; gap: 3px; }
+.card-name { font-size: 15px; font-weight: 700; }
+.card-printing, .card-set-info { font-size: 12px; color: var(--text-secondary); }
+.card-price-row { font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
 .card-detail-panel {
-  position: fixed;
-  bottom: 0;
-  left: var(--sidebar-width);
-  right: 0;
-  max-height: 70vh;
-  background: var(--bg-card);
-  border-top: var(--bw) solid var(--border);
-  border-left: var(--bw) solid var(--border);
-  overflow-y: auto;
-  z-index: 100;
+  position: fixed; bottom: 0; right: 0; width: min(100%, 620px); max-height: 90dvh;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  overflow-y: auto; overscroll-behavior: contain; z-index: 100;
 }
-
+.panel-header, .panel-top, .price-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 24px;
-  border-bottom: var(--bw) solid var(--border);
-  position: sticky;
-  top: 0;
-  background: var(--bg-card);
-  z-index: 1;
+  padding: 8px 16px; border-bottom: 1px solid var(--border-subtle);
+  position: sticky; top: 0; background: var(--bg-card); z-index: 1;
 }
-.panel-header h3 { font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
-
-.panel-body { padding: 20px 24px; }
-.panel-top { display: flex; gap: 24px; margin-bottom: 24px; }
-/* 6.5: framed −2° art header — the card sits in a mat, not naked on the page */
-.panel-art-frame {
-  align-self: flex-start;
-  flex-shrink: 0;
-  background: var(--bg-card);
-  border: var(--bw) solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 8px;
-  transform: rotate(-2deg);
-  margin: 4px 6px 0;
-}
-.panel-card-img { width: 140px; min-width: 140px; border-radius: 6px; display: block; pointer-events: none; -webkit-user-drag: none; user-drag: none; }
+.panel-header h3 { font-size: 18px; }
+.panel-body { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+.panel-top { justify-content: start; margin-bottom: 16px; }
+.panel-art-frame { flex: none; width: clamp(62px, 18vw, 96px); padding: 4px; background: var(--bg-secondary); border: 1px solid var(--border-subtle); }
+.panel-card-img { width: 100%; display: block; }
 .panel-grab-zone { display: none; }
-.panel-card-info { flex: 1; }
-.panel-card-set { font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
-.panel-card-rarity { display: inline-block; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--accent-dim); border-radius: 4px; padding: 1px 6px; }
-.panel-card-type { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-
-.price-list-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-bottom: 8px; }
-.price-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
-.price-variant { color: var(--text-secondary); }
-.price-val { font-weight: 600; font-variant-numeric: tabular-nums; }
-
-.panel-chart { border-top: 1px solid var(--border-subtle); padding-top: 20px; }
+.detail-price { font-size: clamp(20px, 4vw, 28px); display: block; font-variant-numeric: tabular-nums; }
+.panel-chart { border-block: 1px solid var(--border-subtle); padding-block: 12px; }
+.price-row { padding-block: 7px; font-size: 14px; }
+.panel-actions { display: grid; gap: 10px; margin-top: 12px; }
+.panel-actions .select { min-width: 0; width: 100%; min-height: 44px; }
 
 /* Alert styles */
 .active-alerts { display: flex; flex-direction: column; gap: 4px; }
@@ -597,28 +585,14 @@ function onAdded() {
 }
 
 @media (max-width: 768px) {
-  .card-detail-panel {
-    left: 0;
-    max-height: 85vh;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  }
-  /* Grab handle — tap or swipe down to dismiss (6.5) */
-  .panel-grab-zone {
-    display: flex; align-items: center; justify-content: center;
-    width: 100%; min-height: 28px; padding: 8px 0 4px;
-    background: transparent; border: none; cursor: grab;
-  }
-  .panel-grab { display: block; width: 44px; height: 4px; border-radius: 999px; background: var(--border); }
-  .panel-top { flex-direction: column; align-items: center; }
-  .panel-card-img { width: 160px; min-width: 160px; }
-  .panel-body { padding: 12px 16px; }
-  .panel-header { padding: 12px 16px; }
+  .panel-grab-zone { display: grid; place-items: center; width: 100%; min-height: 44px; background: transparent; border: none; cursor: grab; }
+  .panel-grab { width: 44px; height: 4px; border-radius: 4px; background: var(--border); }
 }
-
 @media (max-width: 480px) {
-  .card-detail-panel { max-height: 90vh; }
-  .cards-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-  .card-meta { padding: 8px; }
-  .card-name { font-size: 11px; }
+  .cards-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px 10px; }
+}
+@media (max-width: 400px) {
+  .search-input-row { flex-direction: column; }
+  .search-input-wrap { flex: auto; }
 }
 </style>

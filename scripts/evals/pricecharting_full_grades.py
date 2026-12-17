@@ -23,3 +23,32 @@ assert prices["cgc10"] == 4300
 assert prices["psa10"] == 6060.5
 assert prices["bgs10_black"] == 39395
 print("PASS PriceCharting full grade HTML parser")
+
+path = "/game/pokemon-scarlet-&-violet-151/charizard-ex-199"
+url = "https://www.pricecharting.com" + path
+assert module.canonical_product_path(url) == path
+assert module.canonical_product_path(url.replace("&", "%26")) == path
+for unsafe in [
+    "https://pricecharting.com.evil.invalid" + path,
+    "https://www.pricecharting.com:9999" + path,
+    "https://www.pricecharting.com@evil.invalid" + path,
+    "http://www.pricecharting.com" + path,
+    url + "?set=other",
+    url + "#grade",
+    "https://www.pricecharting.com/game/pokemon/%2F%2e%2e",
+    "https://www.pricecharting.com/game/pokemon/..",
+    "https://www.pricecharting.com/game/pokemon/%252e%252e",
+    "https://www.pricecharting.com/search-products",
+]:
+    assert module.canonical_product_path(unsafe) is None, unsafe
+for wrong_product in [
+    "https://www.pricecharting.com/game/pokemon-obsidian-flames/charizard-ex-223",
+    "https://evil.invalid" + path,
+]:
+    try:
+        module.ProductRedirect(path).redirect_request(None, None, 302, "", None, wrong_product)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("redirect accepted " + wrong_product)
+print("PASS PriceCharting product URL/redirect allow-list")

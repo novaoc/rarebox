@@ -9,6 +9,7 @@ import VueApexCharts from 'vue3-apexcharts'
 import router from './router'
 import App from './App.vue'
 import './assets/main.css'
+import './assets/caseRail.css'
 import { installOfflineArtFallback } from './utils/offlineArt'
 
 // Offline = no card pictures: cross-origin images swap to generated sleeves

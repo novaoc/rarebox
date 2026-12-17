@@ -7,6 +7,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { loadState, saveState, isStale as _isStale, hasNeverPriced as _hasNeverPriced } from '../db.js'
 import { findSafeRiftboundGradedMatch } from '../utils/riftboundVariant.js'
+import { compareShelfCosts, exactCurrentObservation, matchesSavedObservation } from '../utils/shelfValuation.js'
+import { mergeObservedPrices } from '../utils/portfolioHistory.js'
 
 /** Finite shelf display value; $0 is valid (never collapse with ||). */
 function finiteMoney(v) {
@@ -17,6 +19,7 @@ function itemShelfValue(item) {
   if (item.type === 'card') {
     return finiteMoney(item.currentMarketPrice) ?? finiteMoney(item.purchasePrice) ?? 0
   }
+  if (item.type === 'sealed') return finiteMoney(item.currentValue)
   return finiteMoney(item.currentValue) ?? finiteMoney(item.purchasePrice) ?? 0
 }
 
@@ -355,22 +358,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     const portfolio = portfolios.value.find(p => p.id === portfolioId)
     if (!portfolio) return null
 
-    const items = portfolio.items
-    const totalCost = items.reduce((s, i) => s + (i.purchasePrice || 0) * (i.quantity || 1), 0)
-    const totalValue = items.reduce((s, i) => {
-      const qty = i.quantity || 1
-      return s + itemShelfValue(i) * qty
-    }, 0)
-    const gain = totalValue - totalCost
-    const gainPct = totalCost > 0 ? (gain / totalCost) * 100 : 0
-    const topGainer = items.reduce((best, item) => {
-      const cost = finiteMoney(item.purchasePrice) ?? 0
-      const val = itemShelfValue(item)
-      const g = cost > 0 ? (val - cost) / cost * 100 : 0
-      return g > (best?.gain || -Infinity) ? { item, gain: g } : best
-    }, null)
-
-    return { totalCost, totalValue, gain, gainPct, itemCount: items.length, topGainer }
+    return compareShelfCosts(portfolio.items)
   }
 
   // ── Snapshot system ──────────────────────────────────────────────────
@@ -382,8 +370,11 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     const today = new Date().toISOString().split('T')[0]
     const ts = Date.now()
 
-    const values = {}
+    const values = Object.create(null)
+    const marketQuotes = Object.create(null)
     for (const item of portfolio.items) {
+      const quote = exactCurrentObservation(item)
+      if (quote) marketQuotes[item.id] = quote
       const price = itemShelfValue(item)
       // Include explicit $0 market values; skip only when nothing finite exists.
       if (finiteMoney(item.type === 'card' ? item.currentMarketPrice : item.currentValue) != null
@@ -397,9 +388,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     const list = snapshots.value[portfolioId] || []
     const todayIdx = list.findIndex(s => s.date === today)
     if (todayIdx >= 0) {
-      list[todayIdx] = { date: today, ts, values }
+      list[todayIdx] = { date: today, ts, values, marketQuotes }
     } else {
-      list.push({ date: today, ts, values })
+      list.push({ date: today, ts, values, marketQuotes })
     }
 
     if (list.length > MAX_SNAPSHOTS) list.splice(0, list.length - MAX_SNAPSHOTS)
@@ -419,59 +410,13 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   }
 
   function getItemHistory(portfolioId, itemId) {
-    const portfolio = portfolios.value.find(p => p.id === portfolioId)
-    const item = portfolio?.items.find(i => i.id === itemId)
+    const item = portfolios.value.find(p => p.id === portfolioId)?.items.find(i => i.id === itemId)
     if (!item) return []
-
-    const list = snapshots.value[portfolioId] || []
-    const points = []
-
-    if (item.purchaseDate && item.purchasePrice > 0) {
-      const purchaseTs = new Date(item.purchaseDate).getTime()
-      const firstSnap = list[0]
-      if (!firstSnap || purchaseTs < firstSnap.ts) {
-        points.push({ x: purchaseTs, y: item.purchasePrice })
-      }
-    }
-
-    for (const snap of list) {
-      if (snap.values[itemId] != null) {
-        points.push({ x: snap.ts, y: snap.values[itemId] })
-      }
-    }
-
-    // Backfill: if fewer than 2 distinct timestamps, extend current price backward
-    // so the portfolio chart always has daily data points between purchase and now
-    if (points.length < 2 && item.purchaseDate) {
-      const currentPrice = itemShelfValue(item)
-      const purchaseTs = new Date(item.purchaseDate).getTime()
-      const now = Date.now()
-      if (Number.isFinite(currentPrice) && currentPrice >= 0 && now - purchaseTs > 86400000) {
-        const DAY = 86400000
-        // ~weekly intervals so we don't generate thousands of points per card
-        const INTERVAL = 7 * DAY
-        const generated = []
-        const startDay = Math.max(purchaseTs, now - 365 * DAY)
-        for (let t = startDay; t <= now; t += INTERVAL) {
-          generated.push({ x: t, y: currentPrice })
-        }
-        // Ensure now is included
-        if (generated.length === 0 || generated[generated.length - 1].x < now) {
-          generated.push({ x: now, y: currentPrice })
-        }
-        if (generated.length > 1) {
-          if (item.purchasePrice > 0) {
-            const existing = new Set(points.map(p => p.x))
-            if (!existing.has(purchaseTs)) {
-              points.unshift({ x: purchaseTs, y: item.purchasePrice })
-            }
-          }
-          points.push(...generated)
-        }
-      }
-    }
-
-    return points
+    const latest = exactCurrentObservation(item)
+    return mergeObservedPrices(
+      (snapshots.value[portfolioId] || []).map(s => s.marketQuotes?.[itemId]).filter(row => matchesSavedObservation(item, row)),
+      latest ? [latest] : [],
+    )
   }
 
   // ── Bulk import (Collectr etc.) ─────────────────────────────────────
@@ -843,6 +788,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
         for (const itemId of Object.keys(snap.values)) {
           if (!validItemIds.has(itemId)) {
             delete snap.values[itemId]
+            if (snap.marketQuotes) delete snap.marketQuotes[itemId]
             changed = true
           }
         }

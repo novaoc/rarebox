@@ -4,8 +4,9 @@
  * https://rarebox.io
  */
 import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { loadTradeState, saveTradeState } from '../db'
+import { compareTradeSide, MAX_TRADE_CASH } from '../utils/tradeComparison.js'
 
 const DEBOUNCE_MS = 3000
 let debounceTimer = null
@@ -13,8 +14,9 @@ let flushRegistered = false
 
 export const useTradeStore = defineStore('trade', () => {
   // State
-  const sideA = ref({ items: [], totalValue: 0 }) // User's cards
-  const sideB = ref({ items: [], totalValue: 0 }) // Offered cards
+  const empty = () => ({ items: [], cashCents: 0, totalValue: 0 })
+  const sideA = ref(empty()) // User's cards
+  const sideB = ref(empty()) // Offered cards
   const initialized = ref(false)
 
   // ── Persistence ──────────────────────────────────────────────────────
@@ -27,8 +29,11 @@ export const useTradeStore = defineStore('trade', () => {
   }
 
   function applyState(state) {
-    if (state.sideA) sideA.value = state.sideA
-    if (state.sideB) sideB.value = state.sideB
+    for (const [side, row] of [[sideA, state.sideA], [sideB, state.sideB]]) {
+      if (!Array.isArray(row?.items)) continue
+      const cashCents = isValidCash(row.cashCents) ? row.cashCents : 0
+      side.value = { ...row, cashCents, totalValue: compareTradeSide(row.items, cashCents).cents / 100 }
+    }
   }
 
   function persist() {
@@ -70,32 +75,31 @@ export const useTradeStore = defineStore('trade', () => {
   const priceDelta = computed(() => sideB.value.totalValue - sideA.value.totalValue)
   
   const isFairTrade = computed(() => {
-    if (sideA.value.totalValue === 0) return true
-    const deltaPct = Math.abs(priceDelta.value) / sideA.value.totalValue
-    return deltaPct <= 0.1 // Fair if within 10%
+    const a = compareTradeSide(sideA.value.items, sideA.value.cashCents)
+    const b = compareTradeSide(sideB.value.items, sideB.value.cashCents)
+    if (!a.hasEntries || !b.hasEntries || a.missing || b.missing) return false
+    return Math.abs(a.cents - b.cents) <= a.cents * 0.1 // Within 10%
   })
 
   // ── Actions ──────────────────────────────────────────────────────────
 
-  // ── Grade multipliers ──────────────────────────────────────────────────────
-
-  function gradeMultiplier(company, grade) {
-    const mults = {
-      'PSA': { '10': 2.0, '9': 1.5, '8': 1.2, '7': 1.0, '6': 0.8, '5': 0.7, '4': 0.5, '3': 0.4, '2': 0.3, '1': 0.2 },
-      'BGS': { '10': 2.0, '9.5': 1.7, '9': 1.4, '8.5': 1.2, '8': 1.1, '7': 1.0, '6': 0.8, '5': 0.7, '4': 0.5, '3': 0.4, '2': 0.3, '1': 0.2 },
-      'CGC': { '10': 2.0, '9.5': 1.5, '9': 1.3, '8.5': 1.1, '8': 1.0, '7': 0.8, '6': 0.7, '5': 0.6, '4': 0.5, '3': 0.4, '2': 0.3, '1': 0.2 },
-      'SGC': { '10': 1.8, '9.5': 1.4, '9': 1.2, '8': 1.0, '7': 0.8, '6': 0.7, '5': 0.6, '4': 0.5, '3': 0.4, '2': 0.3, '1': 0.2 },
-    }
-    return mults[company]?.[grade] || 1.0
+  function isValidCash(cents) {
+    return Number.isSafeInteger(cents) && cents >= 0 && cents <= MAX_TRADE_CASH
   }
 
-  function calculateTotal(items) {
-    return items.reduce((sum, item) => {
-      const qty = item.quantity || 1
-      const base = item.currentMarketPrice ?? item.marketPrice ?? item.purchasePrice ?? 0
-      const mult = item.graded ? gradeMultiplier(item.gradeCompany, item.grade) : 1.0
-      return sum + base * mult * qty
-    }, 0)
+  function refreshTotal(target) {
+    target.value.totalValue = compareTradeSide(target.value.items, target.value.cashCents).cents / 100
+    persist()
+  }
+
+  function setCash(side, cents) {
+    if (!isValidCash(cents)) return false
+    const target = side === 'A' ? sideA : sideB
+    if (target.value.cashCents !== cents) {
+      target.value.cashCents = cents
+      refreshTotal(target)
+    }
+    return true
   }
 
   function addToSide(side, card) {
@@ -108,8 +112,7 @@ export const useTradeStore = defineStore('trade', () => {
       grade: card.grade || '',
     }
     target.value.items.push(newItem)
-    target.value.totalValue = calculateTotal(target.value.items)
-    persist()
+    refreshTotal(target)
   }
 
   function updateCardGrade(side, tradeId, { graded, gradeCompany, grade }) {
@@ -119,26 +122,24 @@ export const useTradeStore = defineStore('trade', () => {
     item.graded = graded
     item.gradeCompany = graded ? (gradeCompany || 'PSA') : ''
     item.grade = graded ? (grade || '9') : ''
-    target.value.totalValue = calculateTotal(target.value.items)
-    persist()
+    refreshTotal(target)
   }
 
   function removeFromSide(side, tradeId) {
     const target = side === 'A' ? sideA : sideB
     target.value.items = target.value.items.filter(i => i.tradeId !== tradeId)
-    target.value.totalValue = calculateTotal(target.value.items)
-    persist()
+    refreshTotal(target)
   }
 
   function clearSide(side) {
-    if (side === 'A') sideA.value = { items: [], totalValue: 0 }
-    else sideB.value = { items: [], totalValue: 0 }
+    if (side === 'A') sideA.value = empty()
+    else sideB.value = empty()
     persist()
   }
 
   function resetTrade() {
-    sideA.value = { items: [], totalValue: 0 }
-    sideB.value = { items: [], totalValue: 0 }
+    sideA.value = empty()
+    sideB.value = empty()
     persist()
   }
 
@@ -150,6 +151,7 @@ export const useTradeStore = defineStore('trade', () => {
     isFairTrade,
     init,
     addToSide,
+    setCash,
     updateCardGrade,
     removeFromSide,
     clearSide,

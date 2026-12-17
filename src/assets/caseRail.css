@@ -1,0 +1,73 @@
+/* Preserve the RB label and legacy semantic tokens. New navigation uses
+   the mineral accent; dark foregrounds on legacy accent fills stay legible. */
+:root {
+  --rb-yellow: #ffd23f;
+  --rb-black: #141414;
+  --bg-primary: #f2f6f5;
+  --bg-secondary: #e8f0ed;
+  --bg-card: #fcfefd;
+  --bg-hover: #e2ede9;
+  --border: #bfceca;
+  --border-subtle: #d5e0dd;
+  --ink: #17282a;
+  --text-primary: #17282a;
+  --text-secondary: #465c5d;
+  --text-muted: #52686a;
+  --accent: #bde9df;
+  --accent-dim: #e0f2ec;
+  --accent-hover: #9edccd;
+  --accent-text: #145d60;
+  --success-text: #195e47;
+  --danger-text: #ad3440;
+  --rail: #145d60;
+  --rail-text: #fff;
+  --scroll-thumb: #aac4bf;
+}
+:root[data-theme="dark"] {
+  --rb-yellow: #e8c558;
+  --bg-primary: #101a1b;
+  --bg-secondary: #203534;
+  --bg-card: #182829;
+  --bg-hover: #263d3d;
+  --border: #3a5653;
+  --border-subtle: #344d49;
+  --ink: #edf8f5;
+  --text-primary: #edf8f5;
+  --text-secondary: #bbd3ce;
+  --text-muted: #aabfba;
+  --accent: #a4e7d5;
+  --accent-dim: #224540;
+  --accent-hover: #c2f3e4;
+  --accent-text: #a4e7d5;
+  --success-text: #a4e7d5;
+  --danger-text: #ffaaa6;
+  --rail: #a4e7d5;
+  --rail-text: #102628;
+  --scroll-thumb: #3d5c57;
+}
+:root, :root[data-theme="dark"] {
+  --bw: 1px;
+  --radius-lg: 18px;
+  --shadow: none;
+  --shadow-sm: none;
+  --shadow-xs: none;
+  --shadow-lg: none;
+  --shadow-pressed: none;
+}
+body .card, body .btn-secondary, body .modal, body .input, body .select { border-color: var(--border); }
+body .btn-primary { background: var(--rail); color: var(--rail-text); border-color: var(--rail); }
+body .btn-primary:hover:not(:disabled) { background: var(--rail); opacity: .9; }
+body .btn-secondary:hover:not(:disabled) { border-color: var(--rail); }
+body :focus-visible { outline-color: var(--rail); }
+body :is(.btn, .rail-nav > *, .rail-actions > *) { min-height: 44px; }
+body :is(.btn, .rail-heading > *, .rail-actions > *) { white-space: normal; overflow-wrap: anywhere; }
+body :is(.rail-kicker, .hero-label) {
+  color: var(--rail); text-transform: uppercase; letter-spacing: .12em;
+  font-size: .78rem; font-weight: 800; line-height: 1.45;
+}
+.rail-actions, .rail-heading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rail-heading { justify-content: space-between; }
+.rail-heading h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.1; letter-spacing: -.055em; font-weight: 820; }
+@media (prefers-reduced-motion: reduce) {
+  body *, body *::before, body *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

@@ -246,8 +246,9 @@ runEval('no-number Riftbound graded auto-fetch is rejected', () => {
     'graded Riftbound path must require collector # in query')
 
   const add = read('src/components/AddItemModal.vue')
-  assert(/riftboundGradedFetchGuard|RIFTBOUND_GRADED_NO_NUMBER_MSG|riftboundGradedBlockReason/.test(add),
-    'AddItemModal must block no-number Riftbound graded fetch')
+  const picker = read('src/components/SlabGuidePicker.vue')
+  assert(/SlabGuidePicker/.test(add) && /lookupSlabGuide/.test(picker) && /riftboundGradedFetchGuard\(slab, ''\)/.test(priceServer),
+    'Shared picker must block Riftbound search unless the selected printing has a collector number')
   assert(/collector number|Collector #/i.test(add),
     'AddItemModal must surface collector number for manual graded entry')
 
@@ -680,15 +681,13 @@ runEval('AddItemModal exposes Riftbound graded + grade-aware payload path', () =
     !/return types\.filter\(t => t\.value !== 'graded'\)/.test(add),
     'visibleTypes must include graded for all games including Riftbound')
 
-  assert(/buildGradedPcQuery/.test(add), 'AddItemModal must build identity-aware graded PC queries')
-  assert(/pcGradeForItem/.test(add), 'AddItem graded fetch must use pcGradeForItem token')
-  assert(/fetchPrice\(gradingPcQuery\.value,\s*gradeToken\)/.test(add) ||
-    /fetchPrice\(gradingPcQuery\.value,\s*pcGradeForItem/.test(add),
-    'graded fetch must call fetchPrice(query, pcGrade token)')
-  assert(/isFiniteGradedPrice/.test(add), 'graded apply path must require finite graded price')
-  assert(/Raw market is never used/.test(add) || /never used for slabs/.test(add),
-    'missing graded data must show clear manual-value copy')
-
+  const picker = read('src/components/SlabGuidePicker.vue')
+  const service = read('src/services/priceServer.js')
+  assert(/SlabGuidePicker :slab="gradedSlab"/.test(add), 'AddItem passes exact printing identity to the shared picker')
+  assert(/lookupSlabGuide\(slab, source.value\)/.test(picker), 'Picker calls the graded-only exact resolver')
+  assert(/verifiedSlabQuote/.test(service) && /pcGradeForItem\(slab\)/.test(service),
+    'Exact result must verify the printing and grade token')
+  assert(/never used/.test(picker), 'missing grade must offer a manual value, never raw')
   // Graded Riftbound must not use the raw non-Pokémon searchProducts section
   assert(/itemType === 'sealed' \|\| \(!isPokemon && itemType !== 'graded'\)/.test(add),
     'raw non-Pokémon search section must exclude graded items')
@@ -707,27 +706,18 @@ runEval('AddItemModal exposes Riftbound graded + grade-aware payload path', () =
     'raw tcgCard.price must not seed graded currentValue on mount')
 
   // $0 submit: graded paths must use nullish/finite, not || collapse
-  assert(/num\(form\.value\.currentValue\) \?\? num\(form\.value\.purchasePrice\) \?\? 0/.test(add),
-    'graded submit must preserve explicit $0 via nullish coalescing')
+  assert((add.match(/currentValue:\s*num\(form\.value\.currentValue\),/g) || []).length >= 3,
+    'both graded paths and Pokémon sealed preserve explicit $0 and keep a missing guide null')
   assert(!/currentValue:\s*form\.value\.currentValue \|\| form\.value\.purchasePrice \|\| 0/.test(add),
     'Pokémon graded submit must not collapse $0 with ||')
 
   // Tactile touch targets ≥44px for type tabs + Fetch/Apply (no hardcoded hex)
   assert(/\.type-tab[\s\S]{0,200}min-height:\s*44px/.test(add),
     'type-tab must have min-height 44px touch target')
-  assert(/pc-fetch-btn[\s\S]{0,120}min-height:\s*44px/.test(add) ||
-    /\.pc-fetch-btn[\s\S]{0,80}min-height:\s*44px/.test(add),
-    'Fetch control must have min-height 44px touch target')
-  assert(/pc-apply-btn[\s\S]{0,120}min-height:\s*44px/.test(add) ||
-    /\.pc-apply-btn[\s\S]{0,80}min-height:\s*44px/.test(add),
-    'Apply control must have min-height 44px touch target')
-  assert(/class="btn btn-primary pc-apply-btn/.test(add),
-    'Apply Price button must use scoped pc-apply-btn class')
-  // Price text uses accent-text token (readable on surface), not accent fill
-  assert(/pc-result-price-main[\s\S]{0,80}var\(--accent-text\)/.test(add),
+  assert(/\.slab-guide-picker button \{ min-height: 44px/.test(picker),
+    'both price guide actions must have a 44px minimum target')
+  assert(/pc-result-price-main[^}]+var\(--accent-text\)/.test(picker),
     'graded price text must use --accent-text token')
-  assert(!/pc-result-price-main[\s\S]{0,80}color:\s*var\(--accent\)\s*;/.test(add),
-    'graded price text must not use accent fill color')
   assert(!/#[0-9a-fA-F]{3,8}/.test(add.match(/<style scoped>[\s\S]*<\/style>/)?.[0] || ''),
     'AddItemModal scoped styles must not hardcode hex colors')
   // Stale Pokémon-only graded comments must not remain
@@ -753,27 +743,15 @@ runEval('portfolio refresh never routes graded non-Pokémon through raw getTcgPr
   assert(/i\.type !== 'graded'/.test(view),
     'raw non-Pokémon refresh filter must exclude type graded')
 
-  // Graded path uses fetchPrice with grade
-  assert(/fetchPrice\(query,\s*grade\)/.test(view),
-    'graded refresh must call fetchPrice(query, grade)')
-  assert(/buildGradedPcQuery/.test(view),
-    'graded refresh must build identity-aware PC queries')
-  assert(/pcGradeForItem/.test(view),
-    'graded refresh must pass grade token')
-  assert(/riftboundGradedFetchGuard/.test(view),
-    'graded refresh must refuse no-number Riftbound auto-fetch')
-
-  // getTcgPrice must not be called in a path that includes graded items.
-  // The raw mapPool should only iterate otherTcgRawItems.
-  assert(/mapPool\(otherTcgRawItems/.test(view),
-    'getTcgPrice path must only iterate otherTcgRawItems')
-  assert(/mapPool\(otherTcgGradedItems/.test(view),
-    'graded non-Pokémon must have its own mapPool')
-
-  // On missing graded data, retain stale — no raw fallback assignment nearby
-  assert(/no_graded_data|retain Collectr|never raw fallback|isFiniteGradedPrice\(result\)/.test(view),
-    'missing graded data must retain stale/manual value')
-
+  assert(/filter\(i => i.type === 'graded' && guideIsStored\(i\)\)/.test(view),
+    'linked slabs refresh only the pinned guide')
+  assert(/mapPool\(eligibleSlabs, REFRESH_CONCURRENCY/.test(view) && /refreshSlabGuide\(item\)/.test(view),
+    'graded refresh must use a pinned, grade-aware guide')
+  assert(/filter\(canFindAutomaticSlabGuide\)/.test(view) && /connectAutomaticSlabGuide\(store, shelfId, item\)/.test(view),
+    'unknown exact slabs can acquire a guide without touching manual values')
+  assert(/mapPool\(otherTcgRawItems/.test(view), 'raw refresh keeps its own scope')
+  assert(/slabRefreshFailures.add\(item.id\)/.test(view),
+    'missing guide must retain and label the last known value')
   // Concurrency bounded 3–5
   assert(/REFRESH_CONCURRENCY\s*=\s*[345]/.test(view),
     'refresh concurrency must be 3–5')
@@ -817,16 +795,13 @@ runEval('portfolio refresh never routes graded non-Pokémon through raw getTcgPr
 
   // Dashboard shelf cards + Excel export: same finite/nullish $0 semantics
   const dash = read('src/views/DashboardView.vue')
-  assert(/function finiteMoney|Number\.isFinite/.test(dash),
-    'DashboardView getPortfolioValue must use finite/nullish semantics')
-  assert(/finiteMoney\(item\.currentMarketPrice\)\s*\?\?\s*finiteMoney\(item\.purchasePrice\)/.test(dash),
-    'DashboardView must preserve explicit card $0 (no || purchase fallback)')
-  assert(/finiteMoney\(item\.currentValue\)\s*\?\?\s*finiteMoney\(item\.purchasePrice\)/.test(dash),
-    'DashboardView must preserve explicit graded/sealed $0')
-  assert(!/item\.currentMarketPrice \|\| item\.purchasePrice \|\| 0/.test(dash),
-    'DashboardView must not collapse card $0 with || purchasePrice')
+  const valuation = read('src/utils/shelfValuation.js')
+  assert(/compareShelfCosts/.test(dash) && /Number\.isFinite/.test(valuation),
+    'Dashboard comparison must use the shared finite market helper')
+  assert(/finiteMoney\(item\?\.type === 'card' \? item\.currentMarketPrice : item\?\.currentValue\)/.test(valuation),
+    'card/slab/sealed $0 remains a quote; missing estimates never use purchase cost')
   assert(!/item\.currentValue \|\| item\.purchasePrice \|\| 0/.test(dash),
-    'DashboardView must not collapse graded $0 with || purchasePrice')
+    'DashboardView must not collapse graded/sealed $0 into cost')
 
   const excel = read('src/utils/excel.js')
   assert(/function finiteMoney|Number\.isFinite/.test(excel),

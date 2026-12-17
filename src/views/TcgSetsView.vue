@@ -1,7 +1,7 @@
 <template>
   <div class="sets-view">
     <div class="tcg-crumb mb-3">
-      <router-link to="/sets" class="btn btn-ghost btn-sm">← All TCGs</router-link>
+      <router-link to="/sets" class="btn btn-ghost btn-sm">← Explore Sets</router-link>
       <span class="tcg-crumb-name">{{ meta?.name || 'Sets' }}</span>
     </div>
 
@@ -31,7 +31,7 @@
           </button>
         </div>
         <div class="search-input-wrap">
-          <input v-model="setFilter" class="input search-input" placeholder="Filter sets..." style="padding-left:12px" />
+          <input v-model="setFilter" class="input search-input" aria-label="Filter sets" placeholder="Filter sets…" style="padding-left:12px" />
           <button v-if="setFilter" class="btn btn-ghost btn-icon search-clear" @click="setFilter = ''" aria-label="Clear filter">✕</button>
         </div>
       </div>
@@ -52,7 +52,8 @@
           {{ filteredSets.length }} set{{ filteredSets.length !== 1 ? 's' : '' }}
         </div>
         <div class="sets-grid">
-          <div v-for="set in filteredSets" :key="set.id" class="set-card" @click="openSet(set)">
+          <div v-for="set in filteredSets" :key="set.id" class="set-card" role="button" tabindex="0"
+            @keydown.enter.prevent="openSet(set)" @keydown.space.prevent="openSet(set)" @click="openSet(set)">
             <div class="set-logo-wrap">
               <img v-if="set.logo" :src="set.logo" :alt="set.name" class="set-logo" loading="lazy" draggable="false"
                    @error="$event.target.style.display='none'" />
@@ -81,12 +82,15 @@
           <span v-if="cards.length" class="badge badge-accent ml-2">{{ cards.length }} cards</span>
         </div>
         <div class="set-browse-filters">
-          <input v-model="cardFilter" class="input input-sm" placeholder="Filter cards..." style="width:160px" />
+          <input v-model="cardFilter" class="input input-sm" aria-label="Filter cards" placeholder="Filter cards…" style="width:160px" />
           <button class="btn btn-primary btn-sm" @click="startBulkAddFromHeader" :disabled="bulkLoading">
             {{ bulkLoading ? 'Loading...' : '+ Add Set' }}
           </button>
         </div>
       </div>
+
+      <SetTracker v-if="!loadingCards && !cardsError && cards.length" :game="gameId"
+        :set="selectedSet" :lang="activeLang" :total="cards.length" />
 
       <div v-if="loadingCards" class="cards-grid">
         <div v-for="i in 12" :key="i" class="skeleton-card-tall shimmer"></div>
@@ -175,6 +179,7 @@
             <div class="spinner"></div>
             <p class="mt-2">Loading cards...</p>
           </div>
+          <p v-else-if="!bulkCards.length" role="alert">Could not open the checklist. Close and try again.</p>
           <!-- Done -->
           <div v-else-if="bulkDone" class="empty-state">
             <div class="icon"><RbIcon name="check" :size="44" /></div>
@@ -187,12 +192,12 @@
               <button class="btn btn-ghost btn-sm" @click="bulkDeselectAll">Deselect All</button>
               <span class="text-muted" style="font-size:12px;margin-left:auto">
                 {{ bulkSelectedCount }} / {{ bulkCards.length }} selected
-                <template v-if="bulkTotalCost > 0"> · ${{ bulkTotalCost.toFixed(2) }}</template>
+                <template v-if="bulkTotalCost > 0 && bulkCards.every(c => !c.checked || browseMarketPrice(c) != null)"> · ${{ bulkTotalCost.toFixed(2) }}</template>
               </span>
             </div>
             <div class="form-group mb-3">
               <label class="form-label">Shelf</label>
-              <select v-model="bulkPortfolioId" class="select">
+              <select v-model="bulkPortfolioId" aria-label="Destination shelf" class="select">
                 <option v-for="p in store.portfolios" :key="p.id" :value="p.id">{{ p.name }}</option>
                 <option value="__new__">＋ New shelf…</option>
               </select>
@@ -235,6 +240,8 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { tokenMatch } from '../utils/search.js'
 import { useRoute } from 'vue-router'
 import { browseMarketPrice, getProvider, TCGS } from '../services/tcg/providers'
+import { missingFromList, setItems } from '../utils/binderProgress'
+import SetTracker from '../components/SetTracker.vue'
 import { usePortfolioStore } from '../stores/portfolio'
 import AddItemModal from '../components/AddItemModal.vue'
 import PriceChart from '../components/PriceChart.vue'
@@ -271,7 +278,7 @@ onUnmounted(abortPending)
 const filteredSets = computed(() => {
   const q = setFilter.value.trim().toLowerCase()
   if (!q) return sets.value
-  return sets.value.filter(s => tokenMatch(q, s.name, s.code))
+  return sets.value.filter(s => tokenMatch(q, s.name, s.code, s.id))
 })
 
 const filteredCards = computed(() => {
@@ -307,12 +314,12 @@ async function loadSets() {
   loadingSets.value = true
   setsError.value = ''
   try {
-    sets.value = await provider.value.getSets({ signal: ac.signal, lang: activeLang.value })
+    const nextSets = await provider.value.getSets({ signal: ac.signal, lang: activeLang.value })
+    if (!ac.signal.aborted) sets.value = nextSets
   } catch (e) {
-    if (e.name !== 'AbortError') setsError.value = navigator.onLine ? 'Could not reach the card database. Please try again.' : 'You\'re offline and this list hasn\'t been viewed yet — open it once online and it stays available offline.'
+    if (!ac.signal.aborted && e.name !== 'AbortError') setsError.value = navigator.onLine ? 'Could not reach the card database. Please try again.' : 'You\'re offline and this list hasn\'t been viewed yet — open it once online and it stays available offline.'
   } finally {
-    if (_abort === ac) _abort = null
-    loadingSets.value = false
+    if (_abort === ac) { _abort = null; loadingSets.value = false }
   }
 }
 
@@ -333,19 +340,19 @@ async function loadSetCards(set) {
     const result = await provider.value.getSetCards(set.id, { signal: ac.signal, lang })
     // Provider aborts don't reach the fetch layer, so a slow set A can
     // resolve after the user opened set B — drop stale responses
-    if (selectedSet.value?.id !== set.id) return
+    if (ac.signal.aborted || selectedSet.value?.id !== set.id) return
     cards.value = result
     if (cards.value.length === 0) cardsError.value = 'No cards found for this set.'
   } catch (e) {
-    if (selectedSet.value?.id !== set.id) return
+    if (ac.signal.aborted || selectedSet.value?.id !== set.id) return
     if (e.name !== 'AbortError') cardsError.value = navigator.onLine ? 'Could not load cards for this set. Please try again.' : 'You\'re offline and this set hasn\'t been opened yet — open it once online and it stays available offline.'
   } finally {
-    if (_abort === ac) _abort = null
-    if (selectedSet.value?.id === set.id) loadingCards.value = false
+    if (_abort === ac) { _abort = null; loadingCards.value = false }
   }
 }
 
 function closeSet() {
+  abortPending()
   selectedSet.value = null
   cards.value = []
   cardFilter.value = ''
@@ -399,23 +406,26 @@ async function startBulkAdd(set) {
   try {
     const lang = set._lang || activeLang.value
     const allCards = await provider.value.getSetCards(set.id, { lang })
-    // Check which cards are already in the selected portfolio
-    const portfolio = store.portfolios.find(p => p.id === bulkPortfolioId.value)
-    const ownedKeys = new Set(
-      (portfolio?.items || [])
-        .filter(i => i.type === 'card' && i.game === gameId.value && (i._lang || i.cardData?._lang || 'en') === lang)
-        .flatMap(i => [i.cardId, (i.cardData?.name || '').toLowerCase()].filter(Boolean))
-    )
-    bulkCards.value = allCards.map(c => ({
-      ...c,
-      checked: !ownedKeys.has(c.id) && !ownedKeys.has(c.name.toLowerCase()),
-    }))
+    if (selectedSet.value !== set) return
+    // Do not put checked/owned flags on a cached provider record.
+    bulkCards.value = allCards.map(c => ({ ...c }))
+    resetBulkSelection()
   } catch {
     bulkCards.value = []
   } finally {
     bulkLoading.value = false
   }
 }
+
+function resetBulkSelection() {
+  const shelf = store.portfolios.find(p => p.id === bulkPortfolioId.value)
+  const items = setItems(shelf, gameId.value, selectedSet.value, activeLang.value)
+  const missing = new Set(missingFromList(items, bulkCards.value))
+  for (const c of bulkCards.value) c.checked = missing.has(c)
+}
+watch(bulkPortfolioId, () => {
+  if (showBulkModal.value && !bulkDone.value) resetBulkSelection()
+})
 
 function startBulkAddFromHeader() {
   if (!selectedSet.value) return
@@ -593,4 +603,18 @@ onMounted(loadSets)
 .bulk-card-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bulk-card-meta { font-size: 11px; }
 .bulk-card-price { font-size: 13px; font-weight: 800; color: var(--text-primary); flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+.set-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.set-browse-title, .tcg-crumb { overflow-wrap: anywhere; flex-wrap: wrap; min-width: 0; }
+.set-browse-filters { max-width: 100%; flex-wrap: wrap; }
+.card-overlay { gap: 4px; flex-wrap: wrap; pointer-events: none; }
+.card-overlay:focus-within, .card-result:hover .card-overlay, .card-result.revealed .card-overlay { opacity: 1; pointer-events: auto; }
+.card-overlay .btn, .set-browse-header .btn, .lang-tab { min-height: 44px; }
+@media (max-width: 490px) {
+  .sets-grid { grid-template-columns: minmax(0, 1fr); }
+  .set-browse-title { flex-basis: 100%; }
+  .set-browse-filters .input { min-width: 0; flex: 1 1 7rem; }
+  .set-browse-filters { width: 100%; }
+  .set-name { white-space: normal; overflow-wrap: anywhere; }
+}
 </style>

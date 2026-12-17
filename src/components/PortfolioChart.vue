@@ -1,69 +1,64 @@
 <template>
-  <div class="portfolio-chart-wrapper">
-    <div v-if="loading" class="chart-loading flex-center" :style="{ height: height + 'px' }">
-      <div class="spinner spinner-lg"></div>
+  <section class="portfolio-chart-wrapper" aria-label="Value History">
+    <div class="chart-top">
+      <h2 class="section-title">Value History</h2>
+      <div v-if="!loading && selected.points.length > 1" class="chart-controls" aria-label="Time period">
+        <button v-for="r in ranges" :key="r.value" class="range-btn"
+          :class="{ active: activeRange === r.value }" :aria-pressed="activeRange === r.value"
+          @click="activeRange = r.value">{{ r.label }}</button>
+      </div>
     </div>
-    <div v-else-if="noData" class="chart-nodata flex-center flex-col" :style="{ height: height + 'px' }">
-      <span style="opacity:0.45"><RbIcon name="trend" :size="40" /></span>
-      <span class="text-muted mt-2">Add items to see shelf value</span>
-    </div>
-    <div v-else>
-      <div class="chart-top">
-        <div>
-          <div class="portfolio-value">${{ currentValue.toFixed(2) }}</div>
-          <div class="portfolio-change" :class="totalChange >= 0 ? 'text-success' : 'text-danger'">
-            {{ totalChange >= 0 ? '▲' : '▼' }}
-            ${{ Math.abs(totalChange).toFixed(2) }}
-            ({{ Math.abs(totalChangePct).toFixed(1) }}%)
-            <span class="text-muted">from cost basis</span>
-          </div>
-        </div>
-        <div class="chart-controls">
-          <button
-            v-for="r in ranges"
-            :key="r.value"
-            class="range-btn"
-            :class="{ active: activeRange === r.value }"
-            @click="setRange(r.value)"
-          >{{ r.label }}</button>
+    <p v-if="loading" class="history-note" role="status">Loading recorded prices…</p>
+    <template v-else>
+      <p v-if="filtered.length" class="history-note history-coverage" aria-live="polite">
+        {{ selected.covered }} of {{ selected.total }} {{ selected.total === 1 ? 'holding' : 'holdings' }}
+        · {{ filtered.length }} recorded {{ filtered.length === 1 ? 'date' : 'dates' }}
+        <template v-if="filtered.length > 1"> · {{ dateText(filtered[0].x) }} to {{ dateText(filtered.at(-1).x) }}</template>
+      </p>
+      <apexchart v-if="filtered.length > 1" type="area" :height="Math.max(height, 280)"
+        :options="chartOptions" :series="chartSeries" />
+      <div v-else-if="filtered.length === 1" class="history-empty single-observation" role="status">
+        <span class="single-observation-dot" aria-hidden="true"></span>
+        <div><strong>{{ money(filtered[0].y) }}</strong> · {{ dateText(filtered[0].x) }}
+          <p>One dated observation. A trend needs two dates.</p>
         </div>
       </div>
-
-      <apexchart
-        type="area"
-        :height="height"
-        :options="chartOptions"
-        :series="chartSeries"
-      />
-    </div>
-  </div>
+      <p v-else class="history-empty" role="status">No comparable recorded prices yet.</p>
+      <p v-if="filtered.length" class="history-note">
+        Dates are UTC. Current quantities are used for the same holdings at each date, not past transactions.
+        <template v-if="filtered.length > 1"> The line connects recorded dates only. Conflicting prices for the same day are omitted.</template>
+      </p>
+    </template>
+  </section>
 </template>
 
 <script setup>
-import RbIcon from './icons/RbIcon.vue'
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
-import { fetchPriceHistory, buildChartSeries, itemHistoryRef } from '../services/priceHistory'
+import { comparableHistory, exactSeries, mergeObservedPrices, observedWindow } from '../utils/portfolioHistory'
+import { exactCurrentObservation, lotQuantity, matchesSavedObservation, money } from '../utils/shelfValuation.js'
+import { fetchPriceHistory, itemHistoryRef } from '../services/priceHistory'
 import { usePortfolioStore } from '../stores/portfolio'
 
 const store = usePortfolioStore()
 
 const props = defineProps({
   portfolios: { type: Array, required: true },
-  height: { type: Number, default: 300 },
-  label: { type: String, default: 'Shelf Value' }
+  height: { type: Number, default: 300 }
 })
 
 const loading = ref(true)
-const noData = ref(false)
 const chartSeries = ref([])
-const activeRange = ref('7d')
+const activeRange = ref('all')
+const selected = ref({ points: [], covered: 0, total: 0 })
+const filtered = computed(() => observedWindow(selected.value.points, activeRange.value))
+const dateText = ms => new Date(ms).toLocaleDateString(undefined, { timeZone: 'UTC', dateStyle: 'medium' })
 
 const ranges = [
   { label: '7D', value: '7d' },
   { label: '1M', value: '1m' },
   { label: '6M', value: '6m' },
   { label: '1Y', value: '1y' },
-  { label: '3Y', value: '3y' },
+  { label: 'All', value: 'all' },
 ]
 
 // Date format for x-axis labels based on range
@@ -75,33 +70,13 @@ const rangeDateFormats = {
   '3y': { format: 'MMM yyyy' },
 }
 
-const currentValue = computed(() => {
-  const finite = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-  return props.portfolios.flatMap(p => p.items).reduce((sum, item) => {
-    const qty = item.quantity || 1
-    const val = item.type === 'card'
-      ? (finite(item.currentMarketPrice) ?? finite(item.purchasePrice) ?? 0)
-      : (finite(item.currentValue) ?? finite(item.purchasePrice) ?? 0)
-    return sum + val * qty
-  }, 0)
-})
-
-const totalCost = computed(() => {
-  return props.portfolios.flatMap(p => p.items).reduce((sum, item) => {
-    return sum + (item.purchasePrice || 0) * (item.quantity || 1)
-  }, 0)
-})
-
-const totalChange = computed(() => currentValue.value - totalCost.value)
-const totalChangePct = computed(() => totalCost.value > 0 ? (totalChange.value / totalCost.value) * 100 : 0)
-
 const dark = () => document.documentElement.dataset.theme === 'dark'
 const themeChunk = () => ({
-  foreColor: dark() ? '#f0e8d8' : '#141414',
-  gridColor: dark() ? '#353022' : '#e7dfd0',
-  labelColor: dark() ? '#b5ac98' : '#5f5a51',
+  foreColor: dark() ? '#edf8f5' : '#17282a',
+  gridColor: dark() ? '#3a5653' : '#cad8d4',
+  labelColor: dark() ? '#aabfba' : '#465c5d',
   tooltipTheme: dark() ? 'dark' : 'light',
-  areaFill: dark() ? 'rgba(255,210,63,0.10)' : '#fff3c4'
+  areaFill: dark() ? '#203534' : '#e8f0ed'
 })
 
 function buildChartOptions() {
@@ -113,17 +88,17 @@ function buildChartOptions() {
       foreColor: t.foreColor,
       toolbar: { show: false },
       zoom: { enabled: false },
-      animations: { enabled: true, speed: 600 }
+      animations: { enabled: false }
     },
     theme: { mode: t.tooltipTheme },
     dataLabels: { enabled: false },
-    stroke: { curve: 'smooth', width: 3 },
+    stroke: { curve: 'straight', width: 3 },
     fill: {
       type: 'solid',
       colors: [t.areaFill],
       opacity: 1
     },
-    colors: ['#4f86f7'],
+    colors: [t.labelColor],
     xaxis: {
       type: 'datetime',
       labels: { style: { colors: t.labelColor, fontSize: '11px' } },
@@ -174,153 +149,52 @@ function applyTheme() {
   }
 }
 
-// Find which portfolio an item belongs to
-function portfolioForItem(itemId) {
-  return props.portfolios.find(p => p.items.some(i => i.id === itemId))
-}
-
+// Only recorded archive observations and real, saved snapshot rows enter
+// the plot. In particular, do not invent purchase dates, range anchors or a
+// price for today. Keep unique shelf/lot identity even after an import.
+let request = 0
 async function buildPortfolioHistory() {
-  loading.value = true
-  noData.value = false
-
-  const allItems = props.portfolios.flatMap(p => p.items)
-  if (allItems.length === 0) {
-    noData.value = true
+  const id = ++request
+  const lots = props.portfolios.flatMap(p => p.items.map(item => ({ item, shelfId: p.id })))
+  if (!lots.length) {
+    selected.value = { points: [], covered: 0, total: 0 }
     loading.value = false
     return
   }
-
-  const cardItems = allItems.filter(i => i.type === 'card')
-  const historyMap = {}
-
-  // Batched — max 5 concurrent; set files are shared & cached, so a shelf
-  // with 200 cards from 4 sets costs ~4 fetches, not 200
-  for (let i = 0; i < cardItems.length; i += 5) {
-    const batch = cardItems.slice(i, i + 5)
-    await Promise.allSettled(
-      batch.map(async item => {
+  const measured = []
+  for (let i = 0; i < lots.length; i += 5) {
+    if (request !== id) return
+    const batch = await Promise.all(lots.slice(i, i + 5).map(async ({ item, shelfId }) => {
+      // Legacy snapshot "values" may be cost fallbacks or a previous grade.
+      // Only explicit quotes with a matching identity are safe to combine.
+      const saved = (store.snapshots[shelfId] || []).map(row => row.marketQuotes?.[item.id])
+        .filter(row => matchesSavedObservation(item, row))
+      const live = exactCurrentObservation(item)
+      let archive = []
+      if (item.type === 'card') {
         try {
-          const hist = await fetchPriceHistory(itemHistoryRef(item))
-          if (hist) historyMap[item.id] = hist
-        } catch {}
-      })
-    )
-  }
-
-  // Build per-item sorted series (keyed by item.id)
-  const itemSeriesMap = {}
-
-  for (const item of allItems) {
-    const portfolio = portfolioForItem(item.id)
-    const portfolioId = portfolio?.id
-
-    const finite = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-    const shelfVal = item.type === 'card'
-      ? (finite(item.currentMarketPrice) ?? finite(item.purchasePrice))
-      : (finite(item.currentValue) ?? finite(item.purchasePrice))
-
-    if (item.type === 'card' && historyMap[item.id]) {
-      const result = buildChartSeries(historyMap[item.id], shelfVal)
-      const series = Array.isArray(result) ? result : (result?.series || [])
-      if (series.length > 0) {
-        itemSeriesMap[item.id] = series.slice().sort((a, b) => a.x - b.x)
+          const history = await fetchPriceHistory(itemHistoryRef(item))
+          archive = exactSeries(history, item.priceVariant)
+        } catch { /* Exact archive searches may have no matching series. */ }
       }
-    }
-
-    // For cards with no tcgdex history AND for graded/sealed: use snapshot history
-    if (!itemSeriesMap[item.id] && portfolioId) {
-      const snaps = store.getItemHistory(portfolioId, item.id)
-      if (snaps.length > 0) {
-        itemSeriesMap[item.id] = snaps.slice().sort((a, b) => a.x - b.x)
-      }
-    }
-
-    // Last resort: synthesize 2 points (purchase → today) so chart always draws a line
-    if (!itemSeriesMap[item.id]) {
-      const currentPrice = shelfVal ?? 0
-      const purchasePrice = finite(item.purchasePrice) ?? 0
-      const purchaseTs = item.purchaseDate
-        ? new Date(item.purchaseDate).getTime()
-        : Date.now() - 1000 * 60 * 60 * 24 // yesterday if no date
-
-      const pts = []
-      if (purchasePrice > 0) pts.push({ x: purchaseTs, y: purchasePrice })
-      if (currentPrice > 0 && currentPrice !== purchasePrice) pts.push({ x: Date.now(), y: currentPrice })
-      else if (currentPrice > 0) pts.push({ x: Date.now(), y: currentPrice })
-      if (pts.length > 0) itemSeriesMap[item.id] = pts
-    }
+      return { quantity: lotQuantity(item), series: mergeObservedPrices(archive, saved, live ? [live] : []) }
+    }))
+    measured.push(...batch)
   }
-
-  // Collect all unique timestamps
-  const allTimestamps = new Set()
-  for (const series of Object.values(itemSeriesMap)) {
-    for (const pt of series) allTimestamps.add(pt.x)
-  }
-  allTimestamps.add(Date.now())
-
-  if (allTimestamps.size === 0) {
-    noData.value = true
-    loading.value = false
-    return
-  }
-
-  const sortedTs = [...allTimestamps].sort((a, b) => a - b)
-
-  // LOCF: for every timestamp, each item contributes its most recent known price
-  const points = sortedTs.map(ts => {
-    let total = 0
-    for (const item of allItems) {
-      const qty = item.quantity || 1
-      const series = itemSeriesMap[item.id]
-      if (series) {
-        let price = item.purchasePrice || 0
-        for (const pt of series) {
-          if (pt.x <= ts) price = pt.y
-          else break
-        }
-        total += price * qty
-      }
-    }
-    return { x: ts, y: Math.round(total * 100) / 100 }
-  })
-
-  applyRange(points)
+  if (id !== request) return
+  selected.value = comparableHistory(measured)
   loading.value = false
 }
 
-function setRange(range) {
-  activeRange.value = range
-  buildPortfolioHistory()
-}
-
-function applyRange(points) {
-  const DAY = 24 * 60 * 60 * 1000
-  const rangeMap = { '7d': 7 * DAY, '1m': 30 * DAY, '6m': 182 * DAY, '1y': 365 * DAY, '3y': 1095 * DAY }
-  const ms = rangeMap[activeRange.value] || 365 * DAY
-  const cutoff = Date.now() - ms
-
-  let filtered = points.filter(p => p.x >= cutoff)
-
-  // Anchor from last known point before cutoff so short ranges always draw a line
-  if (filtered.length < 2) {
-    const before = points.filter(p => p.x < cutoff)
-    if (before.length > 0) {
-      const anchor = before[before.length - 1]
-      filtered = [{ x: cutoff, y: anchor.y }, ...filtered]
-    }
-  }
-
-  const display = filtered.length >= 2 ? filtered : points
-
-  const color = display.length >= 2
-    ? (display[display.length - 1].y >= display[0].y ? '#2fbf71' : '#e4434f')
-    : '#4f86f7'
-
+watch([filtered, activeRange], ([display]) => {
+  const color = display.length >= 2 && display.at(-1).y < display[0].y
+    ? 'var(--danger-text)' : 'var(--rail)'
   // Set x-axis tick format based on range — prevents "hours" showing on 7D/1M
   const dtFmt = rangeDateFormats[activeRange.value] || { format: 'MMM yyyy' }
   chartOptions.value = {
     ...chartOptions.value,
     colors: [color],
+    markers: { ...chartOptions.value.markers, size: display.length <= 12 ? 3 : 0 },
     xaxis: {
       ...chartOptions.value.xaxis,
       labels: {
@@ -336,8 +210,8 @@ function applyRange(points) {
       tickAmount: activeRange.value === '7d' ? 7 : activeRange.value === '1m' ? 6 : undefined,
     },
   }
-  chartSeries.value = [{ name: props.label, data: display }]
-}
+  chartSeries.value = [{ name: 'Estimated value', data: display }]
+})
 
 // Debounce rebuild so rapid price refreshes don't trigger multiple full chart rebuilds
 let rebuildTimer = null
@@ -346,17 +220,25 @@ function debouncedRebuild() {
   rebuildTimer = setTimeout(buildPortfolioHistory, 500)
 }
 
-watch(() => props.portfolios, debouncedRebuild, { deep: true })
+watch([() => props.portfolios, () => store.snapshots], debouncedRebuild, { deep: true })
 onMounted(() => {
   buildPortfolioHistory()
   window.addEventListener('rarebox-theme', applyTheme)
 })
 onBeforeUnmount(() => {
+  request++
+  clearTimeout(rebuildTimer)
   window.removeEventListener('rarebox-theme', applyTheme)
 })
 </script>
 
 <style scoped>
+.history-note { color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+.history-empty { padding: 18px 0; max-width: 48ch; }
+.single-observation { display: flex; align-items: flex-start; gap: 10px; }
+.single-observation-dot { margin-top: .42em; width: .72em; height: .72em; flex-shrink: 0; border-radius: 50%; background: var(--rail); }
+.single-observation p { margin: .15em 0 0; color: var(--text-secondary); font-size: .8rem; }
+
 .chart-loading, .chart-nodata {
   flex-direction: column;
   gap: 8px;
@@ -378,8 +260,9 @@ onBeforeUnmount(() => {
 .portfolio-value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .portfolio-change { font-size: 13px; margin-top: 4px; }
 
-.chart-controls { display: flex; gap: 4px; align-items: flex-start; }
+.chart-controls { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; }
 .range-btn {
+  min-height: 44px; min-width: 44px;
   background: var(--bg-card);
   border: var(--bw) solid var(--ink);
   color: var(--text-secondary);
@@ -391,5 +274,5 @@ onBeforeUnmount(() => {
   transition: background 0.15s, color 0.15s;
 }
 .range-btn:hover { color: var(--text-primary); background: var(--bg-secondary); }
-.range-btn.active { background: var(--accent); color: var(--ink); box-shadow: var(--shadow-pressed); }
+.range-btn.active { background: var(--rail); color: var(--rail-text); box-shadow: var(--shadow-pressed); }
 </style>

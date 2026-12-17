@@ -80,3 +80,51 @@ await runEval('JP secret rares + faceless-item healing', async () => {
     'Unown V (Alternate Full Art) swsh12-177 must be priced — full-art tails no longer skipped')
   ok(`EN full-art tail priced: swsh12-177 $${enAsset.prices['swsh12-177']}`)
 })
+
+await runEval('JP products: exact dated guide, zero sentinel and refresh', async () => {
+  const { getJapaneseCatalogCard, getMarketPrice, getRefreshMarketPrice } = await import('../../src/services/pokemonApi.js')
+  const { searchJapanese } = await import('../../src/services/jpSearch.js')
+  const { buildRecordedChartSeries, resolveHistoryKey } = await import('../../src/services/priceHistory.js')
+  const stamp = '2026-12-16T20:06:25Z'
+  const now = Date.parse('2026-12-16T23:00:00Z')
+  const fetchBefore = globalThis.fetch
+  globalThis.fetch = async url => {
+    if (url === '/jp-index.json') return Response.json({ stamp, cards: [
+      ['S6a', '048', 'Umbreon VMAX', 7.74, 570511],
+      ['S6a', '095', 'Umbreon VMAX', 0, 570557],
+      ['SV2a', '025', 'Pikachu', .20, 566370],
+      ['SV2a', '199', 'Test variant only', 0, 3],
+      ['SV2a', '200', 'Test exact zero', 0, 4],
+    ] })
+    if (url === '/jp-prices.json') return Response.json({
+      stamp, prices: { 's6a-48': 7.74, 'sv2a-25': .20, 'sv2a-199': 8, 'sv2a-200': 0 },
+      variants: { 'sv2a-25': { pokeball: 2.61, masterball: 243.89 }, 'sv2a-199': { masterball: 8 } }
+    })
+    throw new Error('Unexpected provider for local Japanese catalog details: ' + url)
+  }
+  try {
+    const [unpriced] = await searchJapanese('Umbreon VMAX', { setIds: ['S6a'], number: '095' })
+    assert(unpriced.price === null && unpriced._lang === 'ja' && unpriced.tcgplayerId === '570557', 'JP legacy unpriced zero sentinel is not USD $0')
+    const [normal] = await searchJapanese('Umbreon VMAX', { setIds: ['S6a'], number: '048' })
+    assert(normal.price === 7.74 && normal.priceStamp === stamp, 'Verified JP guide price and stamp')
+    const detail = await getJapaneseCatalogCard(unpriced.id)
+    assert(getMarketPrice(detail, 'normal') === null && getRefreshMarketPrice(detail, '', now) === null,
+      'No guide for #095 is not an archive-derived or neighboring price')
+    assert(resolveHistoryKey({ game: 'pokemon', cardId: unpriced.id, lang: unpriced._lang }).game === 'pokemon-ja', 'Archive routes to Japan')
+    const archive = buildRecordedChartSeries({ variants: { holofoil: [{ date: '2025-09-04', price: 1500 }] } })
+    assert(archive.series[0]?.y === 1500 && archive.series[0]?.x === Date.parse('2025-09-04'), 'Keep the dated archive separate')
+    const pika = await getJapaneseCatalogCard('SV2a-025')
+    assert(getRefreshMarketPrice(pika, 'normal', now) === .20 &&
+      getRefreshMarketPrice(pika, 'pokeball', now) === 2.61 && getRefreshMarketPrice(pika, 'masterball', now) === 243.89, 'Same-number finishes stay distinct')
+    const withoutMb = { ...pika, tcgplayer: { prices: { normal: { market: .20 } } } }
+    assert(getMarketPrice(withoutMb, 'masterball') === null && getRefreshMarketPrice(withoutMb, 'masterball', now) === null, 'Never replace a missing Master Ball with base')
+    assert(getRefreshMarketPrice(pika, 'masterball', now + 2 * 86400000) === null, 'Old snapshots are not fresh quotes')
+    const variantOnly = await getJapaneseCatalogCard('SV2a-199')
+    assert(getMarketPrice(variantOnly, 'normal') === null && getMarketPrice(variantOnly, 'masterball') === 8,
+      'A legacy variant promoted to base is not a base quote')
+    const zero = await getJapaneseCatalogCard('SV2a-200')
+    assert(getRefreshMarketPrice(zero, 'normal', now) === 0, 'An explicit zero in the dedicated price asset is valid')
+    assert(/JP cards — tcgdex[\s\S]*?getCard\(item\.cardId, 'ja'\)/.test(read('src/views/PortfolioView.vue')), 'Legacy nested JP markers do not route to English on shelf refresh')
+    ok('JP arc-only Umbreon, Pikachu exact finish refresh, dedicated quote stamp, missing and real zero pass')
+  } finally { globalThis.fetch = fetchBefore }
+})

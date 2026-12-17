@@ -1,11 +1,39 @@
 <template>
   <div class="browse-view">
-    <div class="browse-intro mb-4">
-      <h2 class="browse-title">Browse Sets</h2>
-      <p class="browse-sub text-muted">Pick a trading card game to explore its sets, cards, and live prices.</p>
-    </div>
+    <nav class="set-tabs" aria-label="Explore sets and checklists">
+      <router-link to="/sets" :aria-current="!master ? 'page' : null">Explore Sets</router-link>
+      <router-link to="/sets?tab=master" :aria-current="master ? 'page' : null">
+        Master Sets <span v-if="rows.length">{{ rows.length }}</span>
+      </router-link>
+    </nav>
 
-    <div class="tcg-grid">
+    <section v-if="master" class="master-list">
+      <header class="master-head">
+        <h2>Your checklists</h2>
+        <router-link class="btn btn-secondary" to="/sets">Choose a set</router-link>
+      </header>
+      <p v-if="!store.initialized" role="status">Opening shelves…</p>
+      <p v-else-if="!rows.length">
+        Open a set and choose <strong>Track Master Set</strong>. Start with an empty shelf
+        or see which cards you’re missing from one you already have.
+      </p>
+      <article v-for="r in rows" :key="r.portfolioId + ':' + r.key" class="master-row">
+        <div class="master-heading">
+          <span>{{ gameNames[r.game] || r.game }} · {{ r.lang === 'ja' ? 'JP' : 'EN' }}</span>
+          <h3>{{ r.name }}</h3>
+          <router-link :to="{ name: 'Portfolio', params: { id: r.portfolioId } }">{{ r.portfolioName }}</router-link>
+        </div>
+        <div class="master-progress">
+          <span>{{ r.owned }}{{ r.total ? ' / ' + r.total : '' }} owned</span>
+          <progress v-if="r.total" :aria-label="r.name + ' completion'" :value="r.owned" :max="r.total" />
+        </div>
+        <router-link class="btn btn-secondary" :to="huntRoute(r.portfolioId, r.key)">
+          {{ r.complete ? 'View cards' : r.missing == null ? 'Hunt missing cards' : 'Hunt ' + r.missing + ' missing' }}
+        </router-link>
+      </article>
+    </section>
+
+    <div v-else class="tcg-grid">
       <component
         v-for="t in tcgs"
         :key="t.id"
@@ -13,12 +41,11 @@
         :to="t.available ? t.route : undefined"
         class="tcg-tile"
         :class="{ 'tcg-disabled': !t.available }"
-        :style="{ '--c1': t.c1, '--c2': t.c2 }"
       >
-        <div class="tcg-logo" v-html="t.logoSvg"></div>
+        <div aria-hidden="true" class="tcg-logo" v-html="t.logoSvg"></div>
         <div class="tcg-body">
           <div class="tcg-name">{{ t.name }}</div>
-          <div class="tcg-tagline">{{ t.tagline }}</div>
+          <div class="tcg-tagline">{{ languages(t) }}</div>
         </div>
         <span v-if="!t.available" class="badge tcg-soon">Soon</span>
         <template v-else>
@@ -55,21 +82,43 @@
 import { computed } from 'vue'
 import { TCGS } from '../services/tcg/providers'
 import { usePortfolioStore } from '../stores/portfolio'
-import { gameCompletion } from '../utils/binderProgress'
+import { useRoute } from 'vue-router'
+import { binderRows, gameCompletion, huntRoute } from '../utils/binderProgress'
 
+const route = useRoute()
+const master = computed(() => route.query.tab === 'master')
 const tcgs = TCGS
+const gameNames = Object.fromEntries(tcgs.map(game => [game.id, game.name]))
+const languages = t => t.id === 'pokemon' || t.id === 'one-piece' ? 'English · Japanese' : 'English'
+const rows = computed(() => binderRows(store.portfolios))
 const store = usePortfolioStore()
 const completion = computed(() => gameCompletion(store.portfolios))
 </script>
 
 <style scoped>
 .browse-view { max-width: 1000px; margin: 0 auto; }
-.browse-title { font-size: 22px; font-weight: 700; }
-.browse-sub { font-size: 13px; margin-top: 2px; }
-
+.set-tabs { display: flex; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid var(--border-subtle); margin-bottom: 1.25rem; }
+.set-tabs a { display: inline-flex; align-items: center; min-height: 48px; font-weight: 750; color: var(--text-secondary); border-bottom: 3px solid transparent; text-decoration: none; }
+.set-tabs a[aria-current="page"] { color: var(--text-primary); border-color: var(--accent); }
+.set-tabs span { margin-left: .35rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.master-head, .master-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.master-head { margin-bottom: 1rem; }
+.master-row { padding: 1rem 0; border-bottom: 1px solid var(--border-subtle); }
+.master-heading { flex: 2 1 14rem; overflow-wrap: anywhere; }
+.master-heading span { color: var(--text-secondary); font-size: .82rem; }
+.master-heading a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
+.master-progress { flex: 1 1 9rem; min-width: 0; font-variant-numeric: tabular-nums; }
+.master-progress progress { display: block; width: 100%; height: .68rem; accent-color: var(--accent); }
+.master-list .btn { min-height: 44px; white-space: normal; }
+@media (max-width: 520px) {
+  .master-row { gap: .55rem; }
+  .master-heading { flex-basis: 100%; }
+  .master-progress { flex-basis: 7rem; }
+  .master-progress span { font-size: .82rem; }
+}
 .tcg-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 14px;
 }
 
@@ -77,8 +126,8 @@ const completion = computed(() => gameCompletion(store.portfolios))
   position: relative;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 20px;
+  gap: 12px;
+  padding: 14px;
   border-radius: var(--radius-lg);
   background: var(--bg-card);
   border: var(--bw) solid var(--ink);
@@ -94,8 +143,8 @@ const completion = computed(() => gameCompletion(store.portfolios))
 
 .tcg-logo {
   /* the brand SVGs are 200x80 — give them a wide stage, not a square */
-  width: 150px;
-  min-width: 150px;
+  width: 112px;
+  min-width: 112px;
   height: 68px;
   display: flex;
   align-items: center;
@@ -110,7 +159,7 @@ const completion = computed(() => gameCompletion(store.portfolios))
 /* dark: the white stage glares on coal — logos sit on a card surface */
 :root[data-theme='dark'] .tcg-logo { background: var(--bg-card); }
 
-.tcg-body { flex: 1; min-width: 0; }
+.tcg-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .tcg-name { font-size: 15px; font-weight: 700; }
 .tcg-tagline { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
 
@@ -123,15 +172,18 @@ const completion = computed(() => gameCompletion(store.portfolios))
   .tcg-tile:hover { transform: none; }
 }
 @media (max-width: 480px) {
-  .tcg-logo { width: 118px; min-width: 118px; height: 54px; }
+  .tcg-logo { width: 80px; min-width: 80px; height: 50px; }
+  .tcg-tile { gap: .55rem; padding: .7rem; }
+  .tcg-name { font-size: .9rem; }
 }
 
+@media (max-width: 350px) { .tcg-logo { display: none; } .set-tabs { gap: .5rem; font-size: .83rem; } }
 .tcg-completion { font-family: var(--font-mono, monospace); flex-shrink: 0; }
 
-.hub-links { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.hub-links { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); }
 .hub-link { display: flex; align-items: center; gap: 14px; padding: 16px 18px; text-decoration: none; color: var(--ink); min-height: 64px; }
 .hub-link:hover { text-decoration: none; transform: translate(-1px, -1px); box-shadow: var(--shadow-sm); }
-.hub-link-body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.hub-link-body { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .hub-link-name { font-weight: 800; font-size: 15px; }
 .hub-link-sub { font-size: 12.5px; color: var(--text-secondary); }
 

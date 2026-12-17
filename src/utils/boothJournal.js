@@ -1,3 +1,4 @@
+import { lotIdentity } from './boothInventory.js'
 /**
  * Booth day journal — the table's ledger.
  *
@@ -52,7 +53,7 @@ export function generateJournalId() {
 }
 
 /** Newest first. One entry = one movement (a single unit or incoming item). */
-export function addEntry(entries, { boothId, boothName, kind, name, setName, price, cash, game, type, cardId, tradeId }) {
+export function addEntry(entries, { boothId, boothName, kind, name, setName, price, cash, game, type, cardId, tradeId, listing, purchasePrice }) {
   entries.unshift({
     id: generateJournalId(),
     ts: Date.now(),
@@ -63,6 +64,8 @@ export function addEntry(entries, { boothId, boothName, kind, name, setName, pri
     cash: cash || 0,
     game: game || '', type: type || 'card', cardId: cardId || '',
     ...(tradeId ? { tradeId } : {}),
+    ...lotIdentity(listing || {}),
+    ...(Number.isFinite(purchasePrice) && { purchasePrice }),
   })
   saveJournal(entries)
   return entries[0]

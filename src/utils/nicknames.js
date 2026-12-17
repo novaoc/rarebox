@@ -16,7 +16,7 @@ const N = (q, label) => ({ q, label })
 
 export const NICKNAMES = {
   // ── Pokémon ──
-  'moonbreon': N('umbreon vmax swsh7 215', 'Umbreon VMAX (Evolving Skies #215)'),
+  'moonbreon': { ...N('umbreon vmax swsh7 215', 'Umbreon VMAX (Evolving Skies #215)'), printingId: 'swsh7-215' },
   'zard': N('charizard', 'Charizard'),
   'base zard': N('charizard base1 4', 'Charizard (Base Set #4)'),
   'base set zard': N('charizard base1 4', 'Charizard (Base Set #4)'),

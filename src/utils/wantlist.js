@@ -15,7 +15,7 @@
  * both sides have one — loose enough to catch "Ahri - Inquisitive" vs
  * "ahri inquisitive", strict enough not to light up every Pikachu.
  */
-import { tokenMatch } from './search'
+import { tokenMatch } from './search.js'
 
 const WANTLIST_KEY = 'rarebox_wantlist'
 
@@ -72,6 +72,10 @@ export function isoCards(cards, { game, setName } = {}) {
 
 /** Does a single booth item satisfy a single want? */
 export function itemMatchesWant(item, want) {
+  if (want.type && (item.type || 'card') !== want.type) return false
+  for (const key of ['grade', 'gradingCompany', '_lang', 'priceVariant']) {
+    if (want[key] && String(item[key] ?? '') !== String(want[key])) return false
+  }
   const ik = item.cardId ? `${item.type || 'card'}:${item.game || ''}:${item.cardId}` : ''
   const wk = wantKey(want)
   if (wk && ik) return wk === ik

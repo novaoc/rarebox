@@ -1,9 +1,9 @@
 <template>
-  <div class="modal-overlay" @click.self="$emit('close')">
-    <div class="modal">
+  <div class="modal-overlay" @click.self="!saving && $emit('close')">
+    <div ref="addDialog" class="modal" role="dialog" aria-modal="true" :aria-labelledby="modalTitle" tabindex="-1" @keydown="handleDialogKeys">
       <div class="modal-header">
-        <h3>Add to Shelf</h3>
-        <button class="btn btn-ghost btn-icon" @click="$emit('close')">✕</button>
+        <h3 :id="modalTitle">Add to Shelf</h3>
+        <button class="btn btn-ghost btn-icon" :disabled="saving" aria-label="Close Add to Shelf" @click="$emit('close')">✕</button>
       </div>
 
       <div class="modal-body">
@@ -16,7 +16,7 @@
         </div>
 
         <!-- Type selector: card, graded, and sealed for all TCGs -->
-        <div v-if="!props.defaultType" class="type-tabs mb-4">
+        <div v-if="!props.defaultType && !props.tcgCard?.sealed" class="type-tabs mb-4">
           <button
             v-for="t in visibleTypes"
             :key="t.value"
@@ -35,7 +35,7 @@
             <div class="card-preview-name">{{ cardNorm.name }}</div>
             <div class="card-preview-set">{{ cardNorm.set?.name }} · #{{ cardNorm.number }}</div>
             <div class="card-preview-price" v-if="currentPrice != null">
-              Market: <span class="text-accent font-bold">${{ currentPrice.toFixed(2) }}</span>
+              {{ cardNorm._lang === 'ja' ? 'Price guide:' : 'Market:' }} <span class="text-accent font-bold">${{ currentPrice.toFixed(2) }}</span>
             </div>
           </div>
         </div>
@@ -76,60 +76,36 @@
           <div class="form-group">
             <label class="form-label">Grading Company</label>
             <div class="keycap-row">
-              <button v-for="c in gradeCompanies" :key="c" type="button" class="keycap keycap-sm" :class="{ selected: form.gradingCompany === c }" @click="setGradeCompany(c)">{{ c }}</button>
+              <button v-for="c in gradeCompanies" :key="c" type="button" class="keycap keycap-sm" :class="{ selected: form.gradingCompany === c }" :aria-pressed="form.gradingCompany === c" @click="setGradeCompany(c)">{{ c }}</button>
             </div>
           </div>
           <div class="form-group">
             <label class="form-label">Grade</label>
             <div class="keycap-row">
-              <button v-for="g in gradeOptions" :key="g" type="button" class="keycap keycap-sm" :class="{ selected: String(form.grade) === g }" @click="form.grade = g">{{ g }}</button>
+              <button v-for="g in gradeOptions" :key="g" type="button" class="keycap keycap-sm" :class="{ selected: String(form.grade) === g }" :aria-pressed="String(form.grade) === g" @click="form.grade = g">{{ g }}</button>
             </div>
           </div>
         </div>
 
-        <!-- Grade-aware PriceCharting fetch (all graded slabs). Never uses
-             raw/TCGplayer prices as a graded value — missing graded data stays
-             manual. -->
-        <div v-if="itemType === 'graded' && usesGradedPcFetch" class="pc-fetch-section mt-1 mb-4">
-          <div class="pc-fetch-label">Fetch Graded Market Price</div>
-          <div class="flex gap-2 pc-fetch-row">
-            <input
-              v-model="gradingPcQuery"
-              class="input"
-              placeholder="Search query…"
-              @keyup.enter="searchGradingPC"
-              aria-label="Graded price search query"
-            />
-            <button
-              class="btn btn-secondary pc-fetch-btn"
-              :disabled="gradingPcSearching || !gradingPcQuery.trim() || !!riftboundGradedBlockReason"
-              @click="searchGradingPC"
-            >
-              <span v-if="gradingPcSearching" class="spinner spinner-sm"></span>
-              <span v-else>Fetch</span>
-            </button>
-          </div>
-          <div v-if="gradingPcError" class="text-danger mt-1" style="font-size:12px" role="status">{{ gradingPcError }}</div>
-          <div v-else-if="riftboundGradedBlockReason" class="text-muted mt-1" style="font-size:12px" role="status">{{ riftboundGradedBlockReason }}</div>
-          <div v-if="gradingPcResult" class="pc-result-box mt-2">
-            <div class="pc-result-price-main">${{ gradingPcResult.price.toFixed(2) }}</div>
-            <div class="pc-result-meta">{{ gradingPcResult.product_name }} · {{ gradingPcResult.grade_label || gradingPcResult.grade }}</div>
-            <button class="btn btn-primary pc-apply-btn mt-2" @click="applyGradingPCPrice">Apply Price</button>
-          </div>
-          <p v-if="isRiftbound" class="text-muted mt-2" style="font-size:11px;line-height:1.4">
-            Graded prices come from PriceCharting only. If no graded listing matches this exact card (including Signature / variant text and collector #), enter the value manually — raw market is never used.
-          </p>
-        </div>
+        <label v-if="itemType === 'graded'" class="form-group">
+          <span class="form-label">Certificate number (optional, private)</span>
+          <input v-model.trim="form.certNumber" maxlength="64" class="input" autocomplete="off" placeholder="One slab per certificate" />
+        </label>
 
-        <div v-if="itemType === 'graded' && usesGradedPcFetch" class="form-group">
-          <label class="form-label">Current Market Value ($)</label>
-          <input v-model.number="form.currentValue" class="input" type="number" min="0" step="0.01" placeholder="Manual if no graded data" aria-label="Current graded market value" />
-        </div>
+        <template v-if="itemType === 'graded'">
+          <SlabGuidePicker :slab="gradedSlab" :linked="Boolean(appliedGuide)" @apply="applyGradingPCPrice" />
+          <label class="form-group mt-2">
+            <span class="form-label">{{ appliedGuide ? 'Tracked guide ($)' : 'Manual value ($, optional)' }}</span>
+            <input :value="form.currentValue ?? ''" @input="setManualGradeValue" class="input" type="number"
+              min="0" step="0.01" placeholder="Leave blank if unknown" aria-label="Current graded market value" />
+          </label>
+        </template>
 
         <!-- Card variant selector -->
         <div v-if="itemType === 'card' && variants.length > 0" class="form-group mt-2">
           <label class="form-label">Variant / Finish</label>
-          <select v-model="form.priceVariant" class="select">
+          <select v-model="form.priceVariant" class="select" aria-label="Variant / Finish">
+            <option v-if="cardNorm?._lang === 'ja' && !variants.some(v => v.key === 'normal')" value="">Base printing · no guide quote</option>
             <option v-for="v in variants" :key="v.key" :value="v.key">
               {{ v.label }} — ${{ v.market?.toFixed(2) || '—' }}
             </option>
@@ -140,13 +116,14 @@
              uses the grade-aware section above — never this raw feed. -->
         <div v-if="itemType === 'sealed' || (!isPokemon && itemType !== 'graded')">
           <!-- Search -->
-          <div class="form-group">
-            <label class="form-label">{{ isPokemon ? 'Search by Set Name' : 'Search cards & sealed products' }}</label>
+          <div v-if="!props.tcgCard?.sealed" class="form-group">
+            <label class="form-label">{{ itemType === 'sealed' ? 'Find the exact sealed product' : 'Find a card' }}</label>
             <div class="flex gap-2">
               <input
                 v-model="sealedQuery"
+                aria-label="Product or card search"
                 class="input"
-                :placeholder="isPokemon ? 'e.g. Fusion Strike, Phantasmal Flames case…' : 'e.g. card or set name…'"
+                :placeholder="itemType === 'sealed' ? 'e.g. Surging Sparks Booster Box…' : 'e.g. card or set name…'"
                 @keyup.enter="doSealedSearch"
               />
               <button
@@ -164,9 +141,10 @@
 
           <!-- Results -->
           <div v-if="sealedResults.length > 0" class="sealed-results mb-3">
-            <div
+            <button
               v-for="r in sealedResults"
-              :key="r.url"
+              type="button"
+              :key="r.sealed && r.id ? r.game + ':' + r.id : r.url"
               class="sealed-result"
               :class="{ selected: form.name === r.name && form.setName === r.set }"
               @click="selectSealed(r)"
@@ -177,8 +155,8 @@
                 <div class="sealed-result-set">{{ r.set }}</div>
               </div>
               <div class="sealed-result-price text-accent" v-if="r.price != null">${{ r.price.toFixed(2) }}</div>
-              <div class="sealed-result-price text-muted" v-else>—</div>
-            </div>
+              <div class="sealed-result-price text-muted" v-else>Not priced</div>
+            </button>
           </div>
 
           <!-- Selected product preview -->
@@ -191,11 +169,11 @@
                 <div class="sealed-selected-set">{{ form.setName }}</div>
               </div>
             </div>
-            <button class="btn btn-ghost btn-sm mt-1" style="font-size:11px" @click="clearSealed">✕ Clear</button>
+            <button class="btn btn-ghost btn-sm mt-1" style="font-size:11px" v-if="!props.tcgCard?.sealed" @click="clearSealed">✕ Clear</button>
           </div>
 
           <!-- Manual fallback -->
-          <details class="mt-1 mb-2">
+          <details v-if="!props.tcgCard?.sealed && !pickedSealed" class="mt-1 mb-2">
             <summary style="font-size:12px;color:var(--text-muted);cursor:pointer">Enter manually instead</summary>
             <div class="form-group mt-2">
               <label class="form-label">Product Name</label>
@@ -209,15 +187,15 @@
 
           <div class="form-group">
             <label class="form-label">Current Market Value ($)</label>
-            <input v-model.number="form.currentValue" class="input" type="number" min="0" step="0.01" placeholder="0.00" />
+            <input ref="currentMarketInput" v-model.number="form.currentValue" class="input" type="number" min="0" step="0.01" aria-label="Current market value" placeholder="Leave blank if unknown" />
           </div>
         </div>
 
         <!-- Shared fields -->
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Purchase Price ($)</label>
-            <input v-model.number="form.purchasePrice" class="input" type="number" min="0" step="0.01" placeholder="0.00" />
+            <label for="add-item-purchase-price" class="form-label">Purchase Price ($, optional)</label>
+            <input id="add-item-purchase-price" v-model.number="form.purchasePrice" class="input" type="number" min="0" step="0.01" placeholder="Leave blank if unknown" />
           </div>
           <div class="form-group">
             <label class="form-label">Quantity</label>
@@ -248,9 +226,10 @@
       </div>
 
       <div class="modal-footer">
-        <button class="btn btn-secondary" @click="$emit('close')">Cancel</button>
-        <button class="btn btn-primary" :disabled="!canSubmit" @click="submit">
-          Add to Shelf
+        <p v-if="saveError" role="alert" class="text-danger">{{ saveError }}</p>
+        <button class="btn btn-secondary" :disabled="saving" @click="$emit('close')">Cancel</button>
+        <button class="btn btn-primary" :disabled="saving || !canSubmit" @click="submit">
+          {{ saving ? 'Saving…' : 'Add to Shelf' }}
         </button>
       </div>
     </div>
@@ -259,19 +238,16 @@
 
 <script setup>
 import RbIcon from './icons/RbIcon.vue'
-import { ref, computed, watch, onMounted } from 'vue'
+import SlabGuidePicker from './SlabGuidePicker.vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
 import { browseMarketPrice } from '../services/tcg/providers'
 import { getAllVariants, getMarketPrice, getRefreshMarketPrice } from '../services/pokemonApi'
-import { searchSealed, fetchPrice } from '../services/priceServer'
+import { searchSealed } from '../services/sealedIndex'
 import { SUPPORTED_GAMES, searchProducts } from '../services/priceFeedService'
-import {
-  buildGradedPcQuery,
-  pcGradeForItem,
-  isFiniteGradedPrice,
-  riftboundGradedFetchGuard,
-  RIFTBOUND_GRADED_NO_NUMBER_MSG,
-} from '../utils/gradedPriceQuery'
+import { guidePriceUpdate, manualSlabValue, slabIdentityKey } from '../utils/gradedGuide.js'
+import { connectAutomaticSlabGuide } from '../utils/autoSlabTracking.js'
+import { finiteMoney, observedAtSource } from '../utils/shelfValuation.js'
 import { resolveNonPokemonSubmitType } from '../utils/addItemSubmitType'
 
 const props = defineProps({
@@ -285,8 +261,28 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'added'])
 const store = usePortfolioStore()
+const addDialog = ref(null)
+const modalTitle = useId()
+let returnFocus = null
 
-const itemType = ref(props.defaultType || 'card')
+function handleDialogKeys(event) {
+  if (event.key === 'Escape' && !saving.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('close')
+  }
+  if (event.key !== 'Tab' || !addDialog.value) return
+  const targets = [...addDialog.value.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
+    .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0)
+  if (!targets.length) { event.preventDefault(); return }
+  const index = targets.indexOf(document.activeElement)
+  if (event.shiftKey ? index <= 0 : index < 0 || index === targets.length - 1) {
+    event.preventDefault()
+    targets[event.shiftKey ? targets.length - 1 : 0].focus()
+  }
+}
+
+const itemType = ref(props.tcgCard?.sealed ? 'sealed' : props.defaultType || 'card')
 const types = [
   { value: 'card', label: 'Raw Card', icon: 'card' },
   { value: 'graded', label: 'Graded Slab', icon: 'trophy' },
@@ -301,23 +297,16 @@ const games = SUPPORTED_GAMES
 const isPokemon = computed(() => game.value === 'pokemon')
 const isRiftbound = computed(() => game.value === 'riftbound')
 // Every graded slab uses grade-aware PriceCharting — never raw/TCGplayer.
-const usesGradedPcFetch = computed(() => itemType.value === 'graded')
 // All TCGs get card / graded / sealed — including Riftbound graded slabs.
 const visibleTypes = computed(() => types)
 // Whether the currently-selected non-Pokémon product is a sealed product.
 const selectedIsSealed = ref(false)
+const pickedSealed = ref(null)
+const currentMarketInput = ref(null)
+const catalogSealed = computed(() => props.tcgCard?.sealed ? props.tcgCard : pickedSealed.value)
+let sealedSearchSeq = 0
 
-const gradesByCompany = {
-  PSA:   ['10', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  BGS:   ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  CGC:   ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  'CGC Pristine': ['10'],
-  SGC:   ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  ACE:   ['10', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  TAG:   ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-  'BGS Black': ['10'],
-  Other: ['10', '9.5', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
-}
+import { gradesByCompany } from '../utils/slabGrades.js'
 const gradeOptions = computed(() => gradesByCompany[form.value.gradingCompany] || gradesByCompany.PSA)
 
 // Search legs can hand a FLAT Pokémon card (JP index results: `image`
@@ -349,10 +338,10 @@ function setGradeCompany(c) {
 }
 
 // Graded PriceCharting fetch (all TCGs — grade-aware, never raw market)
-const gradingPcQuery = ref('')
-const gradingPcSearching = ref(false)
-const gradingPcResult = ref(null)
-const gradingPcError = ref('')
+const appliedGuide = ref(null)
+const editedManualGradeValue = ref(false)
+const saving = ref(false)
+const saveError = ref('')
 
 function gradedIdentitySrc() {
   if (props.card) {
@@ -361,6 +350,8 @@ function gradedIdentitySrc() {
       name: props.card.name,
       setName: cardNorm.value?.set?.name,
       number: props.card.number,
+      _lang: props.card._lang || null,
+      priceVariant: props.card.priceVariant || form.value.priceVariant || null,
     }
   }
   if (props.tcgCard) {
@@ -369,6 +360,8 @@ function gradedIdentitySrc() {
       name: props.tcgCard.name || form.value.name,
       setName: props.tcgCard.set || form.value.setName,
       number: props.tcgCard.number || form.value.number,
+      _lang: props.tcgCard._lang || null,
+      priceVariant: props.tcgCard.priceVariant || null,
     }
   }
   return {
@@ -379,55 +372,27 @@ function gradedIdentitySrc() {
   }
 }
 
-function defaultGradedQuery() {
-  return buildGradedPcQuery(gradedIdentitySrc())
+const gradedSlab = computed(() => ({
+  ...gradedIdentitySrc(),
+  type: 'graded',
+  cardId: props.card?.id || props.tcgCard?.id,
+  currentValue: form.value.currentValue,
+  slabPriceMode: editedManualGradeValue.value ? 'manual' : null,
+  grade: form.value.grade,
+  gradingCompany: form.value.gradingCompany,
+  pcProductId: appliedGuide.value?.product_id,
+  pcGuidePath: appliedGuide.value?.product_path,
+}))
+
+function applyGradingPCPrice(quote) {
+  form.value.currentValue = quote.price
+  editedManualGradeValue.value = false
+  appliedGuide.value = quote
 }
-
-const riftboundGradedBlockReason = computed(() => {
-  if (itemType.value !== 'graded' || !isRiftbound.value) return ''
-  const guard = riftboundGradedFetchGuard(gradedIdentitySrc(), gradingPcQuery.value)
-  return guard.ok ? '' : (guard.message || RIFTBOUND_GRADED_NO_NUMBER_MSG)
-})
-
-async function searchGradingPC() {
-  if (!gradingPcQuery.value.trim()) return
-  const guard = riftboundGradedFetchGuard(gradedIdentitySrc(), gradingPcQuery.value)
-  if (!guard.ok) {
-    gradingPcError.value = guard.message || RIFTBOUND_GRADED_NO_NUMBER_MSG
-    gradingPcResult.value = null
-    return
-  }
-  gradingPcSearching.value = true
-  gradingPcError.value = ''
-  gradingPcResult.value = null
-  try {
-    // Grade-aware only — priceServer refuses raw fallback for graded grades.
-    // pcGradeForItem maps PSA 10 → psa10 (same token as shelf refresh).
-    const gradeToken = pcGradeForItem({
-      type: 'graded',
-      gradingCompany: form.value.gradingCompany,
-      grade: form.value.grade,
-    })
-    const result = await fetchPrice(gradingPcQuery.value, gradeToken)
-    if (!isFiniteGradedPrice(result)) {
-      gradingPcError.value = 'No graded market data for this grade — enter the value manually. Raw market is never used for slabs.'
-      return
-    }
-    gradingPcResult.value = result
-  } catch (e) {
-    if (e.message === 'server_down') gradingPcError.value = 'PriceCharting unavailable — enter value manually or try again offline later'
-    else if (e.message === 'timeout') gradingPcError.value = 'Request timed out — try again, or enter value manually'
-    else if (e.message === 'no_results') gradingPcError.value = 'No PriceCharting match for this exact card (number/variant) — enter value manually'
-    else if (e.message === 'no_graded_data') gradingPcError.value = 'No graded market data for this grade — enter the value manually. Raw market is never used for slabs.'
-    else gradingPcError.value = 'Fetch failed — enter value manually'
-  } finally {
-    gradingPcSearching.value = false
-  }
-}
-
-function applyGradingPCPrice() {
-  if (!isFiniteGradedPrice(gradingPcResult.value)) return
-  form.value.currentValue = gradingPcResult.value.price
+function setManualGradeValue(event) {
+  editedManualGradeValue.value = true
+  form.value.currentValue = event.target.value === '' ? null : event.target.valueAsNumber
+  appliedGuide.value = null
 }
 
 // Sealed search
@@ -437,40 +402,46 @@ const sealedResults = ref([])
 const sealedError = ref('')
 
 async function doSealedSearch() {
-  if (!sealedQuery.value.trim()) return
+  const query = sealedQuery.value.trim()
+  if (query.length < 2) return
+  const seq = ++sealedSearchSeq
   sealedSearching.value = true
   sealedError.value = ''
   sealedResults.value = []
   try {
-    if (isPokemon.value) {
-      const data = await searchSealed(sealedQuery.value)
-      sealedResults.value = data.results || []
-    } else {
-      // Any other TCG: PriceCharting search covers both singles and sealed.
-      sealedResults.value = await searchProducts(sealedQuery.value, game.value)
-    }
-    if (sealedResults.value.length === 0) sealedError.value = 'No products found'
+    const exact = itemType.value === 'sealed'
+    const results = exact
+      ? await searchSealed(query, { games: [game.value] })
+      : (await searchProducts(query, game.value)).filter(row => !row.sealed)
+    if (seq !== sealedSearchSeq) return
+    sealedResults.value = results
+    if (!results.length) sealedError.value = exact
+      ? 'No matching catalog product. You can enter a manual item below.'
+      : 'No cards found.'
   } catch (e) {
-    if (e.message === 'server_down') sealedError.value = 'PriceCharting unavailable — check your connection'
-    else if (e.message === 'timeout') sealedError.value = 'Request timed out'
-    else sealedError.value = 'Search failed'
+    if (seq !== sealedSearchSeq) return
+    sealedError.value = e.message === 'timeout' ? 'Request timed out' : 'Search unavailable'
   } finally {
-    sealedSearching.value = false
+    if (seq === sealedSearchSeq) sealedSearching.value = false
   }
 }
 
-function selectSealed(result) {
+async function selectSealed(result) {
+  pickedSealed.value = itemType.value === 'sealed' && result.sealed && result.id ? result : null
   form.value.name = result.name
   form.value.setName = result.set
   form.value.pcUrl = result.url
   form.value.imageUrl = result.image || ''
-  if (result.price != null) form.value.currentValue = result.price // $0 is a valid PC price
+  form.value.currentValue = result.price ?? null
   // Pokémon results are always sealed; other TCGs carry an inferred `sealed` flag.
   selectedIsSealed.value = isPokemon.value ? true : (result.sealed !== false)
   sealedResults.value = []
+  await nextTick()
+  currentMarketInput.value?.focus({ preventScroll: true })
 }
 
 function clearSealed() {
+  pickedSealed.value = null
   form.value.name = ''
   form.value.setName = ''
   form.value.currentValue = null
@@ -485,10 +456,10 @@ const form = ref({
   number: '',
   pcUrl: '',
   imageUrl: '',
-  sealedType: 'booster_box',
   priceVariant: '',
   gradingCompany: 'PSA',
   grade: '10',
+  certNumber: '',
   purchasePrice: null,
   currentValue: null,
   quantity: 1,
@@ -505,6 +476,15 @@ const variants = computed(() => {
 function pokemonMarket() {
   if (!props.card) return null
   const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  if (props.card._lang === 'ja') {
+    // Flat search rows supply a dated base guide while the rich picker loads.
+    if (!props.card._exactJpPrices) {
+      const observed = Date.parse(props.card.priceStamp)
+      return Number.isFinite(observed) && observed <= Date.now() && Date.now() - observed <= 36 * 60 * 60 * 1000
+        ? num(props.card.price) : null
+    }
+    return num(getRefreshMarketPrice(props.card, form.value.priceVariant))
+  }
   if (props.card._exactEnPrices || (props.card._dataset && !props.card._lang)) {
     return num(getRefreshMarketPrice(props.card, form.value.priceVariant))
   }
@@ -519,24 +499,41 @@ function pokemonMarket() {
   // tcgplayer.prices — without this fallback they saved with NO price.
   return num(result?.price) ?? (typeof result === 'number' ? num(result) : null) ?? num(props.card.price)
 }
-const currentPrice = computed(pokemonMarket)
+const currentPrice = computed(() => itemType.value === 'card' ? pokemonMarket() : null)
 
 const canSubmit = computed(() => {
+  if (!Number.isSafeInteger(form.value.quantity) || form.value.quantity < 1) return false
+  if (itemType.value === 'graded' && form.value.certNumber && form.value.quantity !== 1) return false
+  if ([form.value.purchasePrice, form.value.currentValue].some(n => n !== '' && n != null && (!Number.isFinite(n) || n < 0))) return false
   if (!isPokemon.value) return form.value.name.trim().length > 0
   if (itemType.value === 'sealed') return form.value.name.trim().length > 0
   return !!props.card
 })
 
-function submit() {
+async function submit() {
+  if (!canSubmit.value || saving.value) return
   const portfolioId = form.value.portfolioId || store.portfolios[0]?.id
   if (!portfolioId) return
 
+  const picked = catalogSealed.value
+  const sealedId = String(picked?.tcgplayerId || picked?.id || '')
   let item = {
     type: itemType.value,
     quantity: form.value.quantity || 1,
-    purchasePrice: form.value.purchasePrice || 0,
+    purchasePrice: finiteMoney(form.value.purchasePrice),
+    purchasePriceRecorded: finiteMoney(form.value.purchasePrice) != null,
     purchaseDate: form.value.purchaseDate,
     notes: form.value.notes,
+    ...(itemType.value === 'graded' && {
+      certNumber: form.value.certNumber || undefined,
+      priceVariant: props.tcgCard?.priceVariant || form.value.priceVariant || undefined,
+    }),
+    ...(itemType.value === 'sealed' && picked && /^\d+$/.test(sealedId) && {
+      tcgplayerId: sealedId,
+      upc: picked.upc || undefined,
+      _lang: picked._lang || null,
+      lastPriceUpdate: form.value.currentValue === picked.price ? picked.priceStamp : undefined,
+    }),
   }
 
   if (!isPokemon.value) {
@@ -566,7 +563,6 @@ function submit() {
         // Missing graded data stays unknown. Never manufacture a tracked $0
         // or purchase-price market value; an explicit manual $0 remains valid.
         currentValue: num(form.value.currentValue),
-        lastPriceUpdate: num(form.value.currentValue) != null ? new Date().toISOString() : null,
       }
     } else if (kind === 'sealed') {
       item = {
@@ -610,6 +606,7 @@ function submit() {
       ...item,
       cardId: c.id,
       _lang: c._lang || null,
+      ...(c._lang === 'ja' && (!form.value.priceVariant || form.value.priceVariant === 'normal') && { tcgplayerId: c.tcgplayerId }),
       cardData: {
         name: c.name,
         number: c.number,
@@ -621,7 +618,7 @@ function submit() {
       },
       priceVariant: form.value.priceVariant,
       currentMarketPrice: pokemonMarket(),
-      lastPriceUpdate: c._exactEnPrices ? c._priceStamp : undefined,
+      lastPriceUpdate: c._lang === 'ja' ? c._priceStamp || c.priceStamp : c._exactEnPrices ? c._priceStamp : undefined,
     }
   } else if (itemType.value === 'graded') {
     const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -650,17 +647,52 @@ function submit() {
       setName: form.value.setName,
       pcUrl: form.value.pcUrl,
       imageUrl: form.value.imageUrl,
-      sealedType: form.value.sealedType,
-      currentValue: num(form.value.currentValue) ?? num(form.value.purchasePrice) ?? 0,
+      sealedType: 'sealed',
+      currentValue: num(form.value.currentValue),
     }
   }
 
-  store.addItem(portfolioId, item)
+  if (item.type === 'sealed' && picked?.price === item.currentValue) {
+    item.marketObservation = observedAtSource(item, item.currentValue, picked.priceStamp)
+  }
+  if (item.type === 'card') {
+    const card = cardNorm.value
+    const stamp = card?._lang === 'ja' || card?._exactEnPrices ? card._priceStamp
+      : props.tcgCard?.price != null && form.value.currentValue === props.tcgCard.price
+        ? props.tcgCard.priceStamp : null
+    item.marketObservation = observedAtSource(item, item.currentMarketPrice, stamp)
+  }
+
+  if (item.type === 'graded' && appliedGuide.value) Object.assign(item, guidePriceUpdate(appliedGuide.value))
+  else if (item.type === 'graded' && editedManualGradeValue.value) Object.assign(item, manualSlabValue(item.currentValue))
+  if (item.type === 'graded' || item.type === 'sealed') {
+    saving.value = true
+    saveError.value = ''
+    const added = store.addItem(portfolioId, item)
+    try {
+      if (!added || !await store.persistNow()) throw new Error('item_not_saved')
+    } catch {
+      if (added) store.removeItem(portfolioId, added.id)
+      saveError.value = 'Could not save this item on this device. Try again.'
+      return
+    } finally {
+      saving.value = false
+    }
+    // An unavailable guide should never delay adding a slab. If available,
+    // pin the printing and selected grade, then persist the observed value.
+    if (item.type === 'graded') {
+      void connectAutomaticSlabGuide(store, portfolioId, added).then(updated => {
+        if (updated) return store.persistNow()
+      }).catch(() => {})
+    }
+  } else store.addItem(portfolioId, item)
   emit('added', item)
   emit('close')
 }
 
 onMounted(() => {
+  returnFocus = document.activeElement
+  nextTick(() => addDialog.value?.focus({ preventScroll: true }))
   form.value.portfolioId = props.defaultPortfolioId || store.activePortfolio?.id || store.portfolios[0]?.id || ''
 
   // Pre-fill from a Browse-view non-Pokémon card (skips the search step).
@@ -671,39 +703,53 @@ onMounted(() => {
     form.value.imageUrl = props.tcgCard.image || ''
     // Raw market must never seed a graded slab value.
     if (itemType.value !== 'graded' && props.tcgCard.price != null) {
-      form.value.currentValue = browseMarketPrice(props.tcgCard)
+      form.value.currentValue = props.tcgCard.sealed ? props.tcgCard.price : browseMarketPrice(props.tcgCard)
     }
-    selectedIsSealed.value = false // singles from Browse
+    selectedIsSealed.value = !!props.tcgCard.sealed
   }
 
   // Pre-select best variant
   if (props.card && variants.value.length > 0) {
     const priority = ['holofoil', '1stEditionHolofoil', 'unlimitedHolofoil', 'reverseHolofoil', 'normal']
     const best = priority.find(k => variants.value.some(v => v.key === k))
-    form.value.priceVariant = best || variants.value[0]?.key || ''
+    form.value.priceVariant = props.card._lang === 'ja' ? (variants.value.some(v => v.key === 'normal') ? 'normal' : '') : best || variants.value[0]?.key || ''
   }
 
-  if (usesGradedPcFetch.value) {
-    gradingPcQuery.value = defaultGradedQuery()
-  }
+})
+
+onUnmounted(() => {
+  if (returnFocus instanceof HTMLElement && returnFocus.isConnected) returnFocus.focus({ preventScroll: true })
 })
 
 watch(() => props.card, () => {
   if (props.card && variants.value.length > 0) {
     const priority = ['holofoil', '1stEditionHolofoil', 'unlimitedHolofoil', 'reverseHolofoil', 'normal']
     const best = priority.find(k => variants.value.some(v => v.key === k))
-    form.value.priceVariant = best || variants.value[0]?.key || ''
-  }
-  if (props.card) {
-    gradingPcQuery.value = defaultGradedQuery()
+    form.value.priceVariant = props.card._lang === 'ja' ? (variants.value.some(v => v.key === 'normal') ? 'normal' : '') : best || variants.value[0]?.key || ''
   }
 })
 
 // Switching to graded: drop any raw market seed, clear stale sealed selection,
 // and rebuild the PC query so submit cannot save a slab as sealed.
-watch(itemType, (t) => {
-  gradingPcResult.value = null
-  gradingPcError.value = ''
+function cancelSealedSearch() {
+  sealedSearchSeq += 1
+  sealedSearching.value = false
+  sealedResults.value = []
+  sealedError.value = ''
+  sealedQuery.value = ''
+}
+watch(game, () => {
+  if (itemType.value === 'sealed') clearSealed()
+  cancelSealedSearch()
+})
+watch(itemType, (t, previousType) => {
+  if (t === 'sealed' || previousType === 'sealed' || t === 'graded') cancelSealedSearch()
+  if (previousType === 'sealed' && t === 'card') clearSealed()
+  if (previousType === 'sealed' && t === 'graded') pickedSealed.value = null
+  appliedGuide.value = null
+  editedManualGradeValue.value = false
+  form.value.currentValue = null
+  if (t === 'sealed') clearSealed()
   if (t === 'graded') {
     const hadSealedSelection = selectedIsSealed.value
     selectedIsSealed.value = false
@@ -730,35 +776,22 @@ watch(itemType, (t) => {
     if (props.tcgCard?.price != null && form.value.currentValue === props.tcgCard.price) {
       form.value.currentValue = null
     }
-    if (usesGradedPcFetch.value) gradingPcQuery.value = defaultGradedQuery()
   } else if (t === 'card' && props.tcgCard?.price != null && form.value.currentValue == null) {
     form.value.currentValue = browseMarketPrice(props.tcgCard)
   }
 })
 
-// A fetched price is only valid for the grade it was fetched with
-watch(() => form.value.grade, () => {
-  gradingPcResult.value = null
-  gradingPcError.value = ''
+// A quote belongs to this printing and grade, never to a subsequently picked slab.
+watch(() => slabIdentityKey(gradedSlab.value), () => {
+  if (itemType.value !== 'graded') return
+  appliedGuide.value = null
+  editedManualGradeValue.value = false
+  form.value.currentValue = null
 })
-
 watch(() => form.value.gradingCompany, (company) => {
   const options = gradesByCompany[company] || gradesByCompany.PSA
   if (!options.includes(String(form.value.grade))) form.value.grade = options[0]
-  gradingPcResult.value = null
-  gradingPcError.value = ''
 })
-
-// Manual identity edits (name/set/number) rebuild the graded PC query.
-watch(
-  () => [form.value.name, form.value.setName, form.value.number, game.value],
-  () => {
-    if (itemType.value === 'graded' && usesGradedPcFetch.value && !props.card) {
-      gradingPcQuery.value = defaultGradedQuery()
-      gradingPcResult.value = null
-    }
-  },
-)
 </script>
 
 <style scoped>
@@ -822,6 +855,7 @@ watch(
   overflow-y: auto;
 }
 .sealed-result {
+  width: 100%; text-align: start; background: transparent; color: inherit;
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -88,6 +88,10 @@ function packBooth(booth) {
       it.qty ?? 1,
       it.price ?? 0,
       it.img || '',
+      // v1 extension: public printing identity only. Never pack a private
+      // certificate, source lot, price paid, notes or local shelf reference.
+      it.gradingCompany || '', String(it.grade || ''), it._lang || '',
+      it.priceVariant || '', String(it.tcgplayerId || ''), String(it.pcProductId || ''),
     ]),
   }
   if (booth.table) packed.table = booth.table
@@ -116,7 +120,7 @@ function packBooth(booth) {
   const wl = Array.isArray(booth.wl) ? booth.wl : (booth.id ? loadWantlist() : null)
   if (wl?.length) {
     packed.wl = wl.slice(0, MAX_SHARE_WANTS).map(w => [
-      w.game || '', w.cardId || '', w.name || '', w.setName || '', w.number || '',
+      w.game || '', w.cardId || '', w.name || '', w.setName || '', w.number || '', w.type || '',
     ])
   }
   return packed
@@ -172,9 +176,10 @@ function unpackBooth(packed) {
     }).filter(b => b.name && Object.keys(b.rule).length) : [],
     // Wants ride the same hostile-input rules as items: count + length clamps
     wl: Array.isArray(packed.wl) ? packed.wl.slice(0, MAX_SHARE_WANTS).map((w, idx) => {
-      const [game, cardId, name, setName, number] = Array.isArray(w) ? w : []
+      const [game, cardId, name, setName, number, type] = Array.isArray(w) ? w : []
       return {
         id: 'wl-' + idx,
+        type: str(type, 20),
         game: str(game, 20),
         cardId: str(cardId, 80),
         name: str(name, 120),
@@ -183,7 +188,7 @@ function unpackBooth(packed) {
       }
     }).filter(w => w.cardId || w.name) : [],
     items: packed.items.slice(0, MAX_BOOTH_ITEMS).map((it) => {
-      const [type, game, cardId, name, setName, number, qty, price, img] = Array.isArray(it) ? it : []
+      const [type, game, cardId, name, setName, number, qty, price, img, grader, grade, lang, variant, pid, pcId] = Array.isArray(it) ? it : []
       return {
         type: str(type, 20),
         game: str(game, 20),
@@ -194,6 +199,12 @@ function unpackBooth(packed) {
         qty: num(qty, 9999),
         price: num(price),
         img: imgUrl(img),
+        ...(type === 'graded' && grader && grade
+          ? { gradingCompany: str(grader, 24), grade: str(grade, 8) } : {}),
+        ...(str(lang, 8) && { _lang: str(lang, 8) }),
+        ...(str(variant, 48) && { priceVariant: str(variant, 48) }),
+        ...(type === 'sealed' && /^\d{1,20}$/.test(str(pid, 24)) && { tcgplayerId: pid }),
+        ...(type === 'graded' && /^\d{1,20}$/.test(str(pcId, 24)) && { pcProductId: pcId }),
       }
     }),
   }

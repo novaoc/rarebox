@@ -3,14 +3,37 @@
 // (portfolio.masterSets) and the shelf items grouped the same way
 // PortfolioView's master-set showcase groups them.
 
-/** Same grouping key as PortfolioView's msItemKey — kept in sync by the
- *  master-set smoke eval. JP set ids are qualified (EN sv3 ≠ JP SV3). */
+// Japanese set IDs can collide with English IDs (EN sv3 ≠ JP SV3).
+export function masterKey(game, setId, lang) {
+  return `${game || 'pokemon'}:${lang === 'ja' ? 'ja:' : ''}${String(setId).toLowerCase()}`
+}
+
+export function huntRoute(id, key) {
+  return { name: 'Portfolio', params: { id }, query: { hunt: key } }
+}
+
 export function msItemKey(item) {
   if (item.type !== 'card') return null
   const setId = item.cardData?.set?.id || item.cardData?.set?.name || item.setName
-  if (!setId) return null
-  const lang = item._lang === 'ja' ? 'ja:' : ''
-  return `${item.game || 'pokemon'}:${lang}${String(setId).toLowerCase()}`
+  return setId ? masterKey(item.game, setId, item._lang || item.cardData?._lang) : null
+}
+
+export function setItems(shelf, game, set, lang) {
+  if (!set?.id) return []
+  const key = masterKey(game, set.id, lang)
+  const legacy = set.name && masterKey(game, set.name, lang)
+  return (shelf?.items || []).filter(item => {
+    const itemKey = msItemKey(item)
+    return itemKey === key || (!item.cardData?.set?.id && legacy && itemKey === legacy)
+  })
+}
+
+function printingId(item) {
+  return item.cardId || `${(item.cardData?.name || '').toLowerCase()}|${item.cardData?.number || ''}`
+}
+
+export function uniquePrintings(items) {
+  return new Set(items.map(printingId)).size
 }
 
 /**
@@ -34,7 +57,7 @@ export function binderRows(portfolios) {
       if (!key) continue
       let ids = ownedByKey.get(key)
       if (!ids) ownedByKey.set(key, (ids = new Set()))
-      ids.add(item.cardId || `${(item.cardData?.name || '').toLowerCase()}|${item.cardData?.number || ''}`)
+      ids.add(printingId(item))
     }
 
     for (const key of keys) {
@@ -74,7 +97,10 @@ export function missingFromList(items, cards) {
   const ids = new Set()
   const nameKeys = new Set()
   for (const i of items || []) {
-    if (i.cardId) ids.add(i.cardId)
+    if (i.cardId) {
+      ids.add(i.cardId)
+      continue // never mark a different printing owned by name
+    }
     const name = (i.cardData?.name || '').toLowerCase()
     if (!name) continue
     const num = String(i.cardData?.number || '')

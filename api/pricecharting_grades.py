@@ -13,6 +13,31 @@ import urllib.parse
 import urllib.request
 
 PC_HOST = "www.pricecharting.com"
+PC_PATH = re.compile(r"/game/[a-z0-9_.&!'+()-]{1,160}/[a-z0-9_.&!'+()-]{1,200}", re.I)
+
+
+def valid_product_path(path):
+    return bool(PC_PATH.fullmatch(path)) and not any(p in (".", "..") for p in path.split("/"))
+
+
+def canonical_product_path(url):
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or parts.netloc != PC_HOST or parts.query or parts.fragment:
+        return None
+    path = urllib.parse.unquote(parts.path)
+    return path if valid_product_path(path) else None
+
+
+class ProductRedirect(urllib.request.HTTPRedirectHandler):
+    def __init__(self, pinned_path):
+        self.pinned_path = pinned_path
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        path = canonical_product_path(newurl)
+        if not path or (self.pinned_path and path != self.pinned_path):
+            raise ValueError("unexpected_redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
 MAX_HTML = 2_000_000
 LABEL_KEYS = {
     "Ungraded": "ungraded",
@@ -93,20 +118,29 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        raw_id = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", [""])[0]
-        if not re.fullmatch(r"\d{1,20}", raw_id):
-            self._json(400, {"error": "invalid_id"})
+        try:
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query, max_num_fields=8)
+        except ValueError:
+            self._json(400, {"error": "invalid_product"})
             return
-        url = f"https://{PC_HOST}/game/{raw_id}"
+        raw_id = query.get("id", [""])[0]
+        path = query.get("path", [""])[0]
+        if not ((path and not raw_id and valid_product_path(path))
+                or (not path and re.fullmatch(r"[0-9]{1,20}", raw_id))):
+            self._json(400, {"error": "invalid_product"})
+            return
+        lookup = path or f"/game/{raw_id}"
+        url = f"https://{PC_HOST}{urllib.parse.quote(lookup, safe='/&')}"
         req = urllib.request.Request(url, headers={
             "User-Agent": "Rarebox/1.4 (+https://rarebox.io)",
             "Accept": "text/html",
         })
         try:
-            with urllib.request.urlopen(req, timeout=12) as response:
-                final = urllib.parse.urlparse(response.geturl())
-                if final.hostname != PC_HOST:
-                    raise ValueError("unexpected_redirect")
+            opener = urllib.request.build_opener(ProductRedirect(path))
+            with opener.open(req, timeout=12) as response:
+                final_path = canonical_product_path(response.geturl())
+                if not final_path or (path and final_path != path):
+                    raise ValueError("unexpected_product")
                 body = response.read(MAX_HTML + 1)
                 if len(body) > MAX_HTML:
                     raise ValueError("response_too_large")
@@ -114,6 +148,6 @@ class handler(BaseHTTPRequestHandler):
                 if not prices:
                     self._json(404, {"error": "no_grade_data"})
                     return
-                self._json(200, {"id": raw_id, "product_url": response.geturl(), "prices": prices})
+                self._json(200, {"id": raw_id or None, "product_url": response.geturl(), "prices": prices})
         except Exception:
             self._json(502, {"error": "upstream_unavailable"})

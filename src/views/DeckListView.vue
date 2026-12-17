@@ -69,8 +69,8 @@
             <span class="deck-stat-val text-success">{{ deckStats(deck.id)?.ownedCards || 0 }}</span>
           </div>
           <div class="deck-stat">
-            <span class="deck-stat-label">Cost</span>
-            <span class="deck-stat-val">${{ (deckStats(deck.id)?.totalCost || 0).toFixed(2) }}</span>
+            <span class="deck-stat-label">{{ deckStats(deck.id)?.unpricedNeededCards ? 'Priced only' : 'Est. to finish' }}</span>
+            <span class="deck-stat-val">{{ finishEstimate(deckStats(deck.id)) }}</span>
           </div>
         </div>
         <div class="deck-card-progress">
@@ -173,6 +173,11 @@ const nameInput = ref(null)
 
 function deckStats(deckId) {
   return deckStore.getDeckStats(deckId)
+}
+
+function finishEstimate(stats) {
+  if (!stats || !stats.totalCards || (stats.neededCards && !stats.pricedNeededCards)) return '—'
+  return `$${stats.totalCost.toFixed(2)}`
 }
 
 function gameLabel(game) {

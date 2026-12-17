@@ -6,11 +6,12 @@
 // bridges that: [tcgdexSetId, localId, englishName, price] per card.
 // Images come from the tcgdex CDN; set display names from JP_EN_NAMES.
 
-import { jpSetToSeries, JP_EN_NAMES, jpProductImage } from './pokemonApi'
+import { jpSetToSeries, JP_EN_NAMES, jpProductImage } from './pokemonApi.js'
 import { tokenMatch } from '../utils/search.js'
 
 let _index = null
 let _sets = {}
+let _stamp = null
 let _loading = null
 
 async function loadIndex() {
@@ -23,11 +24,11 @@ async function loadIndex() {
       const d = await res.json()
       _index = d.cards || []
       _sets = d.sets || {}
+      _stamp = typeof d.stamp === 'string' ? d.stamp : null
     } catch {
-      _index = []
       _loading = null // allow a retry on the next search
     }
-    return _index
+    return _index || []
   })()
   return _loading
 }
@@ -74,8 +75,13 @@ export async function searchJapanese(query, { limit = 24, setIds = null, number 
       name,
       number: localId,
       set: jpSetLabel(setId),
+      setId,
+      tcgplayerId: pid == null ? null : String(pid),
       image: jpImage(setId, localId, pid),
-      price: price ?? null, // $0 is a real price
+      // The generated name index writes 0 for unpriced rows. A true zero
+      // can still come from the explicit price map on exact detail lookup.
+      price: Number.isFinite(price) && price > 0 ? price : null,
+      priceStamp: price > 0 ? _stamp : null,
       game: 'pokemon',
       _lang: 'ja',
       jp: true,
