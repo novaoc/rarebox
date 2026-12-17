@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx'
+import { compareShelfCosts, estimatedTotal, estimatedUnit, lotGain, lotGainPct, lotQuantity, paidTotal, paidUnit } from './shelfValuation.js'
 
 export function exportPortfolioToExcel(portfolio, filename = null) {
   const wb = XLSX.utils.book_new()
@@ -31,7 +32,6 @@ export function exportAllPortfolios(portfolios, filename = 'all_shelves.xlsx') {
   const wb = XLSX.utils.book_new()
 
   // Combined overview
-  const allItems = portfolios.flatMap(p => p.items.map(i => ({ ...i, _portfolio: p.name })))
   const overviewData = buildCombinedSheet(portfolios)
   const overviewWs = XLSX.utils.aoa_to_sheet(overviewData)
   XLSX.utils.book_append_sheet(wb, overviewWs, 'Overview')
@@ -47,23 +47,23 @@ export function exportAllPortfolios(portfolios, filename = 'all_shelves.xlsx') {
   XLSX.writeFile(wb, filename)
 }
 
-function buildSummarySheet(portfolio) {
-  const totalCost = portfolio.items.reduce((s, i) => s + (i.purchasePrice || 0) * (i.quantity || 1), 0)
-  const totalValue = portfolio.items.reduce((s, i) => s + getCurrentValue(i) * (i.quantity || 1), 0)
-  const gain = totalValue - totalCost
-  const gainPct = totalCost > 0 ? (gain / totalCost) * 100 : 0
+export function buildSummarySheet(portfolio) {
+  const stats = compareShelfCosts(portfolio.items)
 
   return [
     ['Shelf Summary', ''],
     ['', ''],
     ['Shelf Name', portfolio.name],
     ['Total Items', portfolio.items.length],
-    ['Total Quantity', portfolio.items.reduce((s, i) => s + (i.quantity || 1), 0)],
+    ['Total Quantity', portfolio.items.reduce((s, i) => s + lotQuantity(i), 0)],
     ['', ''],
-    ['Total Cost Basis', `$${totalCost.toFixed(2)}`],
-    ['Current Market Value', `$${totalValue.toFixed(2)}`],
-    ['Total Gain/Loss', `$${gain.toFixed(2)}`],
-    ['Return %', `${gainPct.toFixed(2)}%`],
+    ['Recorded Purchase Cost', stats.recordedPaid],
+    ['Estimated Value', stats.estimated],
+    ['Holdings with Cost and Estimate', stats.comparable],
+    ['Recorded Cost (Comparable Holdings)', stats.paid],
+    ['Estimated Value (Comparable Holdings)', stats.compareEstimated],
+    ['Estimated Gain/Loss', stats.gain],
+    ['Return % (Comparable Holdings)', stats.gainPct == null ? null : stats.gainPct.toFixed(2) + '%'],
     ['', ''],
     ['Export Date', new Date().toLocaleDateString()],
   ]
@@ -78,11 +78,11 @@ function buildItemsSheet(items, title = 'Items') {
   ]
 
   const rows = items.map(item => {
-    const qty = item.quantity || 1
-    const cost = (item.purchasePrice || 0) * qty
-    const current = getCurrentValue(item) * qty
-    const gain = current - cost
-    const gainPct = cost > 0 ? ((gain / cost) * 100).toFixed(2) + '%' : 'N/A'
+    const qty = lotQuantity(item)
+    const cost = paidTotal(item)
+    const current = estimatedTotal(item)
+    const gain = lotGain(item)
+    const percent = lotGainPct(item)
 
     return [
       formatType(item.type),
@@ -92,12 +92,12 @@ function buildItemsSheet(items, title = 'Items') {
       getVariantOrGrade(item),
       item.condition || '',
       qty,
-      item.purchasePrice || 0,
-      getCurrentValue(item),
+      paidUnit(item),
+      estimatedUnit(item),
       cost,
       current,
       gain,
-      gainPct,
+      percent == null ? null : percent.toFixed(2) + '%',
       item.purchaseDate || '',
       item.notes || ''
     ]
@@ -114,43 +114,26 @@ function buildCombinedSheet(portfolios) {
 
   const rows = []
   for (const portfolio of portfolios) {
-    const subtotal = { cost: 0, value: 0 }
+    const stats = compareShelfCosts(portfolio.items)
     for (const item of portfolio.items) {
-      const qty = item.quantity || 1
-      const cost = (item.purchasePrice || 0) * qty
-      const value = getCurrentValue(item) * qty
-      subtotal.cost += cost
-      subtotal.value += value
+      const percent = lotGainPct(item)
       rows.push([
         portfolio.name,
         formatType(item.type),
         getItemName(item),
         item.cardData?.set?.name || item.setName || '',
-        qty,
-        cost,
-        value,
-        value - cost,
-        cost > 0 ? ((value - cost) / cost * 100).toFixed(2) + '%' : 'N/A'
+        lotQuantity(item),
+        paidTotal(item),
+        estimatedTotal(item),
+        lotGain(item),
+        percent == null ? null : percent.toFixed(2) + '%'
       ])
     }
-    rows.push([`${portfolio.name} Total`, '', '', '', '', subtotal.cost, subtotal.value, subtotal.value - subtotal.cost, ''])
+    rows.push([`${portfolio.name} Total`, '', '', '', '', stats.recordedPaid, stats.estimated, stats.gain, ''])
     rows.push([])
   }
 
   return [headers, ...rows]
-}
-
-/** Finite shelf display value; $0 is valid (never collapse with ||). */
-function finiteMoney(v) {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
-}
-
-function getCurrentValue(item) {
-  // Explicit $0 market/current must not fall back to purchase; unknown may.
-  if (item.type === 'card') {
-    return finiteMoney(item.currentMarketPrice) ?? finiteMoney(item.purchasePrice) ?? 0
-  }
-  return finiteMoney(item.currentValue) ?? finiteMoney(item.purchasePrice) ?? 0
 }
 
 function getItemName(item) {

@@ -14,12 +14,13 @@
 
       <!-- ── Shelf chips: scope the hero, chart, movers + binder ───── -->
       <div v-if="store.portfolios.length > 1" class="shelf-chips mb-4">
-        <button class="shelf-chip" :class="{ active: !selectedShelfId }" @click="selectedShelfId = null">All</button>
+        <button class="shelf-chip" :class="{ active: !selectedShelfId }" :aria-pressed="!selectedShelfId" @click="selectedShelfId = null">All shelves</button>
         <button
           v-for="p in store.portfolios"
           :key="p.id"
           class="shelf-chip"
           :class="{ active: selectedShelfId === p.id }"
+          :aria-pressed="selectedShelfId === p.id"
           @click="selectedShelfId = selectedShelfId === p.id ? null : p.id"
         >
           <span class="shelf-chip-dot" :style="{ background: p.color }"></span>{{ p.name }}
@@ -28,7 +29,7 @@
 
       <!-- ── Hero: what's it worth (all shelves, or the picked one) ── -->
       <div v-if="heroItems" class="card hero-card mb-4">
-        <div v-if="selectedShelf" class="hero-label">{{ selectedShelf.name }}</div>
+        <div class="hero-label">{{ selectedShelf ? selectedShelf.name : 'All shelves' }}</div>
         <ShelfValueSummary :items="visibleItems" />
         <div v-if="todayDelta != null || (isAllTimeHigh && !selectedShelfId)" class="hero-sub">
           <span v-if="todayDelta != null" class="badge hero-delta" :class="todayDelta >= 0 ? 'badge-success' : 'badge-danger'">
