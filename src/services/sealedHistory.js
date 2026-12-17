@@ -1,5 +1,6 @@
 import { resolveLegacySealedIdentity } from './sealedIdentity.js'
 import { exactSealedGuide } from './sealedIndex.js'
+import { fetchShardedSealedHistory } from './sealedHistoryShards.js'
 
 const DAY = 86400000
 const CACHE_MS = 5 * 60 * 1000
@@ -68,16 +69,7 @@ export function appendLatestSealedGuide(series, quote, now = Date.now()) {
   return [...series, { x, y: cents / 100 }]
 }
 
-export async function fetchSealedHistory(item) {
-  let ref = sealedHistoryRef(item)
-  if (!ref) {
-    const recovered = await resolveLegacySealedIdentity(item)
-    if (!recovered) return []
-    // An ephemeral reference for this chart, never written back to the lot.
-    const { game, lang, sku: tcgplayerId } = recovered
-    ref = sealedHistoryRef({ type: 'sealed', game, _lang: lang, tcgplayerId })
-  }
-  if (!ref) return []
+async function olderSealedHistory(ref) {
   let hit = cache.get(ref.file)
   if (!(hit?.expires > Date.now())) {
     // The URL contains only a supported game/language. SKU and shelf data stay local.
@@ -95,6 +87,22 @@ export async function fetchSealedHistory(item) {
     hit = { promise, expires: Date.now() + CACHE_MS }
     cache.set(ref.file, hit)
   }
-  const [archive, latest] = await Promise.all([hit.promise, exactSealedGuide(ref).catch(() => null)])
-  return appendLatestSealedGuide(readSealedSeries(archive, ref), latest)
+  return readSealedSeries(await hit.promise, ref)
+}
+
+export async function fetchSealedHistory(item) {
+  let ref = sealedHistoryRef(item)
+  if (!ref) {
+    const recovered = await resolveLegacySealedIdentity(item)
+    if (!recovered) return []
+    // An ephemeral reference for this chart, never written back to the lot.
+    const { game, lang, sku: tcgplayerId } = recovered
+    ref = sealedHistoryRef({ type: 'sealed', game, _lang: lang, tcgplayerId })
+  }
+  if (!ref) return []
+  const [observations, latest] = await Promise.all([
+    fetchShardedSealedHistory(ref).then(shard => shard ?? olderSealedHistory(ref)),
+    exactSealedGuide(ref).catch(() => null),
+  ])
+  return appendLatestSealedGuide(observations, latest)
 }

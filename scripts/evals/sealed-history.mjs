@@ -65,6 +65,7 @@ let attempts = 0
 let indexAttempts = 0
 globalThis.fetch = async url => {
   calls.push(url)
+  if (url === '/sealed-history-recovered/manifest.json') return new Response(null, { status: 404 })
   if (url === '/sealed-history/mtg.json' && attempts++ === 0) throw new Error('offline')
   const index = /^\/sealed-index\/([a-z-]+)\.json$/.exec(url)?.[1]
   if (index) {
@@ -80,10 +81,12 @@ try {
   const [a, b] = await Promise.all([fetchSealedHistory(product(503313)), fetchSealedHistory(product(506640))])
   assert.equal(a.length, 58)
   assert.equal(b.length, 58)
-  assert.deepEqual(calls, ['/sealed-history/pokemon.json', '/sealed-index/pokemon.json'], 'lots share one request each for history and the latest catalogue')
+  assert.deepEqual([...calls].sort(), ['/sealed-history-recovered/manifest.json', '/sealed-history/pokemon.json', '/sealed-index/pokemon.json'].sort(),
+    'without a recovered release, lots share one older-file request and the latest catalogue')
   assert.equal((await fetchSealedHistory(jp)).length, 58)
   assert.equal((await fetchSealedHistory(product('unknown product'))).length, 0)
-  assert.deepEqual(calls, ['/sealed-history/pokemon.json', '/sealed-index/pokemon.json', '/sealed-history/pokemon-jp.json', '/sealed-index/pokemon-jp.json'])
+  assert.deepEqual([...calls].sort(), ['/sealed-history-recovered/manifest.json', '/sealed-history/pokemon.json',
+    '/sealed-index/pokemon.json', '/sealed-history/pokemon-jp.json', '/sealed-index/pokemon-jp.json'].sort())
   const mtg = product(Object.keys(docs.mtg.series)[0], { game: 'mtg' })
   assert.deepEqual(await fetchSealedHistory(mtg), [])
   assert((await fetchSealedHistory(mtg)).length > 0, 'retry after missing cached file')

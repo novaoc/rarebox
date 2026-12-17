@@ -52,6 +52,7 @@ const fetch_ = globalThis.fetch
 Date.now = () => now
 globalThis.fetch = async path => {
   calls.push(path)
+  if (path === '/sealed-history-recovered/manifest.json') return new Response(null, { status: 404 })
   const [, kind, game] = /^\/sealed-(index|history)\/(pokemon|pokemon-jp|one-piece|one-piece-jp)\.json$/.exec(path) || []
   assert(kind, 'public same-origin game files only; no names, SKU, prices, URLs or user data sent')
   if (kind === 'index') return Response.json(mock[game])
