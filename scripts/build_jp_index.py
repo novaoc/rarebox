@@ -27,6 +27,8 @@ Same tcgcsv etiquette as the other build scripts: CI-only, custom UA,
 """
 
 import json
+import os
+import tempfile
 import re
 import sys
 import time
@@ -36,7 +38,9 @@ from pathlib import Path
 TCGCSV = "https://tcgcsv.com/tcgplayer"
 TCGDEX_SETS = "https://api.tcgdex.net/v2/ja/sets"
 JP_CATEGORY = 85
-OUT = Path(__file__).resolve().parent.parent / "public" / "jp-index.json"
+ROOT = Path(__file__).resolve().parent.parent
+OUT = ROOT / "public" / "jp-index.json"
+REVIEWED_PROMOS = ROOT / "src" / "data" / "jp-reviewed-promos.json"
 # TCGplayer Pokemon Japan group 23826 has official Japanese sGG cards,
 # but the deck is missing from TCGdex. Keep its publisher set code and
 # exact TCGplayer product identifiers rather than aliasing it to English.
@@ -100,6 +104,102 @@ def keep_verified_sgg(cards, sets, prior, stamp):
         "en": TCGCSV_ONLY["sgg"][2], "logo": "", "scans": False,
     }
     return rest + old
+
+
+def promo_key(set_id, number):
+    text = str(number).strip().split("/", 1)[0].lower()
+    return str(set_id).lower(), re.sub(r"^0+(?=\d)", "", text)
+
+
+def load_reviewed_promos():
+    doc = json.loads(REVIEWED_PROMOS.read_text())
+    groups = doc.get("groups")
+    rows = doc.get("rows")
+    if (doc.get("schema") != 1 or doc.get("locale") != "ja" or doc.get("categoryId") != 85
+            or groups != {"M-P": 24423, "SV-P": 23779} or not isinstance(rows, list) or len(rows) != 63):
+        raise ValueError("Invalid reviewed Japanese promo manifest")
+    seen_codes, seen_products = set(), set()
+    for sid, lid, name, pid in rows:
+        code = promo_key(sid, lid)
+        if (sid not in groups or not re.fullmatch(r"[0-9]{3}", lid)
+                or not isinstance(pid, int) or not 10000 <= pid <= 999999999
+                or not isinstance(name, str) or not 1 <= len(name) <= 180
+                or code in seen_codes or pid in seen_products):
+            raise ValueError("Conflicting reviewed Japanese promo manifest")
+        seen_codes.add(code)
+        seen_products.add(pid)
+    if sum(row[0] == "M-P" for row in rows) != 60:
+        raise ValueError("Unexpected reviewed Japanese promo distribution")
+    return doc
+
+
+def reviewed_promo_index_complete(rows, manifest):
+    expected = {promo_key(sid, lid): [sid, lid, name, 0, pid] for sid, lid, name, pid in manifest["rows"]}
+    seen = set()
+    for row in rows:
+        if len(row) != 5:
+            continue
+        code = promo_key(row[0], row[1])
+        if code in expected:
+            if code in seen or list(row) != expected[code]:
+                return False
+            seen.add(code)
+    return len(seen) == len(expected)
+
+
+def append_reviewed_promos(cards, products_by_group, manifest):
+    """Accept exact pre-reviewed identities only. A failed validation aborts
+    the refresh before touching the last valid snapshot."""
+    groups, rows = manifest["groups"], manifest["rows"]
+    by_group = {}
+    for group in groups.values():
+        products = products_by_group.get(group)
+        if not isinstance(products, list):
+            raise ValueError(f"Japanese promo group {group} unavailable; preserving prior index")
+        indexed = {}
+        for product in products:
+            indexed.setdefault(product.get("productId"), []).append(product)
+        by_group[group] = indexed
+    expected = {promo_key(sid, lid): [sid, lid, name, 0, pid] for sid, lid, name, pid in rows}
+    expected_ids = {row[4] for row in expected.values()}
+    kept, seen = [], set()
+    for existing in cards:
+        code = promo_key(existing[0], existing[1])
+        if code in expected or existing[4] in expected_ids:
+            if (code not in expected or existing[4] != expected[code][4] or
+                    code in seen or existing[2] != expected[code][2]):
+                raise ValueError("Reviewed Japanese promo conflicts with another published printing")
+            seen.add(code)
+        else:
+            kept.append(existing)
+    for sid, lid, label, pid in rows:
+        group = groups[sid]
+        records = by_group[group].get(pid, [])
+        if len(records) != 1:
+            raise ValueError(f"Japanese promo SKU {pid} missing or ambiguous; preserving prior index")
+        record = records[0]
+        ext_numbers = [e.get("value") for e in record.get("extendedData", []) if e.get("name") == "Number"]
+        product_base = f"https://www.tcgplayer.com/product/{pid}/pokemon-japan-"
+        if (record.get("categoryId") != JP_CATEGORY or record.get("groupId") != group
+                or str(record.get("name", "")).strip() != label
+                or not str(record.get("url", "")).startswith(product_base)
+                or ext_numbers != [f"{lid}/{sid}"]):
+            raise ValueError(f"Japanese promo SKU {pid} source identity changed; preserving prior index")
+    return kept + list(expected.values())
+
+
+def write_index(snapshot):
+    # Never leave a half-written public data file on failed refresh.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=OUT.parent, delete=False) as out:
+            temporary = Path(out.name)
+            json.dump(snapshot, out, separators=(",", ":"), ensure_ascii=False)
+        temporary.chmod(0o644)
+        os.replace(temporary, OUT)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def slugify(s: str) -> str:
@@ -178,12 +278,14 @@ def tcgdex_has_scans(set_id: str) -> bool:
 
 
 def main() -> int:
+    manifest = load_reviewed_promos()
     stamp = fetch("https://tcgcsv.com/last-updated.txt").strip()
     prior = {}
     if OUT.exists():
         try:
             prior = json.loads(OUT.read_text())
-            if prior.get("stamp") == stamp and sgg_complete(prior.get("cards", [])):
+            if (prior.get("stamp") == stamp and sgg_complete(prior.get("cards", []))
+                    and reviewed_promo_index_complete(prior.get("cards", []), manifest)):
                 print(f"up to date ({stamp}), nothing to do")
                 return 0
         except (ValueError, OSError):
@@ -199,6 +301,7 @@ def main() -> int:
     en_names = jp_en_names()
     cards = []
     sets_meta = {}
+    promo_products = {}
     for g in groups:
         abbr = (g.get("abbreviation") or "").strip()
         target = catalog_set(g, tcgdex_ids)
@@ -227,6 +330,9 @@ def main() -> int:
             print(f"  {abbr}: fetch failed ({e}) — skipping", file=sys.stderr)
             continue
 
+        if manifest["groups"].get(set_id) == g["groupId"]:
+            promo_products[g["groupId"]] = prods
+
         by_pid: dict[int, float] = {}
         for r in rows:
             p = r.get("marketPrice") or r.get("midPrice")
@@ -249,7 +355,8 @@ def main() -> int:
         time.sleep(0.1)
 
     cards = keep_verified_sgg(cards, sets_meta, prior, stamp)
-    OUT.write_text(json.dumps({"stamp": stamp, "cards": cards, "sets": sets_meta}, separators=(",", ":"), ensure_ascii=False))
+    cards = append_reviewed_promos(cards, promo_products, manifest)
+    write_index({"stamp": stamp, "cards": cards, "sets": sets_meta})
     nologo = [k for k, v in sets_meta.items() if not v["logo"]]
     noscan = [k for k, v in sets_meta.items() if not v["scans"]]
     print(f"sets: {len(sets_meta)} | missing logos: {len(nologo)} {nologo[:8]} | tcgdex scanless: {noscan[:10]}")

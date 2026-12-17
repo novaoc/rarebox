@@ -1,4 +1,5 @@
 import db from '../db.js'
+import { reviewedJpPromoAt, reviewedJpPromoById, reviewedJpPromosInSet } from './tcg/jpReviewedPromos.js'
 import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from './tcg/enPrices.js'
 import { dsPokemonSets, dsPokemonSetCards, dsJapaneseSetCards, dsCardById } from './datasetFallback.js'
 import { englishCardById, englishCardsWithPrices, englishCatalogSetList, englishSetCards, searchEnglishCatalog } from './englishPokemonCatalog.js'
@@ -490,6 +491,16 @@ function jpPriceFields(key, jpPrices, jpVariants, jpIdx) {
     // A set/number-only quote cannot identify which was selected.
     return { _lang: 'ja', _exactJpPrices: false }
   }
+  // Reviewed promotional printings have an exact catalog SKU, but this old
+  // guide is indexed by set/collector number, not independently by that SKU.
+  const dash = key.lastIndexOf('-')
+  const promo = reviewedJpPromoAt(key.slice(0, dash), key.slice(dash + 1))
+  if (promo) return {
+    _lang: 'ja',
+    _exactJpPrices: false,
+    _reviewedJpPromo: true,
+    tcgplayerId: String(jpIdx.pids[key] || '') === promo.sku ? promo.sku : undefined,
+  }
   const variants = jpVariants[key] || {}
   // The legacy price asset could promote its cheapest separately listed
   // finish into the base slot. The JP name index records the base product
@@ -525,10 +536,12 @@ async function getJpIndex() {
       const ambiguous = new Set()
       for (const [sid, lid, name, guide, pid] of d.cards || []) {
         const k = jpPriceKey(sid, lid)
+        const promo = reviewedJpPromoAt(sid, lid)
+        if (promo && (String(pid) !== promo.sku || name !== promo.name)) continue
         if ((names[k] && names[k] !== name) || (pids[k] && pid && String(pids[k]) !== String(pid))) ambiguous.add(k)
         names[k] = name
         if (pid) pids[k] = pid
-        if (Number.isFinite(guide) && guide > 0) baseQuotes[k] = guide
+        if (!promo && Number.isFinite(guide) && guide > 0) baseQuotes[k] = guide
         native.set((sid + '-' + lid).toLowerCase(), { setId: sid, localId: lid })
       }
       for (const key of ambiguous) {
@@ -566,6 +579,11 @@ export function jpScanUrl(setId, localId, size = 'low') {
 function jpIndexImages(jpIdx, setId, localId, key) {
   const meta = jpIdx.sets[String(setId).toLowerCase()]
   const pid = jpIdx.pids[key]
+  const promo = reviewedJpPromoAt(setId, localId)
+  if (promo) {
+    const verified = String(pid || '') === promo.sku ? promo.sku : null
+    return { small: jpProductImage(verified), large: jpProductImage(verified, true) }
+  }
   if (meta && meta.scans === false) {
     return { small: jpProductImage(pid), large: jpProductImage(pid, true) }
   }
@@ -573,6 +591,55 @@ function jpIndexImages(jpIdx, setId, localId, key) {
   return small
     ? { small, large: jpScanUrl(setId, localId, 'high') }
     : { small: jpProductImage(pid), large: jpProductImage(pid, true) }
+}
+
+// A reviewed printing's identity, name and photo always move together.
+// Never wrap a same-number provider card brief in an exact seller SKU.
+function indexedReviewedJpPromo(promo, jpIdx) {
+  const { setId, number, sku, name } = promo
+  const key = jpPriceKey(setId, number)
+  if (jpIdx.ambiguous?.has(key) || jpIdx.names[key] !== name || String(jpIdx.pids[key] || '') !== sku) return null
+  return {
+    id: setId + '-' + number,
+    name: name + ' (JP)',
+    number,
+    set: { id: setId, name: JP_EN_NAMES[setId] || jpIdx.sets[setId.toLowerCase()]?.en || setId },
+    images: { small: jpProductImage(sku), large: jpProductImage(sku, true) },
+    supertype: 'Pokémon',
+    _lang: 'ja',
+    _exactJpPrices: false,
+    _reviewedJpPromo: true,
+    _hasImage: true,
+    tcgplayerId: sku,
+  }
+}
+
+function withReviewedJpBrowseCards(rows, setId, jpIdx) {
+  const reviewed = reviewedJpPromosInSet(setId)
+  if (!reviewed.length) return rows
+  const seen = new Set()
+  const out = []
+  for (const row of rows) {
+    const coordinate = reviewedJpPromoAt(setId, row.number)
+    if (!coordinate) { out.push(row); continue }
+    const exact = reviewedJpPromoById(row.id) === coordinate ? indexedReviewedJpPromo(coordinate, jpIdx) : null
+    if (exact) {
+      if (!seen.has(exact.id)) out.push(exact)
+      seen.add(exact.id)
+    } else {
+      // A different native ID may share the collector number. Keep its
+      // provider name/image, without attaching reviewed flags or any quote.
+      const { tcgplayerId, tcgplayer, _priceStamp, _reviewedJpPromo, ...unverified } = row
+      out.push({ ...unverified, _lang: 'ja', _exactJpPrices: false })
+    }
+  }
+  // The listing can omit the exact native ID (or list just another
+  // printing). Independently verified catalog results are still discoverable.
+  for (const promo of reviewed) {
+    const exact = indexedReviewedJpPromo(promo, jpIdx)
+    if (exact && !seen.has(exact.id)) out.push(exact)
+  }
+  return out
 }
 
 export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
@@ -587,7 +654,8 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
     const rows = await dsJapaneseSetCards(setId).catch(() => null)
     if (!rows) throw e
     const [jpPrices, jpVariants, jpIdx] = await Promise.all([getJpPriceMap(), getJpVariantMap(), getJpIndex()])
-    const all = rows.map(c => ({ ...c, ...jpPriceFields(jpPriceKey(setId, c.number), jpPrices, jpVariants, jpIdx) }))
+    const all = withReviewedJpBrowseCards(rows.map(c => reviewedJpPromoAt(setId, c.number) ? c
+      : ({ ...c, ...jpPriceFields(jpPriceKey(setId, c.number), jpPrices, jpVariants, jpIdx) })), setId, jpIdx)
     const start = (page - 1) * pageSize
     return { data: all.slice(start, start + pageSize), totalCount: all.length }
   }
@@ -616,14 +684,15 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
     // tcgdex card briefs carry the canonical image base URL; absence means
     // the CDN has no scan (the whole Mega era!) — fall back to the
     // TCGplayer product photo so JP cards are never faceless
+    const reviewed = reviewedJpPromoAt(setId, localId)
     const imageBase = c.image || null
-    const pid = jpIdx.pids[key]
+    const pid = reviewed ? null : jpIdx.pids[key]
     const images = imageBase
       ? { small: imageBase + '/low.webp', large: imageBase + '/high.webp' }
       : { small: jpProductImage(pid), large: jpProductImage(pid, true) }
     // English names (from TCGplayer's catalog) with the JP marker the
     // sealed index already uses — searchable + identifiable at a glance
-    const en = jpIdx.names[key]
+    const en = reviewed ? null : jpIdx.names[key]
     return {
       id: c.id,
       name: en ? `${en} (JP)` : c.name,
@@ -632,7 +701,7 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
       set: { id: setId, name: enName },
       images,
       supertype: 'Pokémon',
-      ...jpPriceFields(key, jpPrices, jpVariants, jpIdx),
+      ...(reviewed ? { _lang: 'ja', _exactJpPrices: false } : jpPriceFields(key, jpPrices, jpVariants, jpIdx)),
       _hasImage: !!(imageBase || pid)
     }
   })
@@ -647,6 +716,7 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
   for (const key of Object.keys(jpIdx.names)) {
     if (!key.startsWith(prefix) || have.has(key)) continue
     const num = key.slice(prefix.length)
+    if (reviewedJpPromoAt(setId, num)) continue // handled by the exact-SKU overlay
     const en = jpIdx.names[key]
     extras.push({
       id: `${setId}-${num}`,
@@ -664,8 +734,9 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
   allCards.push(...extras)
 
   const start = (page - 1) * pageSize
-  const paged = allCards.slice(start, start + pageSize)
-  return { data: paged, totalCount: allCards.length }
+  const result = withReviewedJpBrowseCards(allCards, setId, jpIdx)
+  const paged = result.slice(start, start + pageSize)
+  return { data: paged, totalCount: result.length }
 }
 
 // A tcgdex-shaped detail for cards only the jp-index knows (secret rares:
@@ -676,6 +747,8 @@ async function jpDetailFromIndex(cardId) {
   const at = String(cardId).lastIndexOf('-')
   if (at <= 0) return null
   const [jpIdx, jpPrices, jpVariants] = await Promise.all([getJpIndex(), getJpPriceMap(), getJpVariantMap()])
+  const reviewed = reviewedJpPromoById(cardId)
+  if (reviewed) return indexedReviewedJpPromo(reviewed, jpIdx)
   // Some verified native IDs contain a dash inside the printed collector
   // identifier itself, such as card SV-P within set SV-P.
   const coordinate = jpIdx.native?.get(String(cardId).toLowerCase())
@@ -704,6 +777,9 @@ async function jpDetailFromIndex(cardId) {
 }
 
 export async function getJapaneseCardDetail(cardId) {
+  // The exact reviewed marketplace printing owns this identity, not the
+  // potentially merged card art/quote from a collector-only TCGdex record.
+  if (reviewedJpPromoById(cardId)) return jpDetailFromIndex(cardId)
   const url = `https://api.tcgdex.net/v2/ja/cards/${cardId}`
   let data
   try {

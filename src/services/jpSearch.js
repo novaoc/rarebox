@@ -8,6 +8,7 @@
 
 import { jpSetToSeries, JP_EN_NAMES, jpProductImage } from './pokemonApi.js'
 import { tokenMatch } from '../utils/search.js'
+import { reviewedJpPromoAt } from './tcg/jpReviewedPromos.js'
 
 let _index = null
 let _sets = {}
@@ -79,6 +80,8 @@ export async function searchJapanese(query, { limit = 24, setIds = null, number 
   for (const [setId, localId, name, price, pid] of idx) {
     if (wantSets && !wantSets.has(setId.toLowerCase())) continue
     if (wantNum && stripZeros(String(localId)) !== wantNum) continue
+    const reviewed = reviewedJpPromoAt(setId, localId)
+    if (reviewed && (String(pid) !== reviewed.sku || name !== reviewed.name)) continue
     if (q && !tokenMatch(q, name)) continue
     out.push({
       id: `${setId}-${localId}`,
@@ -87,11 +90,11 @@ export async function searchJapanese(query, { limit = 24, setIds = null, number 
       set: jpSetLabel(setId),
       setId,
       tcgplayerId: pid == null ? null : String(pid),
-      image: jpImage(setId, localId, pid),
+      image: reviewed ? jpProductImage(reviewed.sku) : jpImage(setId, localId, pid),
       // The generated name index writes 0 for unpriced rows. A true zero
       // can still come from the explicit price map on exact detail lookup.
-      price: Number.isFinite(price) && price > 0 ? price : null,
-      priceStamp: price > 0 ? _stamp : null,
+      price: !reviewed && Number.isFinite(price) && price > 0 ? price : null,
+      priceStamp: !reviewed && price > 0 ? _stamp : null,
       game: 'pokemon',
       _lang: 'ja',
       jp: true,

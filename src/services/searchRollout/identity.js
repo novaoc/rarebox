@@ -6,6 +6,7 @@ import { loadPokemonSearchCatalog, hydratePokemonSearchHit, splitPokemonFinishQu
 import { loadPrintedSet } from './printed.js'
 import { printedSets } from '../tcg/printedCatalog.js'
 import { scopeCardQuery } from '../tcg/printingSearch.js'
+import { searchJapanese } from '../jpSearch.js'
 
 // Scope only to published set keys, not provider requests constructed from
 // arbitrary text. Codes and labels refer to the same native set, not a
@@ -84,7 +85,24 @@ const cacheMs = 5 * 60_000
 let pokemonPromise, pokemonTime = 0, worker
 const blockedNative = new WeakMap()
 
+// These literal codes identify Japanese Pokémon promos, regardless of
+// whether the collector includes a JP token or zero padding. No loose
+// name matching or other-TCG fallback is appropriate for this query shape.
+function japanesePromoCode(query) {
+  const tokens = normalize(query.trim()).split(/\s+/)
+  const forbidden = tokens.some(t => /^(?:en|eng|english|ko|kor|korean|zh|chinese|fr|ger|it|es)$/i.test(t))
+  const code = tokens.filter(t =>
+    !/^(?:pok[eé]mon|pkmn|pkm|ja|jp|jpn|japanese|en|eng|english|ko|kor|korean|zh|chinese|fr|ger|it|es)$/i.test(t)
+  ).join(' ')
+  const match = /^(m-p|sv-p)(?:-| #?)(\d{1,3})$/i.exec(code)
+  if (!match) return null
+  return { setId: match[1].toUpperCase(), number: String(Number(match[2])), forbidden }
+}
+
 export function scopedCatalog(query, providers) {
+  const promo = japanesePromoCode(query)
+  if (promo) return { game: 'pokemon', jpPromo: { ...promo,
+    forbidden: promo.forbidden || Boolean(providers?.length && !providers.includes('pokemon')) } }
   if (!precise.test(query) && !pokemonLiteral.test(query)) return null
   const q = normalize(query)
   const eligible = game => !providers?.length || providers.includes(game)
@@ -183,9 +201,19 @@ function bounded(promise, signal, ms) {
 }
 
 export async function searchExactPublicCards(query, { providers, pageSize = 30, signal } = {}) {
-  if (!unifiedSearchEnabled || typeof Worker !== 'function') return null
   const scope = scopedCatalog(query, providers)
   if (!scope) return null
+  if (scope.jpPromo) {
+    const { setId, number, forbidden } = scope.jpPromo
+    const matches = forbidden || signal?.aborted ? [] : await bounded(
+      searchJapanese('', { setIds: [setId], number, limit: 20 }), signal, 2400)
+    const hits = (matches || []).filter(card => card.game === 'pokemon' && card._lang === 'ja' &&
+      card.setId?.toUpperCase() === setId && /^\d{1,3}$/.test(String(card.number)) &&
+      Number(card.number) === Number(number) && card.tcgplayerId)
+    const cards = hits.length === 1 && !signal?.aborted ? hits : []
+    return { cards, sealed: [], total: cards.length, unified: true, understood: [] }
+  }
+  if (!unifiedSearchEnabled || typeof Worker !== 'function') return null
   const result = await bounded((async () => {
     const {game, code} = scope
     const payload = game === 'pokemon' ? await getPokemon() : await loadPrintedSet(game, code)

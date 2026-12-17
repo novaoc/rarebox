@@ -11,6 +11,7 @@
 //   { game, setId, setName, number, cardId, lang, tcgplayerId }
 
 import db from '../db.js'
+import { reviewedJpPromoAt } from './tcg/jpReviewedPromos.js'
 
 const HIST_BASE = 'https://raw.githubusercontent.com/novaoc/rarebox-price-history/main/data'
 const LEGACY_BASE = 'https://raw.githubusercontent.com/tcgdex/price-history/master/en'
@@ -63,6 +64,8 @@ export function resolveHistoryKey(ref) {
     }
     if (!setId || !number) return null
     const ja = ref.lang === 'ja' || ref._lang === 'ja'
+    // The JP archive is keyed by collector coordinate, not marketplace SKU.
+    if (ja && reviewedJpPromoAt(setId, number)) return null
     return { game: ja ? 'pokemon-ja' : 'pokemon', setKey: String(setId).toLowerCase(), cardKey: normNumber(number) }
   }
   if (game === 'mtg') {
