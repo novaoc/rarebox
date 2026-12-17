@@ -1,28 +1,16 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/rarebox-intro-dark.gif">
-    <img src="assets/rarebox-intro-light.gif" alt="Rarebox — Collect. Track. Trade. Win." width="640">
-  </picture>
-</p>
-
 # Rarebox
 
-Track your TCG collection across Pokémon, Magic: The Gathering, Disney Lorcana, One Piece Card Game, Yu-Gi-Oh!, and Riftbound — cards, sealed products, and graded slabs — with live prices, shelf value charts, and a trade analyzer.
+Rarebox is a free, open-source, privacy-first app for TCG collectors and card show vendors. Track singles, sealed products, and graded cards across Pokémon, Magic: The Gathering, Disney Lorcana, One Piece Card Game, Yu-Gi-Oh!, and Riftbound. No account or trackers.
 
-As of v1.4.0 the entire app wears **Tactile** — a custom design system (cream paper, ink lines, hard shadows that compress when pressed) with a bottom tab bar on phones/foldables/tablets and a top bar on desktop. Five alternative design prototypes remain live at [/designs](https://rarebox.io/designs).
+**[Open Rarebox](https://rarebox.io)** · [Read the docs](https://docs.rarebox.io) · [Contribute](CONTRIBUTING.md)
 
-**Live at [rarebox.io](https://rarebox.io)** · **Docs at [docs.rarebox.io](https://docs.rarebox.io)**
+## Choose your workspace
 
-Built by [Nova](https://github.com/novaoc).
+- **Binder · Collector** — Track your shelves and collection value, look up exact printings, and follow progress toward master sets. Keep a wantlist without adding cards you don't own.
+- **Booth · Vendor** — Manage inventory, asking prices, sales, trades, and table cash in one place. List selected items from your shelves and share your stock by link or QR.
+- **Show Mode · Collector** — Save a card show date to open your wantlist and booth scanner on the day. Scan a vendor's QR to see which items match your wants. End Show Mode at any time; Binder returns automatically after the show date.
 
-## Design — Tactile
-
-- Custom design system in `src/assets/main.css`: semantic tokens (cream `#faf6ef`, ink `#141414`, four accent fills), 2px ink borders, hard offset shadows with press-compression on every button
-- Navigation: bottom tab bar (Home · Search · Trade · Browse · More) under 1024px with safe-area support and a raised Trade disc; slim top bar with inline nav on desktop — the sidebar is retired
-- "RB" sticker logomark across top bar, favicon, and PWA icon
-- Marketing landing page with a rotating cross-TCG card showcase — 14 iconic cards across all six games (Lugia 1st Ed, Manga Luffy, Blue-Eyes, Riftbound Signatures, Traveling Chocobo, The Soul Stone…), prices seeded from Rarebox's own feeds and re-fetched live on every view; the "shelf" total is computed from the cards actually displayed
-- Tactile is rationed for daily use: stickers/rotations only on moments (total value, trade verdict, empty states)
-- Design Lab: five complete brand directions (Mono, Aurora, Tactile, Atelier, Pulse) at `/designs`, each verified at 280px (foldable cover), 360px, 717px (unfolded foldable), 834px and 1280px+
+Pick Binder or Booth on first launch. Switch whenever you like without copying or moving your collection. Search, Explore Sets, decks, and Trade Analyzer are still available from the app. Both workspaces support light and dark themes.
 
 ## Features
 
@@ -30,11 +18,11 @@ Built by [Nova](https://github.com/novaoc).
 - Add cards by searching any set — live results with card images and prices from each TCG's API
 - Common search bar with TCG filter pills — search all 6 games simultaneously
 - Add sealed products (booster boxes, ETBs, tins, packs) — prices and images from PriceCharting
-- Add graded slabs (PSA / BGS / CGC / ACE) — grade-specific pricing and multipliers, available for all TCGs
+- Add graded slabs and distinguish the grading company, grade, and exact printing. Where Rarebox can verify a matching grade-specific guide, track that price; otherwise enter a value manually or leave it unpriced.
 - Bulk import — paste a PTCGL/PTCGO deck list and add all cards at once
 - Multiple named shelves, each with a color and their own value chart
 - Combined dashboard showing total collection value, cost basis, and gain/loss across all shelves
-- Add an entire set to a portfolio in one click from any Browse Sets view
+- Track a master set without adding every card to your holdings. See owned and missing printings and add the ones you're hunting to your wantlist.
 
 ### Browse Sets (Multi-TCG)
 - Landing page with branded tiles for each TCG — tap to explore
@@ -47,7 +35,7 @@ Built by [Nova](https://github.com/novaoc).
 - Click any set → full card grid with card images → "+ Add" opens the add modal pre-filled
 
 ### Card Database (Client-Side Index)
-- On first visit, selects which TCGs to track
+- Choose which games to preload when setting up Binder, or later from Settings.
 - Preloads all card data into IndexedDB in the background — 0 API calls on subsequent searches
 - Floating progress pill shows per-game status, ETA, and overall completion
 - Interrupted preloads resume silently on refresh
@@ -71,21 +59,12 @@ Built by [Nova](https://github.com/novaoc).
 - Create multiple named decks per TCG, add cards by search
 - Track deck cost, ownership status (Need / Owned / ✓ Owned)
 - Compare deck cards against your collection — shows which cards you already own
-- Import current meta decks with one click — supports all 6 TCGs
+- Import published lists where available. Decks can show a priced subtotal and the number of unpriced cards.
 - Refresh prices on any deck with one tap
 
-### Live Meta Decks
-- Auto-fetches current tournament meta from each TCG's competitive scene:
-  - **Pokémon** — Limitless TCG
-  - **Magic** — mtgtop8.com
-  - **Lorcana** — inkdecks.com
-  - **One Piece** — optcg.one
-  - **Riftbound** — RiftDecks.com
-  - **Yu-Gi-Oh!** — ygoprodeck.com
-- Shows top 10 competitive decks ranked by meta share
-- Cards resolved server-side with exact card match (set code + number)
-- Market prices from TCGPlayer / PriceCharting for every card
-- Cached for 24h with version-based invalidation — instant on repeat visits
+### Meta Decks
+- Lists show their source when available and distinguish played decklists from core lists and samples.
+- Unmatched entries stay in the imported list and remain unpriced rather than being replaced. Rarebox does not check tournament legality.
 
 ### Card Booth (IRL selling)
 - Set up a booth for a card show or store table: pick items from your shelves, put your asking price on them — or **search the card database** to list things you haven't tracked
@@ -121,11 +100,10 @@ Built by [Nova](https://github.com/novaoc).
 - OCR (Tesseract.js v7, English + Japanese) remains as the fallback for unindexed games and low-confidence matches; failed scans pre-fill the search box with the recognized text
 
 ### Pricing & Charts
-- Live card prices from pokemontcg.io, Scryfall, Lorcast, optcgapi, YGOPRODeck, riftcodex.com, and PriceCharting
-- Per-type price staleness tracking — cards refreshed every 24h, sealed/graded every 12h
-- Price history charts (7D / 1M / 6M / 1Y / 3Y ranges) from multiple historical data sources
-- Shelf value-over-time chart with daily price snapshots (3 years retained)
-- Graded-grade multipliers for price estimation
+- Look up market prices and history for exact printings when available. If an exact price is missing, Rarebox doesn't substitute another printing or treat the missing price as zero.
+- Track sealed products separately by SKU, including cases and individual boxes. Booth asking prices are separate from market estimates.
+- Shelf history compares the same holdings using current quantities on every plotted date. If only part of a shelf has overlapping price history, the chart shows how many holdings it covers. It connects recorded dates without filling in prices or reconstructing past transactions.
+- The [Rarebox price archive](https://github.com/novaoc/rarebox-price-history) includes observations dating back to February 2024, depending on the game and printing. Its README explains coverage, upstream terms, and how to use the data in your own tools.
 
 ### Export, Import & Backup
 - Export individual shelves to Excel (.xlsx) with summary + items sheets
@@ -144,34 +122,19 @@ Built by [Nova](https://github.com/novaoc).
 - Responsive charts, stacked headers, column hiding on smaller screens
 - Layouts verified down to 280px (foldable cover screens) and across tablet/foldable widths
 
-### PWA & Offline — works like a binder
-- Installable as a standalone app on Android and iOS
-- Auto-detects platform and shows relevant install prompt
-- **Fully offline after the first visit** — a service worker precaches the
-  entire app shell, so the app opens and every section works with zero
-  signal; your collection was always on-device (IndexedDB)
-- Card images cache as you view them; tour videos and scan indexes cache
-  on first use
-- Live prices and new card searches stay live (never served stale) — an
-  offline chip tells you when those need a connection
-- **Browse works offline** — set lists and card pages persist on-device
-  after one online visit (stale beats blank when the network is gone)
-- Deploys still land instantly: navigations are network-first, the cache
-  is only a fallback
+### PWA & Offline
+- Install Rarebox as a web app on supported Android and iOS browsers.
+- After the app has cached its files, open it offline to access your on-device collection and previously cached catalog data. Saved booth snapshots can also be viewed offline.
+- Live prices, uncached searches, and new downloads still need a connection. Where artwork isn't available, Rarebox shows a placeholder.
 
 ### SEO
 - Clean URLs, per-route page titles, dynamic OG tags
 - Sitemap and robots.txt for search engine indexing
 
 ### Data & Privacy
-- All data stored locally in your browser (IndexedDB via Dexie.js)
-- No accounts, no server — everything runs client-side
-- Automatic migration from localStorage for existing users
-- Debounced writes with crash-safe flush (beforeunload)
-- Price data fetched directly from public APIs in the browser
-- Per-type price staleness tracking — cards (24h), sealed/graded (12h)
-- Terms & Conditions page with full Privacy Policy at [/terms](https://rarebox.io/terms)
-- **Zero analytics** — no page-view counting, no trackers, no cookies of any kind; your collection never leaves the device unless you export it
+- Your collection, wantlist, deck lists, and booth records are stored in your browser. Rarebox doesn't require an account or use analytics or trackers.
+- Live prices, card details, and artwork can make requests to public providers. Card scanning processes photos on your device.
+- You choose when to export, transfer, or share your data. See the [Privacy Policy](https://rarebox.io/terms).
 
 ### Feature Tour Videos
 - In-app tutorial videos for Browse Sets, Decks, and Trade Analyzer — Tactile-branded motion graphics with real cards and live-style prices, in light and dark variants matched to your theme
@@ -311,6 +274,8 @@ default).
 
 ## Releases
 
+- **[v1.6.0](https://github.com/novaoc/rarebox/releases/tag/v1.6.0)** — Binder and Booth workspaces, scheduled Show Mode, and more reliable collection price charts.
+- **[v1.5.0](https://github.com/novaoc/rarebox/releases/tag/v1.5.0)** — Tactile navigation, expanded booth tools, unified search, and the open dataset.
 - **[v1.4.3](https://github.com/novaoc/rarebox/releases/tag/v1.4.3)** — **The booth release.** New Card Booth feature: set up your table for a card show, list items from your shelves with your asking prices, and share as a link or QR — the entire booth travels inside the link (URL fragment), zero servers, true to the privacy stance. Buyers browse read-only with a table total and can save shops to revisit offline; an in-app scanner reads both single and animated QR codes. **Transfer rebuilt:** animated multi-frame QR (no more "too large"), camera scanning in Receive, and a fix for imports being silently discarded since the IndexedDB migration; backups now carry decks + trade data. **Polish:** shared booths are popup-free with a dismissible invite for newcomers, uniform listing mats for any image shape.
 - **[v1.4.2](https://github.com/novaoc/rarebox/releases/tag/v1.4.2)** — **The offline release.** Rarebox now works like a binder: a build-time-generated service worker precaches the app shell, so once you've visited, the whole app opens and navigates with zero connection — shelf, decks, search, everything (your data always lived on-device). Card images cache as you view them; live prices and new searches are never served stale, and an offline chip says so when they need a connection. **Tours:** rebuilt trigger system — tours now actually auto-play on first visit, the sets tour moved to the Browse hub with one card per game, and the replay ⓘ finally shows on desktop. **Privacy:** Vercel analytics removed entirely — zero data collection, stated plainly in the refreshed Terms & Privacy. **Brand:** X/Twitter launch assets (avatar + light/dark banners) rendered from Tactile tokens.
 - **[v1.4.1](https://github.com/novaoc/rarebox/releases/tag/v1.4.1)** — **The scanner release.** Card scanning rebuilt on perceptual-hash image matching (research-driven: the technique used by industrial card sorters) with on-device perspective rectification — exact printing identified in ~1 second, zero wrong identifications on the calibration harness, OCR demoted to fallback. 30k-card hash indexes ship as ~840KB of static files. **Link previews:** dynamic Tactile OG banner at /api/og with daily-rotating showcase cards and live prices for Discord/Telegram/WhatsApp/X; marketing copy for text-only embeds. **PWA:** proper home-screen icons (iOS finally gets a real touch icon), top bar clears the phone status bar in installed mode. **Landing:** rotating cross-TCG showcase with live-tracked prices summed into the shelf total, full-bleed marquee, import CTA. **Fixes:** pull-to-refresh no longer hijacks scrolling after you scroll down (page-stuck bug), trade analyzer stacks on foldables in landscape, date inputs contained on iOS, "hide loading progress" setting actually honored, Reset Everything wipes trade analyzer + decks, sitemap pointed at the wrong domain (!), Terms & Privacy refreshed for all current APIs and features, anonymous cookieless Vercel Web Analytics.
@@ -338,4 +303,4 @@ npm run build
 
 ## License
 
-MIT
+MIT for the Rarebox application code. See the [price archive](https://github.com/novaoc/rarebox-price-history) for the data's sources and terms.

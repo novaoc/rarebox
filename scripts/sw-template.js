@@ -110,16 +110,20 @@ async function trimCache(cacheName, max) {
 }
 
 async function imageHandler(req) {
-  const hit = await caches.match(req.url, { ignoreVary: true })
+  const hit = await caches.match(req.url, { ignoreVary: true }).catch(() => null)
   if (hit) return hit
   const host = new URL(req.url).host
   if (!noCorsHosts.has(host)) {
     try {
       const resp = await fetch(req.url, { mode: 'cors' })
       if (resp.ok) {
-        const cache = await caches.open(IMAGES)
-        await cache.put(req.url, resp.clone())
-        trimCache(IMAGES, IMG_MAX_ENTRIES)
+        // A quota or Cache Storage error must not turn a decoded network
+        // image into a failed request, especially in a mobile PWA.
+        try {
+          const cache = await caches.open(IMAGES)
+          await cache.put(req.url, resp.clone())
+          trimCache(IMAGES, IMG_MAX_ENTRIES).catch(() => {})
+        } catch { /* deliver the network image even if it cannot be saved */ }
         return resp
       }
     } catch {

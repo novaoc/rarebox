@@ -133,26 +133,15 @@
       <div v-else>
         <div class="cards-grid">
           <div
-            v-for="card in filteredCards"
+            v-for="(card, index) in filteredCards"
             :key="card.id"
             class="card-result"
             :class="{ selected: selectedCard?.id === card.id, revealed: revealedCard === card.id }"
             @click="tapCard(card)"
           >
             <div class="card-img-wrap">
-              <img
-                v-if="card.images?.small"
-                :src="card.images.small"
-                :alt="card.name"
-                loading="lazy"
-                class="card-img"
-                draggable="false"
-                @error="$event.target.style.display='none'; $event.target.nextElementSibling.style.display='flex'"
-              />
-              <div class="card-img-placeholder" :style="card.images?.small ? 'display:none' : ''">
-                <span>{{ card.name }}</span>
-                <span class="card-img-num">#{{ card.number }}</span>
-              </div>
+              <SetCardArtwork :name="card.name" :number="card.number"
+                :primary="card.images?.small" :alternate="card.images?.large" :eager="index < 9" :retry-signal="artworkRetry" />
               <div class="card-overlay">
                 <button class="btn btn-primary btn-sm" @click.stop="openAddModal(card)">+ Add</button>
                 <button class="btn btn-secondary btn-sm" @click.stop="selectCard(card)">Details</button>
@@ -345,6 +334,9 @@
 </template>
 
 <script setup>
+import SetCardArtwork from '../components/SetCardArtwork.vue'
+import { useSetArtworkRetry } from '../utils/setArtworkRetry.js'
+
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { tokenMatch } from '../utils/search.js'
@@ -356,6 +348,7 @@ import { usePortfolioStore } from '../stores/portfolio'
 import PriceChart from '../components/PriceChart.vue'
 import AddItemModal from '../components/AddItemModal.vue'
 
+const artworkRetry = useSetArtworkRetry()
 const store = usePortfolioStore()
 const route = useRoute()
 
