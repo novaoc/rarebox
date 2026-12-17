@@ -103,6 +103,16 @@ Important integrations:
 - PriceCharting: parse prices carefully; `$0` is a valid price, not null.
 - Limitless: scraped in serverless code; fragile by nature, cache aggressively.
 
+### Historical Prices and Charts (Required Release Gate)
+
+Applies to every price chart, shelf and collection value chart, graded or sealed history, and market index. Do not approve a chart redesign or pricing change on a visual check alone.
+
+1. **Inventory the inputs before editing.** Start with the published [Rarebox price-history archive](https://github.com/novaoc/rarebox-price-history), which holds applicable history back to 2024, then check verified older legacy series, the published sealed-history sources, and saved shelf snapshots where relevant. Trace the exact reader and eligible coverage by game, language, product or printing, finish, and grading company/grade. Distinguish "we missed the available source" from "this exact item has no dated record." Do not assume every category or newly released product has 2024 data.
+2. **Load and reconcile full eligible history before slicing the chart.** "All" starts at the oldest verified comparable observation and includes the newest verified comparable observation. Shorter ranges are views, not input filters. Do not impose a new hard-coded start date, arbitrarily drop years, depend on when a person first opened the app, or substitute the current quote for history. Align timestamps and currency, de-duplicate overlaps with documented precedence, and keep exact SKU/variant/language/grade identity. A dated live quote can extend history; it cannot become a past observation.
+3. **Do not conceal gaps or mix different metrics.** Historical market guides, sold transactions, manual cost, and saved shelf estimates are not interchangeable. Use real timestamps; any visual bridge across missing dates must be labeled and must not create a daily observation or unsupported return. Explain coverage loss and distinguish partial from full coverage. Never silently shrink the represented holdings, fall back to an unrelated grade, or label raw-only or sparse series as whole-market coverage.
+4. **For market indexes, document the earliest defensible base.** Use a consistent, identifiable basket with published coverage rules. A later base is allowed only with reproducible evidence that earlier dates fail its eligibility or coverage rule; check earlier eligible history first. Explain how constituent changes, coarser buckets, and missing periods affect the view. Do not make a broad market claim from a narrow sample.
+5. **Prove the actual chart and retain a regression test.** For an affected path, compare source versus rendered earliest/latest dates, point count, and endpoint values using an exact known item or basket. Include at least one known 2024 record when that path has one plus a recent point; test "All", a shorter range, a source overlap, and a missing-coverage case. Where applicable test raw EN/JP, sealed, slabs with explicit grade, and a mixed collection. Show the evidence in the PR. A green build or an empty placeholder is not proof of full history.
+
 ### Security and Input Handling
 
 Treat all external input as hostile:
@@ -166,6 +176,7 @@ Before finishing a change, check:
 - Did it introduce direct external store mutation, raw IndexedDB writes, or unbounded loops?
 - Did UI changes follow Tactile tokens and mobile rules?
 - Did user-facing copy use shelves instead of portfolios?
+- For any chart change, did the Historical Prices gate prove the actual oldest and newest eligible records and not just that the chart renders?
 - Did any docs, skills, or harness rules need updating because of the lesson learned?
 
 ## Reporting
