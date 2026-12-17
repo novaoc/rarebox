@@ -18,13 +18,18 @@
     </transition>
 
     <!-- ── Top bar ──────────────────────────────────────────────────── -->
-    <header class="topbar">
+    <header class="topbar" :class="{ 'landing-header': isWelcome }">
       <router-link to="/" class="brand" aria-label="Rarebox home">
         <span class="brand-mark" aria-hidden="true">
           <svg width="32" height="32" viewBox="0 0 34 34"><rect x="5" y="5" width="27" height="27" rx="8" fill="var(--on-accent)"/><rect x="2.5" y="2.5" width="27" height="27" rx="8" fill="var(--accent)" stroke="var(--on-accent)" stroke-width="2.5"/><text x="16" y="21.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="900" fill="var(--on-accent)">RB</text></svg>
         </span>
         <span class="brand-word">rarebox</span>
       </router-link>
+      <nav v-if="isWelcome" class="landing-nav" aria-label="Landing">
+        <a href="#welcome-roles" @click.prevent="focusWelcomeSection('welcome-roles')">Collector &amp; Vendor</a>
+        <a href="#welcome-features" @click.prevent="focusWelcomeSection('welcome-features')">Features</a>
+        <a href="#welcome-privacy" @click.prevent="focusWelcomeSection('welcome-privacy')">Privacy</a>
+      </nav>
       <nav class="rail-nav" aria-label="Primary" v-if="!isWelcome">
         <template v-for="entry in navigation" :key="entry.label">
           <router-link v-if="entry.to" :to="entry.to" :class="{ active: isTab(entry.tab) }"
@@ -45,6 +50,8 @@
         <button class="btn btn-secondary workspace-trigger" aria-haspopup="dialog" @click="openMenu('tools')">
           {{ isWelcome ? 'Tools' : role === 'vendor' ? 'Booth' : showToday ? 'Show day' : 'Binder' }} <span aria-hidden="true">⌄</span>
         </button>
+        <a v-if="isWelcome" class="btn btn-primary landing-entry" href="#welcome-roles"
+          @click.prevent="focusWelcomeSection('welcome-roles')">Explore Rarebox</a>
       </div>
     </header>
 
@@ -203,6 +210,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, onErrorCaptured } fro
 import { useRoute, useRouter } from 'vue-router'
 import { usePortfolioStore } from './stores/portfolio'
 import { useWorkspace } from './composables/useWorkspace'
+import { focusWelcomeSection } from './utils/welcomeSection.js'
 import InstallPrompt from './components/InstallPrompt.vue'
 import XFollowPrompt from './components/XFollowPrompt.vue'
 import TourModal from './components/TourModal.vue'
@@ -498,6 +506,17 @@ onErrorCaptured((err, instance, info) => {
 .brand-mark { --accent: var(--rb-yellow); --on-accent: var(--rb-black); }
 .topbar { background: var(--bg-card); border-color: var(--border); }
 .topbar-actions { display: flex; margin-inline-start: auto; align-items: center; gap: 4px; }
+.landing-nav { display: flex; align-items: center; gap: clamp(12px, 2vw, 26px); margin-inline: auto; }
+.landing-nav a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 720; white-space: nowrap; }
+.landing-header .topbar-actions { gap: 8px; }
+.landing-entry { white-space: nowrap; }
+@media (min-width: 850px) {
+  .topbar.landing-header { padding-inline: max(28px, calc((100% - 1216px) / 2)); }
+}
+@media (max-width: 849px) {
+  .landing-nav, .landing-entry { display: none; }
+}
+
 .workspace-trigger { min-height: 44px; padding-inline: 12px; }
 .rail-nav { display: flex; gap: 4px; }
 .rail-nav > * {
