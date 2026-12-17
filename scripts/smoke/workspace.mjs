@@ -63,7 +63,7 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.display img')].every(img => img.src.startsWith('data:image/svg')))
   await page.setOfflineMode(false)
   await page.waitForFunction(() => [...document.querySelectorAll('.display img')].every(img => img.src.startsWith('https://')))
-  await page.click('.welcome .btn-primary')
+  await page.click('.welcome [data-role="collector"]')
   await wait('.loader-overlay')
   await page.click('.loader-start')
   await page.waitForSelector('.loader-overlay', { hidden: true })
