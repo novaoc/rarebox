@@ -47,16 +47,14 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Install Chromium for smoke tests
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y chromium
-
       - name: Browser smoke tests
         timeout-minutes: 4
-        env:
-          PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
+        shell: bash
         run: |
+          # Use Chrome from the hosted runner image instead of Ubuntu's Snap installer.
+          export PUPPETEER_EXECUTABLE_PATH="${CHROME_BIN:-/usr/bin/google-chrome}"
+          test -x "$PUPPETEER_EXECUTABLE_PATH"
+          "$PUPPETEER_EXECUTABLE_PATH" --version
           npm run smoke:browser
           node scripts/smoke/sealed-search.mjs
           node scripts/smoke/printing-search.mjs
