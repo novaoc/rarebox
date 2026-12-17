@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="./collector.css">
 <link rel="stylesheet" href="./market-indexes.css">
 <script src="./market-index-data.js" defer></script>
+<script src="./market-basket-labels.js" defer></script>
 <script src="./market-indexes.js" defer></script>
 </head>
 <body>
@@ -44,8 +45,13 @@
 <div class="index-notes"><strong id="index-move"></strong><span id="index-coverage" class="caption muted"></span></div>
 <details class="index-details"><summary>View recorded dates</summary>
 <div class="index-table-wrap"><table aria-label="Published observations for selected range"><thead><tr><th>Date</th><th>Index</th><th>Coverage</th></tr></thead><tbody id="index-observations"></tbody></table></div></details>
-<details class="index-details"><summary>What’s in the basket?</summary>
-<p id="index-basket-caption" class="caption muted"></p><ul id="index-basket"></ul></details>
+<details class="index-details" id="index-basket-detail"><summary>Cards in this index <span id="index-basket-total"></span></summary>
+<p id="index-basket-caption" class="caption muted"></p>
+<div class="basket-filters"><label for="basket-find">Find a card<input class="input" id="basket-find" type="search" placeholder="Card name or number" autocomplete="off"></label>
+<label for="basket-set">Set<select class="input" id="basket-set"><option value="">All sets</option></select></label></div>
+<p id="index-basket-results" class="caption muted" role="status" aria-live="polite"></p>
+<ul class="basket-list" id="index-basket"></ul>
+<button class="btn basket-more" id="basket-more" type="button" hidden>Show more cards</button></details>
 </section>
 <section class="panel index-method" aria-labelledby="index-method-title">
 <h2 id="index-method-title">How to read it</h2>

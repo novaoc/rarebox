@@ -15,3 +15,14 @@
 
 .index-year-ticks{height:17px;position:relative;margin-inline-start:calc(4.5ch + 19px);margin-top:-5px;color:var(--muted);font-size:.7rem;font-variant-numeric:tabular-nums}.index-year-ticks span{position:absolute;transform:translateX(-50%)}
 @media(max-width:420px){.index-year-ticks{margin-inline-start:calc(4.5ch + 12px)}}
+
+#basket-find,#basket-set{display:block;width:100%;min-height:44px;margin-top:3px;font-size:16px}
+.basket-filters{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px;margin:10px 0 5px}
+.basket-filters label{font-size:.82rem;font-weight:700}
+#index-basket-detail summary span{color:var(--muted);font-size:.8rem;margin-inline-start:6px}
+.index-details .basket-list{padding:0;max-height:none;overflow:visible;list-style:none}
+.basket-list li{padding:9px 2px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.basket-list strong,.basket-list small{display:block}
+.basket-list small{color:var(--muted);margin-top:2px}
+.basket-more{margin-top:9px}
+@media(max-width:350px){.basket-filters{grid-template-columns:1fr}}

@@ -35,6 +35,52 @@
   const space='http://www.w3.org/2000/svg';
   let id=series.some(s=>s.id===location.hash.slice(1))?location.hash.slice(1):series[0]?.id;
   let period='90';
+  let basketGame='';
+  let basketLimit=12;
+  const basketFind=$('basket-find'),basketSet=$('basket-set'),basketMore=$('basket-more');
+  const normalize=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim();
+  const titleCase=value=>String(value||'').replace(/[-_]+/g,' ').replace(/\S+/g,x=>x.charAt(0).toUpperCase()+x.slice(1));
+  const finishLabel=(value)=>({normal:'Normal',holofoil:'Holofoil',reverseholofoil:'Reverse Holofoil',foil:'Foil',etched:'Etched Foil',unlimited:'Unlimited','1stedition':'1st Edition'}[normalize(value).replace(/[-_ ]/g,'')]||titleCase(value));
+  const basketLabels=window.RAREBOX_MARKET_BASKET_LABELS?.byProduct||{};
+  function labelBasketCard(game,card){
+    const productId=String(card.productId??'');
+    const info=basketLabels[game+':'+productId]||basketLabels[productId]||{};
+    const archivalNumber=String(card.cardKey??'');
+    const number=String(info.cardNumber||info.number||card.number||(archivalNumber!==productId?archivalNumber:'')).trim();
+    const rawTitle=String(info.setName||info.set||card.setName||'').trim();
+    const setName=game==='pokemon'&&card.set==='base1'&&rawTitle==='Base'?'Base Set':rawTitle;
+    return {name:String(info.name||card.name||'').trim(),number,setName,rawSet:String(card.set||''),searchNumber:archivalNumber!==productId?archivalNumber:'',finish:finishLabel(card.printing||card.variant)};
+  }
+  function renderBasket(s){
+    const rows=(Array.isArray(s.basket)?s.basket:[]).map(c=>labelBasketCard(s.id,c));
+    const setNames=new Map();
+    for(const c of rows) if(c.rawSet&&c.setName&&!setNames.has(c.rawSet))setNames.set(c.rawSet,c.setName);
+    for(const c of rows) if(c.rawSet&&!setNames.has(c.rawSet))setNames.set(c.rawSet,'Unnamed set '+(setNames.size+1));
+    for(const c of rows) c.setName ||= setNames.get(c.rawSet)||'';
+    if(basketGame!==s.id){
+      basketGame=s.id;basketLimit=12;basketFind.value='';
+      const choices=[['','All sets'],...[...setNames].sort((a,b)=>a[1].localeCompare(b[1]))];
+      writeArray(basketSet,choices.map(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;return o}));
+    }
+    const terms=normalize(basketFind.value).split(/\s+/).filter(Boolean);
+    const filtered=rows.filter(c=>(!basketSet.value||c.rawSet===basketSet.value)&&terms.every(term=>normalize([c.name,c.number,'#'+c.number,c.searchNumber,c.searchNumber?'#'+c.searchNumber:'',c.setName,c.rawSet,c.finish].join(' ')).includes(term)));
+    const shown=filtered.slice(0,basketLimit);
+    set('index-basket-total',rows.length?'('+rows.length+')':'');
+    const named=rows.filter(c=>c.name).length;
+    set('index-basket-caption',rows.length?'A fixed sample of exact printings from '+setNames.size+' '+(setNames.size===1?'set':'sets')+'. '+(named<rows.length?named+' of '+rows.length+' card names verified. Unverified names are left blank.':'All card names verified.'):'No basket members are available in this snapshot.');
+    set('index-basket-results',filtered.length?'Showing '+shown.length+' of '+filtered.length+' cards':'No cards match these filters.');
+    writeArray($('index-basket'),shown.map(c=>{
+      const li=document.createElement('li'),strong=document.createElement('strong'),meta=document.createElement('small');
+      strong.textContent=c.name||(c.number?'Card #'+c.number:'Card name unavailable');
+      meta.textContent=[c.setName,c.name&&c.number?(c.number.startsWith('#')?c.number:'#'+c.number):'',c.finish].filter(Boolean).join(' · ');
+      li.append(strong,meta);return li;
+    }));
+    basketMore.hidden=shown.length>=filtered.length;
+  }
+  const refreshBasket=()=>{const selected=series.find(g=>g.id===id);if(selected)renderBasket(selected)};
+  basketFind.addEventListener('input',()=>{basketLimit=12;refreshBasket()});
+  basketSet.addEventListener('change',()=>{basketLimit=12;refreshBasket()});
+  basketMore.addEventListener('click',()=>{basketLimit+=12;refreshBasket();if(basketMore.hidden){$('index-basket-detail').querySelector('summary').focus()}});
   function writeArray(el,nodes){el.replaceChildren(...nodes)}
   if(!series.length){set('market-status','No verified game benchmarks in this snapshot.');return;}
   set('market-status','Weekly snapshots · '+(data.currency||'USD')+' · Base '+(data.base||100));
@@ -118,9 +164,7 @@
       for (const v of [date(o.date),fmt.format(o.value),o.covered==null?'—':String(o.covered)+(o.basketCount==null?'':' / '+o.basketCount)]){const td=document.createElement('td');td.textContent=v;tr.append(td)}
       return tr;
     }));
-    const basket=Array.isArray(s.basket)?s.basket:[];
-    set('index-basket-caption',(s.setCount!=null?s.setCount+' sets represented. ':'')+(basket.length?'Exact-printing constituents published for review.':'The basket’s composition is available from the source data.'));
-    writeArray($('index-basket'),basket.map(c=>{const li=document.createElement('li');li.textContent=[c.name||c.id||c.cardKey,c.set,c.number,c.printing||c.variant,c.productId?'Product '+c.productId:null].filter(Boolean).join(' · ');return li}));
+    renderBasket(s);
   }
   render();
 })();
