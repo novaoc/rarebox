@@ -30,4 +30,6 @@ revision/cache isolation, abort and stale delivery, typed fallback, and timeouts
 
 Search opens without waiting on the Worker. Sealed lookups use the existing same-origin sealed indexes; the Worker ranks identities and the app hydrates the exact SKU from that same snapshot. Exact card lookups can use the production Pokémon snapshots or one verified Riftbound/Lorcana set. Other card searches keep the existing provider and then rank its verified candidates. Catalog coverage and browser capabilities can vary, so the previous provider paths stay available.
 
+Riftbound's versioned printing snapshot is built from a pinned published Rarebox Data revision. It contains exact printing and source product IDs, not prices. Refresh failures retain the last valid snapshot. A slow quote feed cannot stop an exact signature or Showcase result from appearing.
+
 Neither the engine nor its transport resolves prices or writes user data. Explicit graders and finishes keep the native quote/add flow, with no raw-price substitute for a missing grade. To build a rollback preview using the existing retrieval paths, set `VITE_RAREBOX_SEARCH_ENGINE=legacy`. The setting is build-time and does not write to browser storage.

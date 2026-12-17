@@ -53,6 +53,7 @@ try {
     ['Moonbreon PSA 10', 'Slabs', [['Umbreon VMAX', '#215']]],
     ['Riftbound Origins booster box', 'Sealed', [['Origins - Booster Display', '#635368'], ['Origins - Booster Display Case', '#635369']]],
     ['Terastal Fest ex #217', 'Cards', [['Umbreon ex', '#217 · JP']]],
+    ['Teemo Origins #307*', 'Cards', [['Teemo - Swift Scout (Signature)', '#307*']]],
   ]
   const checkCases = async () => {
     for (const [query, kind, wanted] of cases) {
@@ -78,7 +79,7 @@ try {
   await checkCases()
   const cached = await page.evaluate(async () => (await (await caches.open('rarebox-runtime-v1')).keys())
     .map(req => new URL(req.url)).filter(url => !url.search).map(url => url.pathname))
-  for (const path of ['/name-index.json', '/jp-index.json', '/sealed-index/riftbound.json']) {
+  for (const path of ['/name-index.json', '/jp-index.json', '/sealed-index/riftbound.json', '/riftbound-printings.json']) {
     assert.ok(cached.includes(path), path + ' warmed in the actual service worker')
   }
   await stopServer()

@@ -14,6 +14,7 @@ const evals = [
   'src/lib/search-engine/catalog.test.mjs',
   'scripts/evals/pokemon-search-rollout.mjs',
   'scripts/evals/printed-catalog.mjs',
+  'scripts/evals/riftbound-printings.mjs',
   'scripts/evals/price-parser.mjs',
   ['python3', 'scripts/test_exact_market.py'],
   ['python3', 'scripts/test_build_ygo_prices.py'],

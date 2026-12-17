@@ -26,7 +26,7 @@ const PRECACHE = __PRECACHE__
 const SEARCH_SNAPSHOTS = new Set([
   '/name-index.json', '/jp-index.json', '/op-jp-index.json', '/en-extras.json',
   '/en-prices.json', '/jp-prices.json', '/op-prices.json', '/op-jp-prices.json',
-  '/riftbound-prices.json', '/ygo-prices.json',
+  '/riftbound-prices.json', '/riftbound-printings.json', '/ygo-prices.json',
   '/sealed-index/pokemon.json', '/sealed-index/pokemon-jp.json',
   '/sealed-index/mtg.json', '/sealed-index/yugioh.json', '/sealed-index/lorcana.json',
   '/sealed-index/one-piece.json', '/sealed-index/riftbound.json',
