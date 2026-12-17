@@ -8,6 +8,15 @@ const SET_LIMIT = 64
 const sets = new Map()
 let indexPromise = null
 let indexExpires = 0
+// Search set labels are presentation only; all price and history joins use
+// the exact id in the published name index, never a guessed set name.
+const setLabels = new Map([['swsh7', 'Evolving Skies'], ['me1', 'Mega Evolution']])
+
+export async function indexedEnglishSets() {
+  const counts = new Map()
+  for (const { sid } of await englishIndex()) counts.set(sid, (counts.get(sid) || 0) + 1)
+  return [...counts].map(([id, total]) => ({ id, name: setLabels.get(id) || id, total }))
+}
 
 const fold = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -59,6 +68,16 @@ export async function englishCardById(id) {
   return withPrices(card, asset)
 }
 
+// A missing set download must not discard a printing the shipped index
+// identifies exactly. The set id, full collector number and card id must
+// agree. No inferred image, rarity, finish, or real-time price.
+function indexedCard(row) {
+  if (!row.sid || !row.number || !row.name || row.id !== row.sid + '-' + row.number) return null
+  return { id: row.id, number: row.number, name: row.name,
+    set: { id: row.sid, name: setLabels.get(row.sid) || row.sid },
+    images: {}, _dataset: true }
+}
+
 export async function searchEnglishCatalog(query, { page = 1, pageSize = 20,
   setIds = null, number = null, exactName = false } = {}) {
   const normalized = fold(query)
@@ -80,15 +99,27 @@ export async function searchEnglishCatalog(query, { page = 1, pageSize = 20,
   const [asset, bySet] = await Promise.all([getEnPriceAsset(), (async () => {
     const rows = new Map()
     const ids = [...new Set(found.map(c => c.sid))]
-    for (let i = 0; i < ids.length; i += 4) {
-      await Promise.all(ids.slice(i, i + 4).map(async sid => rows.set(sid, await englishSetCards(sid).catch(() => null))))
+    // Search has a 4 s response budget. Keep in-flight requests cached but
+    // stop asking for more metadata when a provider is stalled.
+    const deadline = Date.now() + 2000
+    for (let i = 0; i < ids.length && Date.now() < deadline; i += 4) {
+      let timer
+      const complete = await Promise.race([
+        Promise.all(ids.slice(i, i + 4).map(async sid => {
+          rows.set(sid, await englishSetCards(sid).catch(() => null))
+        })).then(() => true),
+        new Promise(resolve => { timer = setTimeout(() => resolve(false), deadline - Date.now()) }),
+      ])
+      clearTimeout(timer)
+      if (!complete) break
     }
     return rows
   })()])
   const data = found.map(row => {
-    const set = bySet.get(row.sid) || []
-    const card = (row.id && set.find(c => c.id === row.id))
-      || set.find(c => c.number === row.number && c.name === row.name)
+    const set = bySet.get(row.sid)
+    const card = !set ? indexedCard(row)
+      : row.id ? set.find(c => c.id === row.id && c.set?.id === row.sid && String(c.number) === String(row.number))
+        : set.find(c => c.number === row.number && c.name === row.name)
     return card && withPrices(card, asset)
   }).filter(Boolean)
   if (!data.length) throw new Error('pokemon_catalog_unavailable')
@@ -105,6 +136,7 @@ export async function englishCatalogSetList(setsFromRarebox) {
       return res.ok ? await res.json() : []
     } catch { return [] }
   })()])
+  for (const row of rows) if (row.id && row.name) setLabels.set(row.id, row.name)
   const extras = new Map((Array.isArray(compatibility) ? compatibility : []).map(s => [s.id, s]))
   return rows.filter(s => !s.id.startsWith('x-')).map(s => ({
     ...s,

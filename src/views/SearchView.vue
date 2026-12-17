@@ -10,14 +10,14 @@
           <RbIcon class="search-icon" name="magnifier" :size="18" aria-hidden="true" />
           <input ref="input" v-model="query" class="input search-input" maxlength="120"
             autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false"
-            :aria-label="kind === 'sealed' ? 'Search sealed products' : 'Search cards'"
+            :aria-label="kind === 'sealed' ? 'Search sealed products' : kind === 'graded' ? 'Search slab printings' : 'Search cards'"
             :placeholder="kind === 'sealed' ? 'Set, box or product' : 'Name, nickname, set or #'"
             @input="onInput" @keydown.esc="clearSearch" />
           <button type="button" v-if="query" class="btn btn-ghost search-clear" aria-label="Clear search" @click="clearSearch">✕</button>
         </div>
         <button class="btn btn-primary" :disabled="loading || !query.trim()">Search</button>
       </form>
-      <p class="search-hint" v-if="kind === 'graded'">Find the exact card first. Choose the grading company and grade next for a slab price.</p>
+      <p class="search-hint" v-if="kind === 'graded'">Find the exact card first. You can include a grade, like Moonbreon PSA 10, or choose the grade after selecting a printing.</p>
       <p class="search-hint" v-else-if="kind === 'sealed'">Find boxes, packs and sealed products by set or product name.</p>
       <p class="search-hint" v-else-if="!searched">{{ role === 'vendor' ? 'Check the printing and price before you buy or list.' : 'Find a printing to check its history or add to your shelf.' }}</p>
       <div class="examples" v-if="!searched">
@@ -44,16 +44,16 @@
         <div class="search-meta" role="status">
           <span>{{ totalCount }} result{{ totalCount !== 1 ? 's' : '' }} for “{{ lastQuery }}”</span>
           <button v-if="otherCount" class="cross-link" @click="chooseType(kind === 'sealed' ? 'card' : 'sealed')">
-            {{ kind === 'sealed' ? 'View cards' : 'View sealed products' }} ({{ otherCount }})
+            {{ kind === 'sealed' ? 'View cards' : 'View sealed products' }} ({{ otherCount }}{{ otherCount >= pageSize ? '+' : '' }})
           </button>
         </div>
         <div v-if="!results.length" class="empty-state">
           <div class="icon"><RbIcon name="magnifier" :size="44" /></div>
           <h3>{{ failed ? 'Search unavailable' : kind === 'sealed' ? 'No sealed products found' : 'No cards found' }}</h3>
-          <p>{{ failed ? 'Check your connection and try again.' : 'Try a different name, set code or game.' }}</p>
+          <p>{{ gradeSearchError || (failed ? 'Check your connection and try again.' : 'Try a different name, set code or game.') }}</p>
         </div>
         <div v-else class="cards-grid">
-          <button v-for="card in results" :key="card.game + ':' + card.id" class="card-result"
+          <button v-for="card in results" :key="resultPrintingKey(card)" class="card-result"
             @click="selectCard(card)" :class="{ selected: selectedCard === card }">
             <span class="card-img-wrap">
               <img :src="card.image || card.images?.small" :alt="card.name" loading="lazy" class="card-img"
@@ -100,6 +100,7 @@
             <div class="panel-card-info">
               <div>{{ selectedCard.set }}</div>
               <div class="search-hint">{{ printing(selectedCard) }}</div>
+              <div v-if="kind === 'graded' && slabGrade" class="search-hint">Selected grade: {{ slabGrade.gradingCompany }} {{ slabGrade.grade }}</div>
               <strong class="detail-price" v-if="kind !== 'graded'">
                 {{ getPrice(selectedCard) == null ? 'No price' : '$' + getPrice(selectedCard).toFixed(2) }}
               </strong>
@@ -171,6 +172,7 @@
         v-if="showAddModal"
         :card="modalCard"
         :default-type="kind === 'card' ? null : kind"
+        :default-grade="kind === 'graded' ? slabGrade : null"
         :tcg-card="addingTcgCard"
         @close="showAddModal = false"
         @added="onAdded"
@@ -187,11 +189,13 @@ import { useWorkspace } from '../composables/useWorkspace.js'
 import { loadBooths } from '../utils/booth.js'
 import { sleeveDataUri } from '../utils/offlineArt.js'
 import { attachExactEnPrices, getEnPriceAsset } from '../services/tcg/enPrices.js'
-import { getMarketPrice, getAllVariants, getJapaneseCatalogCard } from '../services/pokemonApi'
+import { getMarketPrice, getAllVariants, getJapaneseCatalogCard, formatVariantLabel } from '../services/pokemonApi'
 import { multiSearch } from '../services/tcg/multiSearch'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
 import { getAlertsForCard, addAlert, removeAlert, requestNotificationPermission } from '../utils/alerts'
 import { searchHistoryRef, sealedSearchHistoryItem } from '../utils/searchHistory.js'
+import { explicitlySealedSearch } from '../utils/sealedSearchQuery.js'
+import { parseSlabSearchQuery, pokemonSearchSelection } from '../utils/slabSearch.js'
 import PriceChart from '../components/PriceChart.vue'
 import AddItemModal from '../components/AddItemModal.vue'
 
@@ -267,14 +271,19 @@ const searchTypes = [
   { id: 'graded', title: 'Slabs' },
 ]
 const kind = ref('card')
+// An explicit tab choice wins over a guess from the query.
+let pinnedType = null
+let sealedPages = []
 const examples = computed(() => kind.value === 'sealed'
-  ? ['151 booster box', 'Surging Sparks ETB']
+  ? ['Riftbound Origins', 'Terastal Festival JP', 'Mega Evolution booster box']
   : ['Moonbreon', 'ME01', 'Luffy OP-05', 'Pikachu SV8 ENG'])
 const input = ref(null)
 const details = ref(null)
 const suggestion = ref(null)
 const failed = ref(false)
 const otherCount = ref(0)
+const slabGrade = ref(null)
+const gradeSearchError = ref('')
 const booths = ref([])
 const boothId = ref('')
 const boothLink = computed(() => {
@@ -287,9 +296,13 @@ const boothLink = computed(() => {
 const variants = computed(() => getAllVariants(selectedCard.value?._raw || selectedCard.value)
   .filter(v => Number.isFinite(v.market ?? v.mid)))
 
+function resultPrintingKey(card) {
+  return JSON.stringify([card.game, card.id, card.setId || card.set, card.number, card.rarity, card.priceVariant])
+}
 function printing(card) {
   if (card.sealed) return 'Sealed · #' + card.id
-  return [card.number && '#' + card.number, card._lang === 'ja' && 'JP', card.rarity].filter(Boolean).join(' · ')
+  return [card.number && '#' + card.number, (card._lang === 'ja' || card.jp) && 'JP', card.printingLabel, card.rarity,
+    card.priceVariant && formatVariantLabel(card.priceVariant)].filter(Boolean).join(' · ')
 }
 
 function fallbackArt(event) {
@@ -302,6 +315,7 @@ let searchSeq = 0
 const understood = ref([])
 
 function resetResults() {
+  sealedPages = []
   clearTimeout(debounceTimer)
   ++searchSeq
   loading.value = false
@@ -312,6 +326,8 @@ function resetResults() {
   results.value = []
   totalCount.value = 0
   understood.value = []
+  slabGrade.value = null
+  gradeSearchError.value = ''
   page.value = 1
 }
 
@@ -321,9 +337,10 @@ function onInput() {
 }
 
 function chooseType(type) {
+  pinnedType = type
   if (kind.value === type) return
   kind.value = type
-  if (query.value.trim()) doSearch()
+  if (query.value.trim()) doSearch(1, { autoMode: false })
   else input.value?.focus()
 }
 
@@ -345,10 +362,21 @@ function clearSearch() {
   input.value?.focus()
 }
 
-async function doSearch(targetPage = 1) {
+async function doSearch(targetPage = 1, { autoMode = true } = {}) {
   clearTimeout(debounceTimer)
   const term = query.value.trim()
   if (!term) return clearSearch()
+  if (targetPage === 1 && autoMode && !pinnedType) {
+    kind.value = explicitlySealedSearch(term) ? 'sealed'
+      : parseSlabSearchQuery(term).selectedGrade ? 'graded' : 'card'
+  }
+  if (targetPage > 1 && kind.value === 'sealed') {
+    page.value = targetPage
+    results.value = sealedPages.slice((targetPage - 1) * pageSize, targetPage * pageSize)
+    selectedCard.value = null
+    return
+  }
+  sealedPages = []
   const seq = ++searchSeq
   selectedCard.value = null
   suggestion.value = null
@@ -357,25 +385,50 @@ async function doSearch(targetPage = 1) {
   loading.value = true
   searched.value = true
   lastQuery.value = term
+  const gradePlan = kind.value === 'graded' ? parseSlabSearchQuery(term) : null
+  slabGrade.value = gradePlan?.selectedGrade || null
+  gradeSearchError.value = gradePlan?.error || ''
+  if (gradeSearchError.value) {
+    results.value = []
+    totalCount.value = 0
+    otherCount.value = 0
+    understood.value = []
+    loading.value = false
+    return
+  }
+  const catalogTerm = gradePlan?.query || term
   const providers = activeFilter.value === 'all' ? null : [activeFilter.value]
   try {
     if (targetPage === 1) {
       // Keep the same parser as Table Mode, decks, wantlists and trades.
-      const r = await smartSearch(term, { pageSize, sealedLimit: 30, providers, confirmCodes: true })
+      const options = { pageSize, providers, confirmCodes: true }
+      const r = await smartSearch(catalogTerm, {
+        ...options, sealedLimit: kind.value === 'sealed' ? Infinity : pageSize, sealedOnly: kind.value === 'sealed',
+      })
       if (seq !== searchSeq) return
       const inGame = card => !providers || providers.includes(card.game)
-      const sealed = r.sealed.filter(inGame)
+      let sealed = r.sealed.filter(inGame)
       const cards = r.cards.filter(inGame)
-      suggestion.value = r.suggestion
-      understood.value = r.understood
+      if (!pinnedType && autoMode && kind.value === 'card' && !cards.length && sealed.length) {
+        const all = await smartSearch(term, { ...options, sealedLimit: Infinity, sealedOnly: true })
+        if (seq !== searchSeq) return
+        if (all.sealed.length) {
+          sealed = all.sealed.filter(inGame)
+          kind.value = 'sealed'
+        }
+      }
+      if (kind.value === 'sealed') sealedPages = sealed
+      const gradeLabel = slabGrade.value && (slabGrade.value.gradingCompany + ' ' + slabGrade.value.grade)
+      suggestion.value = r.suggestion && [r.suggestion, gradeLabel].filter(Boolean).join(' ')
+      understood.value = gradeLabel ? [...r.understood, 'Grade: ' + gradeLabel] : r.understood
       otherCount.value = kind.value === 'sealed' ? cards.length : sealed.length
-      results.value = kind.value === 'sealed' ? sealed : cards
+      results.value = kind.value === 'sealed' ? sealedPages.slice(0, pageSize) : cards
       // A recognized shorthand must never be re-submitted as a literal
       // provider query on the next page.
-      totalCount.value = kind.value === 'sealed' || r.understood.length
-        ? results.value.length : Math.max(r.total || 0, results.value.length)
+      totalCount.value = kind.value === 'sealed' ? sealedPages.length
+        : r.understood.length ? results.value.length : Math.max(r.total || 0, results.value.length)
     } else {
-      const data = await multiSearch(term, { page: targetPage, pageSize, providers })
+      const data = await multiSearch(catalogTerm, { page: targetPage, pageSize, providers })
       if (seq !== searchSeq) return
       results.value = data.cards || []
       totalCount.value = data.totalCount || 0
@@ -400,7 +453,8 @@ onMounted(() => {
 watch(() => [route.query.q, route.query.add], ([q, add]) => {
   resetResults()
   activeFilter.value = 'all'
-  kind.value = ['sealed', 'graded'].includes(add) ? add : 'card'
+  pinnedType = ['sealed', 'graded', 'card'].includes(add) ? add : null
+  kind.value = pinnedType || 'card'
   query.value = typeof q === 'string' ? q.slice(0, 120).trim() : ''
   if (query.value) doSearch()
 }, { immediate: true })
@@ -430,15 +484,17 @@ async function selectCard(card) {
   await nextTick()
   details.value?.focus({ preventScroll: true })
   if (details.value) details.value.scrollTop = 0
-  if (kind.value !== 'card' || card.game !== 'pokemon' || card.sealed) return
+  if (kind.value === 'sealed' || card.game !== 'pokemon' || card.sealed) return
   if (card.jp || card._lang === 'ja') {
     const raw = await getJapaneseCatalogCard(card.id)
     if (selectedCard.value !== card || !raw) return
-    const price = getMarketPrice(raw, 'normal')
-    if (showAddModal.value && modalCard.value?.id === card.id) modalCard.value = raw
+    const price = getMarketPrice(raw, card.priceVariant || 'normal')
     // The archive carries its own actual finish keys. The legacy JP quote
     // map calls the numbered base SKU "normal" even when it is holographic.
-    selectedCard.value = { ...card, _raw: raw, price, priceStamp: price == null ? null : raw._priceStamp }
+    selectedCard.value = { ...card, _raw: raw, price, priceVariant: card.priceVariant || 'normal', priceStamp: price == null ? null : raw._priceStamp }
+    if (showAddModal.value && modalCard.value?.id === card.id) {
+      modalCard.value = pokemonSearchSelection(selectedCard.value, searchHistoryRef(selectedCard.value))
+    }
     return
   }
   let raw = card._raw
@@ -450,9 +506,13 @@ async function selectCard(card) {
     raw = attachExactEnPrices({ ...card, _dataset: true }, asset)
   }
   if (!raw?.tcgplayer?.prices) return
-  const quote = getMarketPrice(raw)
-  selectedCard.value = { ...card, _raw: raw, price: quote?.price ?? null,
-    priceVariant: quote?.variant || null, priceStamp: raw._priceStamp || card.priceStamp }
+  const requested = card.priceVariant
+  const quote = requested ? (raw.tcgplayer.prices[requested] ? getMarketPrice(raw, requested) : null) : getMarketPrice(raw)
+  selectedCard.value = { ...card, _raw: raw, price: typeof quote === 'number' ? quote : quote?.price ?? null,
+    priceVariant: requested || quote?.variant || null, priceStamp: raw._priceStamp || card.priceStamp }
+  if (showAddModal.value && modalCard.value?.id === card.id) {
+    modalCard.value = pokemonSearchSelection(selectedCard.value, searchHistoryRef(selectedCard.value))
+  }
 }
 
 function openAddModal(card) {
@@ -477,10 +537,11 @@ function openAddModal(card) {
       priceSource: card.priceSource,
       rarity: card.rarity || '',
       _lang: identity.lang,
+      priceVariant: card.priceVariant || card._raw?.priceVariant || null,
     }
   } else {
     addingTcgCard.value = null
-    modalCard.value = card._raw || card
+    modalCard.value = pokemonSearchSelection(card, searchHistoryRef(card))
   }
   showAddModal.value = true
 }
@@ -494,7 +555,8 @@ function getPrice(card) {
   if (card.price != null) return card.price
   // Pokémon cards from old flow use getMarketPrice on _raw
   if (card._raw) {
-    const r = getMarketPrice(card._raw)
+    if (card.priceVariant && !card._raw.tcgplayer?.prices?.[card.priceVariant]) return null
+    const r = getMarketPrice(card._raw, card.priceVariant || undefined)
     const p = typeof r === 'number' ? r : r?.price
     return (typeof p === 'number' && Number.isFinite(p)) ? p : null
   }

@@ -55,7 +55,7 @@ const oldFetch = globalThis.fetch
 globalThis.fetch = async path => {
   if (path === '/api/pricecharting_grades?id=123') return Response.json({ prices: { psa10: 1000, grade9_5: 0 } })
   assert.ok(['/sealed-index/pokemon.json', '/sealed-index/pokemon-jp.json'].includes(path), path)
-  return Response.json({ stamp: '2026-01-01', rows: path.endsWith('-jp.json')
+  return Response.json({ stamp: '2026-01-01T20:00:00Z', rows: path.endsWith('-jp.json')
     ? [[901, 'Box', 'Base', '00123', 110], [902, 'Box', 'Base', '', 0]]
     : [[911, 'Box', 'Base', '', 250]] })
 }

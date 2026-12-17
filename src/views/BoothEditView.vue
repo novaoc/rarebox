@@ -514,9 +514,9 @@ function catCount(id) {
   return gradedFor.value === searchQuery.value.trim() ? gradedResults.value.length : null
 }
 function setCat(id) {
+  if (searchCat.value === id) return
   searchCat.value = id
-  if (id === 'graded') ensureGraded()
-  else if (searched.value && !searchResults.value.length) runSearch()
+  if (id === 'graded' || searched.value || searchBusy.value) runSearch()
 }
 async function ensureGraded() {
   const q = searchQuery.value.trim()
@@ -547,7 +547,8 @@ async function runSearch() {
   const q = searchQuery.value.trim()
   if (q.length < 2) return
   const seq = ++searchSeq
-  if (searchCat.value === 'graded') {
+  const category = searchCat.value
+  if (category === 'graded') {
     searched.value = true
     searchBusy.value = false
     searchUnderstood.value = []
@@ -555,18 +556,23 @@ async function runSearch() {
     return ensureGraded()
   }
   searchBusy.value = true
+  searchResults.value = []
   try {
     // Singles + sealed through the query-understanding layer (set codes,
     // static TCGplayer index — one search box covers the whole table.
-    const { cards, sealed, understood } = await smartSearch(q, { pageSize: 30, sealedLimit: 16 })
+    const { cards, sealed, understood } = await smartSearch(q, {
+      pageSize: 30, sealedLimit: 16,
+      sealedOnly: category === 'all' ? null : category === 'sealed',
+    })
     if (seq !== searchSeq) return
     searchResults.value = [...cards, ...sealed]
     searchUnderstood.value = understood
   } catch {
+    if (seq !== searchSeq) return
     searchResults.value = []
+    searchUnderstood.value = []
   } finally {
-    searchBusy.value = false
-    searched.value = true
+    if (seq === searchSeq) { searchBusy.value = false; searched.value = true }
   }
 }
 

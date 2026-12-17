@@ -72,3 +72,27 @@ assert.equal(getRefreshMarketPrice(cachedCard, 'reverseHolofoil', Date.parse('20
 assert.equal(getRefreshMarketPrice(cachedCard, 'normal', Date.parse('2026-12-16T19:00:00Z')), null)
 assert.equal(getRefreshMarketPrice(cachedCard, 'holofoil', Date.parse('2026-12-18T19:00:00Z')), null)
 console.log('PASS offline price cache keeps exact printings and still rejects stale and asking-only quotes')
+
+// A search on a fresh device must not require the remote browse APIs.
+// Keep the API disabled and serve only the shipped compact indexes.
+const { readFile } = await import('node:fs/promises')
+globalThis.fetch = async input => {
+  if (['/name-index.json', '/jp-index.json', '/en-prices.json'].includes(input)) {
+    return new Response(await readFile(new URL('../../public' + input, import.meta.url)))
+  }
+  throw new Error('external catalogs offline')
+}
+const { resolveNickname } = await import('../../src/utils/nicknames.js')
+const { indexedEnglishSets, searchEnglishCatalog } = await import('../../src/services/englishPokemonCatalog.js?local-search')
+const { indexedJapaneseSets, searchJapanese } = await import('../../src/services/jpSearch.js')
+assert.equal(resolveNickname('Moonbreon EN')?.printingId, 'swsh7-215')
+assert.equal(resolveNickname('Moonbreon JP'), null, 'English nickname must not override Japanese intent')
+assert.equal(resolveNickname('Umbreon'), null, 'ordinary names stay broad')
+assert.ok((await indexedEnglishSets()).some(s => s.id === 'me1'))
+assert.ok((await indexedJapaneseSets()).some(s => s.id === 'SV8a'))
+const moon = await searchEnglishCatalog('Umbreon VMAX', { setIds: ['swsh7'], number: '215' })
+assert.deepEqual(moon.data.map(c => c.id), ['swsh7-215'])
+assert.equal((await searchEnglishCatalog('Umbreon', { setIds: ['me1'], number: '215' })).data.length, 0)
+const festival = await searchJapanese('Umbreon ex', { setIds: ['SV8a'], number: '217' })
+assert.deepEqual(festival.map(c => [c.id, c._lang]), [['SV8a-217', 'ja']])
+console.log('PASS exact EN/JP search from local indexes, including nickname and non-matching set')

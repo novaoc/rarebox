@@ -33,6 +33,16 @@ async function loadIndex() {
   return _loading
 }
 
+// The same name index used for card lookups also identifies its own sets
+// when a cold device cannot reach the separate set-list service.
+export async function indexedJapaneseSets() {
+  const counts = new Map()
+  for (const [id] of await loadIndex()) counts.set(id, (counts.get(id) || 0) + 1)
+  return [...counts].map(([id, total]) => ({
+    id, name: JP_EN_NAMES[id] || _sets[id.toLowerCase()]?.en || id, total,
+  }))
+}
+
 function stripZeros(s) {
   return s.replace(/^0+(?=\d)/, '')
 }
@@ -50,7 +60,7 @@ function jpImage(setId, localId, pid) {
 
 /** Set display: "Inferno X (M2a)" when we know the EN community name. */
 function jpSetLabel(setId) {
-  const en = JP_EN_NAMES[setId]
+  const en = JP_EN_NAMES[setId] || _sets[setId.toLowerCase()]?.en
   return en ? `${en} (${setId})` : setId
 }
 

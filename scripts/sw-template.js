@@ -11,8 +11,8 @@
  *  - Cross-origin card images cache as you view them. We re-request with
  *    CORS where the CDN allows it — opaque responses are skipped because
  *    browsers charge them ~7 MB of quota padding each.
- *  - Price / search API calls are never intercepted: live data stays live,
- *    and the app handles being offline at the UI layer.
+ *  - Published catalog snapshots can be reused offline after a successful
+ *    lookup. Live API requests and collection data are never intercepted.
  */
 
 const VERSION = '__VERSION__'
@@ -20,6 +20,18 @@ const SHELL = 'rarebox-shell-' + VERSION
 const RUNTIME = 'rarebox-runtime-v1'
 const IMAGES = 'rarebox-img-v1'
 const PRECACHE = __PRECACHE__
+
+// Exact same-origin, query-free paths only: at most one response per
+// public snapshot. Never cache a user query or a live API response here.
+const SEARCH_SNAPSHOTS = new Set([
+  '/name-index.json', '/jp-index.json', '/op-jp-index.json', '/en-extras.json',
+  '/en-prices.json', '/jp-prices.json', '/op-prices.json', '/op-jp-prices.json',
+  '/riftbound-prices.json', '/ygo-prices.json',
+  '/sealed-index/pokemon.json', '/sealed-index/pokemon-jp.json',
+  '/sealed-index/mtg.json', '/sealed-index/yugioh.json', '/sealed-index/lorcana.json',
+  '/sealed-index/one-piece.json', '/sealed-index/riftbound.json',
+])
+const SEARCH_CACHE_WAIT_MS = 1800
 
 const IMG_MAX_ENTRIES = 1500
 const noCorsHosts = new Set() // hosts that rejected a CORS fetch this session
@@ -88,6 +100,27 @@ async function cacheFirst(req, cacheName) {
   return resp
 }
 
+async function searchSnapshot(req) {
+  const cache = await caches.open(RUNTIME).catch(() => null)
+  // Canonical URL key: one snapshot instead of one entry per header variant.
+  const cached = await cache?.match(req.url, { ignoreVary: true }).catch(() => null)
+  if (cached && !self.navigator.onLine) return cached
+  try {
+    const resp = await fetch(req.url, {
+      credentials: 'omit', redirect: 'error',
+      signal: cached ? AbortSignal.timeout(SEARCH_CACHE_WAIT_MS) : req.signal,
+    })
+    if (resp.status !== 200 || !/^application\/json(?:\s*;|$)/i.test(resp.headers.get('content-type') || '')) {
+      return cached || resp
+    }
+    await cache?.put(req.url, resp.clone()).catch(() => {})
+    return resp
+  } catch (err) {
+    if (cached) return cached
+    throw err
+  }
+}
+
 async function navigationHandler(req) {
   try {
     const resp = await fetch(req)
@@ -147,6 +180,8 @@ self.addEventListener('fetch', (e) => {
       e.respondWith(cacheFirst(req, SHELL)) // hashed → immutable
     } else if (url.pathname.startsWith('/videos/') || url.pathname.startsWith('/scan-index/')) {
       e.respondWith(cacheFirst(req, RUNTIME))
+    } else if (!url.search && SEARCH_SNAPSHOTS.has(url.pathname)) {
+      e.respondWith(searchSnapshot(req))
     } else if (PRECACHE.includes(url.pathname)) {
       e.respondWith(cacheFirst(req, SHELL))
     }

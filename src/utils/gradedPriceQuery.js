@@ -56,6 +56,14 @@ export function buildGradedPcQuery(src = {}) {
   const parts = []
   if (name) parts.push(name)
   if (setName) parts.push(setName)
+  if (['ja', 'jp', 'jpn', 'japanese'].includes(String(src._lang || src.cardData?._lang || '').toLowerCase())) {
+    parts.push('Japanese')
+  }
+  const finish = {
+    masterball: 'Master Ball', pokeball: 'Poké Ball', reverseholofoil: 'Reverse Holo',
+    mirror: 'Mirror Holo', foil: 'Foil', etched: 'Etched Foil',
+  }[String(src.priceVariant || '').toLowerCase()]
+  if (finish) parts.push(finish)
   if (number) parts.push(`#${number}`)
   return parts.join(' ').replace(/\s+/g, ' ').trim()
 }

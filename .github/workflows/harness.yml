@@ -56,4 +56,9 @@ jobs:
         timeout-minutes: 4
         env:
           PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
-        run: npm run smoke:browser
+        run: |
+          npm run smoke:browser
+          node scripts/smoke/sealed-search.mjs
+          node scripts/smoke/printing-search.mjs
+          node scripts/smoke/search-parity.mjs
+          node scripts/smoke/search-offline.mjs

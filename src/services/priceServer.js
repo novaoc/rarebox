@@ -13,6 +13,7 @@ import {
 
 import { canFindAutomaticSlabGuide, matchGradedGuide, parseGradedGuideRef, trackedSlabRef,
   slabIdentityKey, verifiedSlabGuideRef, findSlabGuideQuery } from '../utils/gradedGuide.js'
+import { matchSealedPriceCharting } from '../utils/sealedValuation.js'
 import { pcGradeForItem, riftboundGradedFetchGuard } from '../utils/gradedPriceQuery.js'
 
 const PC_BASE = 'https://www.pricecharting.com'
@@ -269,6 +270,13 @@ export async function refreshSlabGuide(slab) {
   const ref = trackedSlabRef(slab)
   if (!ref) return null
   return verifiedSlabQuote(slab, ref, await fetchFullGradePrices(ref))
+}
+
+// Sealed inventory never uses fetchPrice's fuzzy token-ranked winner.
+export async function exactSealedPriceCharting(item, { discover = false } = {}) {
+  const q = [item.name, item.setName].filter(Boolean).join(' ')
+  if (!q || !item.name || !item.setName || (!item.pcUrl && !discover)) return null
+  return matchSealedPriceCharting(item, await searchPC(q, { automatic: !discover }), { discover })
 }
 
 export async function fetchPrice(query, grade = 'ungraded') {

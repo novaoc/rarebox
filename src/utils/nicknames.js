@@ -13,6 +13,8 @@
  */
 
 const N = (q, label) => ({ q, label })
+const M = (q, label) => ({ q, label, game: 'mtg' })
+const Y = (q, label) => ({ q, label, game: 'yugioh' })
 
 export const NICKNAMES = {
   // ── Pokémon ──
@@ -28,33 +30,33 @@ export const NICKNAMES = {
   'rayray': N('rayquaza', 'Rayquaza'),
 
   // ── Magic ──
-  'bolt': N('lightning bolt', 'Lightning Bolt'),
-  'goyf': N('tarmogoyf', 'Tarmogoyf'),
-  'tarmo': N('tarmogoyf', 'Tarmogoyf'),
-  'jtms': N('jace the mind sculptor', 'Jace, the Mind Sculptor'),
-  'bob': N('dark confidant', 'Dark Confidant'),
-  'snappy': N('snapcaster mage', 'Snapcaster Mage'),
-  'fow': N('force of will', 'Force of Will'),
-  'stp': N('swords to plowshares', 'Swords to Plowshares'),
-  'lotus': N('black lotus', 'Black Lotus'),
-  'bowmasters': N('orcish bowmasters', 'Orcish Bowmasters'),
-  'k command': N('kolaghan command', "Kolaghan's Command"),
-  'cryptic': N('cryptic command', 'Cryptic Command'),
-  'wog': N('wrath of god', 'Wrath of God'),
-  'mom': N('mother of runes', 'Mother of Runes'),
-  'sad robot': N('solemn simulacrum', 'Solemn Simulacrum'),
+  'bolt': M('lightning bolt', 'Lightning Bolt'),
+  'goyf': M('tarmogoyf', 'Tarmogoyf'),
+  'tarmo': M('tarmogoyf', 'Tarmogoyf'),
+  'jtms': M('jace the mind sculptor', 'Jace, the Mind Sculptor'),
+  'bob': M('dark confidant', 'Dark Confidant'),
+  'snappy': M('snapcaster mage', 'Snapcaster Mage'),
+  'fow': M('force of will', 'Force of Will'),
+  'stp': M('swords to plowshares', 'Swords to Plowshares'),
+  'lotus': M('black lotus', 'Black Lotus'),
+  'bowmasters': M('orcish bowmasters', 'Orcish Bowmasters'),
+  'k command': M('kolaghan command', "Kolaghan's Command"),
+  'cryptic': M('cryptic command', 'Cryptic Command'),
+  'wog': M('wrath of god', 'Wrath of God'),
+  'mom': M('mother of runes', 'Mother of Runes'),
+  'sad robot': M('solemn simulacrum', 'Solemn Simulacrum'),
 
   // ── Yu-Gi-Oh! ──
-  'ash': N('ash blossom', 'Ash Blossom & Joyous Spring'),
-  'imperm': N('infinite impermanence', 'Infinite Impermanence'),
-  'droll': N('droll lock bird', 'Droll & Lock Bird'),
-  'nib': N('nibiru', 'Nibiru, the Primal Being'),
-  'dm': N('dark magician', 'Dark Magician'),
-  'dmg': N('dark magician girl', 'Dark Magician Girl'),
-  'bewd': N('blue-eyes white dragon', 'Blue-Eyes White Dragon'),
-  'rebd': N('red-eyes black dragon', 'Red-Eyes Black Dragon'),
-  'pot': N('pot of greed', 'Pot of Greed'),
-  'called by': N('called by the grave', 'Called by the Grave'),
+  'ash': Y('ash blossom', 'Ash Blossom & Joyous Spring'),
+  'imperm': Y('infinite impermanence', 'Infinite Impermanence'),
+  'droll': Y('droll lock bird', 'Droll & Lock Bird'),
+  'nib': Y('nibiru', 'Nibiru, the Primal Being'),
+  'dm': Y('dark magician', 'Dark Magician'),
+  'dmg': Y('dark magician girl', 'Dark Magician Girl'),
+  'bewd': Y('blue-eyes white dragon', 'Blue-Eyes White Dragon'),
+  'rebd': Y('red-eyes black dragon', 'Red-Eyes Black Dragon'),
+  'pot': Y('pot of greed', 'Pot of Greed'),
+  'called by': Y('called by the grave', 'Called by the Grave'),
 
   // ── One Piece ──
   'nika': N('monkey d luffy op05 119', 'Monkey.D.Luffy "Nika" (OP05-119)'),
@@ -67,5 +69,9 @@ export const NICKNAMES = {
 /** Whole-query nickname lookup. Returns { q, label } or null. */
 export function resolveNickname(raw) {
   const key = String(raw || '').trim().toLowerCase().replace(/\s+/g, ' ')
-  return NICKNAMES[key] || null
+  // The nickname denotes one English printing. An explicit English
+  // qualifier is compatible; JP or arbitrary extra words must not match it.
+  const alias = key.replace(/^(?:en|eng|english) | (?:en|eng|english)$/g, '')
+  if (alias === 'moonbreon' || alias === 'moon breon') return NICKNAMES.moonbreon
+  return Object.hasOwn(NICKNAMES, key) ? NICKNAMES[key] : null
 }

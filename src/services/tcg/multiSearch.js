@@ -7,9 +7,11 @@
 // Falls back to live APIs otherwise.
 
 import { searchCache, isGameCached } from './cardCache.js'
-import { getProvider, quoteOpMarkets, opVariantSlug, getYgoPriceMap, ygoPriceFor } from './providers.js'
+import { getProvider, quoteOpMarkets, opVariantSlug, quoteYgoMarkets } from './providers.js'
+import { magicPrinting, yugiohPrintings } from './printingSearch.js'
 import { getCard, searchCards } from '../pokemonApi.js'
 import { tokenMatch } from '../../utils/search.js'
+import { lorcastQuote } from './printedCatalog.js'
 
 const TIMEOUT = 8000
 
@@ -73,20 +75,7 @@ async function searchMtg(query, page, pageSize) {
   const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(query)}&page=${page}&pageSize=${pageSize}&unique=prints&order=released`
   const d = await fetchJson(url)
   return {
-    cards: (d.data || []).map(c => {
-      const imgs = c.image_uris || c.card_faces?.[0]?.image_uris || {}
-      return {
-        id: c.id,
-        name: c.name,
-        number: c.collector_number || '',
-        set: c.set_name || '',
-        image: imgs.small || '',
-        price: num(c.prices?.usd) || num(c.prices?.usd_foil),
-        rarity: c.rarity || '',
-        game: 'mtg',
-        _raw: c,
-      }
-    }),
+    cards: (d.data || []).map(c => magicPrinting(c)),
     total: d.total_cards || 0,
   }
 }
@@ -105,7 +94,7 @@ async function searchLorcana(query) {
         number: c.collector_number || '',
         set: c.set?.name || c.set?.code || '',
         image: img.small || '',
-        price: num(c.prices?.usd) || num(c.prices?.usd_foil),
+        ...lorcastQuote(c),
         rarity: c.rarity || '',
         game: 'lorcana',
         _raw: c,
@@ -225,9 +214,13 @@ async function hydrateRiftboundPrices(matches) {
   const provider = getProvider('riftbound')
   await Promise.allSettled(setIds.map(async setId => {
     const priced = await provider.getSetCards(setId)
-    const byId = new Map(priced.map(c => [c.id, c.price]))
+    const byId = new Map(priced.map(c => [c.id, c]))
     for (const m of matches) {
-      if (m._raw?.set?.set_id === setId && byId.get(m.id) != null) m.price = byId.get(m.id)
+      const hit = byId.get(m.id)
+      if (m._raw?.set?.set_id !== setId || hit?.price == null) continue
+      if (m._raw.tcgplayer_id && String(m._raw.tcgplayer_id) !== hit.tcgplayerId) continue
+      Object.assign(m, { price: hit.price, priceVariant: hit.priceVariant,
+        priceStamp: hit.priceStamp, priceSource: hit.priceSource, tcgplayerId: hit.tcgplayerId })
     }
   }))
 }
@@ -322,9 +315,10 @@ export async function searchLorcanaBySet(name, setCode) {
           number: match.collector_number || '',
           set: match.set?.name || matchSet.name,
           image: img.small || '',
-          price: num(match.prices?.usd) || num(match.prices?.usd_foil),
+          ...lorcastQuote(match),
           rarity: match.rarity || '',
           game: 'lorcana',
+          setId: matchSet.code,
         }
       }
     }
@@ -387,34 +381,15 @@ async function searchSealed(query) {
 
 // ── Yu-Gi-Oh: YGOPRODeck ────────────────────────────────────────────────────
 async function searchYugioh(query) {
-  const url = `https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=${encodeURIComponent(query)}`
-  // some multi-word fname queries 400 — the hyphenated form succeeds
-  // ("blue eyes white dragon" → "blue-eyes-white-dragon")
-  const fetchYgo = () => fetchJson(url).catch(() => {
-    const alt = query.trim().replace(/\s+/g, '-')
-    if (alt === query.trim()) throw new Error('ygo_search_failed')
-    return fetchJson(`https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=${encodeURIComponent(alt)}`)
+  const term = query.trim().replace(/\b(blue|red)\s+eyes\b/gi, '$1-eyes')
+  const lookup = q => fetchJson('https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=' + encodeURIComponent(q))
+  const d = await lookup(term).catch(error => {
+    const alt = term === query.trim() ? term.replace(/\s+/g, '-') : query.trim()
+    if (alt === term || error.message !== 'http_400') throw error
+    return lookup(alt)
   })
-  const [d, priceMap] = await Promise.all([fetchYgo(), getYgoPriceMap()])
-  const arr = d.data || []
-  return {
-    cards: arr.map(c => {
-      const setInfo = c.card_sets?.[0] || {}
-      return {
-        id: `ygo-${c.id}`,
-        name: c.name,
-        number: setInfo.set_code || `${c.id}`,
-        set: setInfo.set_name || c.archetype || '',
-        image: c.card_images?.[0]?.image_url_small || '',
-        price: ygoPriceFor(priceMap, setInfo.set_name, setInfo.set_code, setInfo.set_rarity,
-          num(c.card_prices?.[0]?.tcgplayer_price) || num(c.card_prices?.[0]?.cardmarket_price)),
-        rarity: setInfo.set_rarity || '',
-        game: 'yugioh',
-        _raw: c,
-      }
-    }),
-    total: arr.length,
-  }
+  const cards = yugiohPrintings(d.data || [])
+  return { cards, total: cards.length }
 }
 
 // ── Card resolve (for deck price refresh) ─────────────────────────────────────
@@ -432,18 +407,7 @@ async function resolvePokemonCard(cardId) {
 async function resolveMtgCard(cardId) {
   const url = `https://api.scryfall.com/cards/${encodeURIComponent(cardId)}`
   const d = await fetchJson(url)
-  const imgs = d.image_uris || d.card_faces?.[0]?.image_uris || {}
-  return {
-    id: d.id,
-    name: d.name,
-    number: d.collector_number || '',
-    set: d.set_name || '',
-    image: imgs.small || '',
-    price: num(d.prices?.usd) || num(d.prices?.usd_foil),
-    rarity: d.rarity || '',
-    game: 'mtg',
-    _raw: d,
-  }
+  return magicPrinting(d)
 }
 
 async function resolveYugiohCard(cardId) {
@@ -473,11 +437,11 @@ async function resolveLorcanaCard(cardId) {
   const img = d.image_uris?.digital || {}
   return {
     id: d.id,
-    name: d.name,
+    name: d.version ? `${d.name} — ${d.version}` : d.name,
     number: d.collector_number || '',
     set: d.set?.name || d.set?.code || '',
     image: img.small || '',
-    price: num(d.prices?.usd) || num(d.prices?.usd_foil),
+    ...lorcastQuote(d),
     rarity: d.rarity || '',
     game: 'lorcana',
     _raw: d,
@@ -592,14 +556,16 @@ export function createMultiSearch({
         // price pass (Pokemon bulk data lands before prices) - the live API
         // returns results WITH prices, so prefer it in that window.
         const priced = cached.cards.filter(c => c.price != null).length
-        if (cached.cards.length > 0 && priced >= cached.cards.length * 0.3) return cached
+        // MTG's oracle preload and older YGO caches store just one printing
+        // per name. A cache hit cannot prove every reprint has been found.
+        if (k !== 'mtg' && k !== 'yugioh' && cached.cards.length > 0 && priced >= cached.cards.length * 0.3) return cached
       } catch { /* fall through to live */ }
     }
     // Offline (or live API down): unpriced local hits beat an empty page —
     // without this, on-device search returns "No cards found" whenever the
     // price pass hasn't finished before the connection dropped.
     if (!getOnline() && localHit?.cards.length) return localHit
-    return providerFns[k](query, page, pageSize).catch(() => (localHit?.cards.length ? localHit : { cards: [], total: 0 }))
+    return providerFns[k](query, page, pageSize).then(result => page === 1 && !result.cards?.length && localHit?.cards.length ? localHit : result).catch(() => (localHit?.cards.length ? localHit : { cards: [], total: 0 }))
   })
 
   const results = await Promise.all(searches)
@@ -622,8 +588,14 @@ export function createMultiSearch({
   const serverPagedCards = results.filter(r => r.serverPaged).flatMap(r => r.cards || [])
   const fullCards = results.filter(r => !r.serverPaged).flatMap(r => r.cards || []).sort(rank)
   const start = (page - 1) * pageSize
-  const paged = [...fullCards.slice(start, start + pageSize), ...serverPagedCards].sort(rank)
+  let paged = [...fullCards.slice(start, start + pageSize), ...serverPagedCards].sort(rank)
 
+  const ygo = paged.filter(c => c.game === 'yugioh')
+  if (ygo.length) {
+    const quotes = await quoteYgoMarkets(ygo)
+    const priced = new Map(ygo.map((card, i) => [card, quotes[i]]))
+    paged = paged.map(c => priced.get(c) || c)
+  }
   const op = paged.filter(c => c.game === 'one-piece')
   if (op.length) {
     const quotes = await quoteOpMarkets(op)

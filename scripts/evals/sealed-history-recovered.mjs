@@ -148,4 +148,48 @@ try {
   globalThis.fetch = nativeFetch
   globalThis.DecompressionStream = nativeGzip
 }
+// A fresh document can reuse only public, digest-verified files downloaded
+// by an earlier view. No dependence on the JS module's in-memory cache.
+const nativeCaches = globalThis.caches
+const responses = new Map()
+const storage = {
+  match: async url => responses.get(url)?.clone(),
+  put: async (url, response) => { responses.set(url, response.clone()) },
+  delete: async url => responses.delete(url),
+  keys: async () => [...responses.keys()].map(url => ({ url: 'https://rarebox.test' + url })),
+}
+const targetUrl = shardUrl(ns, idx)
+globalThis.caches = { open: async name => {
+  assert.equal(name, 'rarebox-runtime-v1')
+  return storage
+} }
+Date.now = () => day('2026-12-17')
+try {
+  let network = []
+  globalThis.fetch = async url => {
+    network.push(url)
+    return new Response(await readFile(path(url)))
+  }
+  const fresh = await import('../../src/services/sealedHistoryShards.js?cache-warm')
+  const expected = await fresh.fetchShardedSealedHistory(ref)
+  assert.deepEqual(network, [manifestUrl, targetUrl])
+  assert.equal(expected.at(-1).y, 129.27)
+  assert.deepEqual([...responses.keys()], [manifestUrl, targetUrl])
+  network = []
+  globalThis.fetch = async url => {
+    network.push(url)
+    throw new Error('No connection to public archive')
+  }
+  const reloaded = await import('../../src/services/sealedHistoryShards.js?cache-reload')
+  assert.deepEqual(await reloaded.fetchShardedSealedHistory(ref), expected)
+  assert.deepEqual(network, [manifestUrl], 'versioned shard comes from remembered public asset')
+  responses.set(targetUrl, new Response('Invalid remembered response'))
+  const invalid = await import('../../src/services/sealedHistoryShards.js?cache-validation')
+  assert.equal(await invalid.fetchShardedSealedHistory(ref), null)
+  assert.equal(responses.has(targetUrl), false, 'invalid remembered bytes are removed')
+} finally {
+  globalThis.caches = nativeCaches
+  globalThis.fetch = nativeFetch
+  Date.now = nativeClock
+}
 console.log('Recovered sealed history: verified compressed slices, 126 dated inputs, exact identity, continuous real 30D, whole-file fallback, and dated latest.')

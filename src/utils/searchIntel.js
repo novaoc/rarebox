@@ -20,12 +20,18 @@
 
 import { multiSearch } from '../services/tcg/multiSearch'
 import { searchSealed } from '../services/sealedIndex'
-import { searchJapanese } from '../services/jpSearch'
+import { explicitlySealedSearch } from './sealedSearchQuery.js'
+import { searchJapanese, indexedJapaneseSets } from '../services/jpSearch'
+import { printedKey, printedSets } from '../services/tcg/printedCatalog.js'
 import { searchEnExtras } from '../services/enExtras'
 import { getSets as getPokemonSets, getJapaneseSets, JP_EN_NAMES, getMarketPrice } from '../services/pokemonApi'
-import { searchEnglishCatalog } from '../services/englishPokemonCatalog.js'
+import { searchEnglishCatalog, indexedEnglishSets } from '../services/englishPokemonCatalog.js'
 import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from '../services/tcg/enPrices'
 import { getProvider } from '../services/tcg/providers'
+import { findNamedOpPrintings, opIntent, searchOpPrintings } from '../services/tcg/onePieceSearch.js'
+import { findMagicPrinting, findYgoSetPrintings } from '../services/tcg/providers.js'
+import { scopeCardQuery, splitPrintingCode } from '../services/tcg/printingSearch.js'
+import { tokenMatch } from './search.js'
 
 const LANG_JA = /^(jp|jpn|jap|japanese)$/i
 const LANG_EN = /^(en|eng|english)$/i
@@ -56,22 +62,42 @@ async function buildCodeIndex() {
   _partialIndex = index
   const names = new Map()
   index.NAMES = names // piggyback — both built together, cached together
+  // A blocked live set API must not turn an exact code into a fuzzy name.
+  for (const [game, labels] of Object.entries(printedSets)) {
+    for (const [setId, name] of Object.entries(labels)) {
+      const set = { game, setId, name, lang: null, total: 0 }
+      addCode(index, setId, set)
+      addName(names, name, set)
+    }
+  }
+  // Build from the same local identities used by search, not exclusively
+  // from remote lists that may arrive after the first query (or never).
+  const pokemonSets = new Map()
+  const indexPokemon = (lang, sets) => {
+    for (const s of sets || []) {
+      const key = lang + ':' + s.id
+      let e = pokemonSets.get(key)
+      if (!e) {
+        e = { game: 'pokemon', lang, setId: s.id, name: s.id, total: 0 }
+        pokemonSets.set(key, e)
+        addCode(index, s.id, e)
+      }
+      if (s.ptcgoCode) addCode(index, s.ptcgoCode, e)
+      e.total = Math.max(e.total, s.total || s.printedTotal || 0)
+      const label = (lang === 'ja' && JP_EN_NAMES[s.id]) || s.name
+      if (!label || label === s.id || label === e.name) continue
+      e.name = label
+      addName(names, label, e)
+      if (lang === 'ja' && s.id.toLowerCase() === 'sv8a') {
+        for (const alias of ['Terastal Festival', 'Terastal Fest', 'Terastal Fest ex']) addName(names, alias, e)
+      }
+    }
+  }
   const jobs = [
-    getPokemonSets().then((sets) => {
-      for (const s of sets || []) {
-        const e = { game: 'pokemon', lang: 'en', setId: s.id, name: s.name, total: s.total || s.printedTotal || 0 }
-        addCode(index, s.id, e)
-        addCode(index, s.ptcgoCode, e)
-        addName(names, s.name, e)
-      }
-    }),
-    getJapaneseSets().then((sets) => {
-      for (const s of sets || []) {
-        const e = { game: 'pokemon', lang: 'ja', setId: s.id, name: JP_EN_NAMES[s.id] || s.name || s.id, total: s.total || 0 }
-        addCode(index, s.id, e)
-        addName(names, JP_EN_NAMES[s.id] || '', e)
-      }
-    }),
+    getPokemonSets().then(sets => indexPokemon('en', sets)),
+    getJapaneseSets().then(sets => indexPokemon('ja', sets)),
+    indexedEnglishSets().then(sets => indexPokemon('en', sets)),
+    indexedJapaneseSets().then(sets => indexPokemon('ja', sets)),
     ...['mtg', 'yugioh', 'lorcana', 'one-piece', 'riftbound'].map(g =>
       getProvider(g)?.getSets().then((sets) => {
         for (const s of sets || []) {
@@ -193,6 +219,7 @@ export async function parseQuery(q) {
   const tokens = String(q || '').trim().split(/\s+/)
   let lang = null
   let number = null
+  let printingCode = null
   let rarity = null
   const sets = []
   const soft = [] // code-shaped tokens that resolved to nothing — dropped from clean text
@@ -222,6 +249,13 @@ export async function parseQuery(q) {
   for (let i = 0; i < tokens.length; i++) {
     if (consumed.has(i)) continue
     const t = tokens[i]
+    const compound = !number && splitPrintingCode(index, t)
+    if (compound) {
+      sets.push(...compound.sets)
+      number = compound.number
+      printingCode = compound.code
+      continue
+    }
     if (LANG_JA.test(t)) { lang = 'ja'; continue }
     if (LANG_EN.test(t)) { lang = 'en'; continue }
     const tl = t.toLowerCase()
@@ -288,7 +322,8 @@ export async function parseQuery(q) {
   const suggestion = uncertain && lang !== 'ja'
     ? tokens.map(t => t === uncertain ? 'SV0' + t.slice(-1) : t).join(' ')
     : null
-  return { clean: rest.join(' '), lang, sets: dedupeSets(setsFinal), number, rarity, soft, understood, suggestion }
+  const conflictingLanguage = sets.length > 0 && !setsFinal.length
+  return { clean: rest.join(' '), lang, conflictingLanguage, printingCode, sets: dedupeSets(setsFinal), number, rarity, soft, understood, suggestion }
 }
 
 function dedupeSets(sets) {
@@ -370,25 +405,14 @@ function softFilter(items, pred) {
 
 function matchesSets(result, sets) {
   if (!sets.length) return true
-  // YGO search rows carry only the FIRST printing; a card printed in the
-  // requested set later must still match — and display THAT printing
-  if (result.game === 'yugioh' && result._raw?.card_sets?.length) {
-    for (const s of sets) {
-      if (s.game !== 'yugioh') continue
-      const sid = norm(s.setId)
-      const sname = norm(s.name)
-      const hit = result._raw.card_sets.find((cs) => {
-        const csn = norm(cs.set_name)
-        const code = norm(String(cs.set_code || '').split('-')[0])
-        return csn === sname || csn.includes(sname) || sname.includes(csn) || (code && sid.startsWith(code))
-      })
-      if (hit) {
-        result.set = hit.set_name || result.set
-        result.number = hit.set_code || result.number
-        result.rarity = hit.set_rarity || result.rarity
-        return true
-      }
-    }
+  if (result.setId && (result.game === 'lorcana' || result.game === 'riftbound')) {
+    return sets.some(s => s.game === result.game && norm(s.setId) === norm(result.setId))
+  }
+  if (!result.sealed && (result.game === 'yugioh' || result.game === 'mtg')) {
+    // A set label must never be applied to another printing's price.
+    return sets.some(s => s.game === result.game && (result.game === 'mtg' && result.setId
+      ? norm(result.setId) === norm(s.setId)
+      : !!result.set && norm(result.set) === norm(s.name)))
   }
   const rs = norm(result.set)
   const rid = norm(String(result.id || '').split('-')[0])
@@ -449,22 +473,67 @@ const _memo = new Map()
 const MEMO_TTL = 5 * 60_000
 const MEMO_MAX = 40
 
-export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, providers = null, confirmCodes = false } = {}) {
-  const provSet = providers?.length ? new Set(providers) : null
+export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, providers = null, confirmCodes = false, sealedOnly = null } = {}) {
+  let provSet = providers?.length ? new Set(providers) : null
+  const sealedIntent = sealedOnly ?? explicitlySealedSearch(q)
   // Case is significant for filters such as IR vs ir.
-  const memoKey = `v3|${confirmCodes}|${q.trim()}|${pageSize}|${sealedLimit}|${providers ? [...providers].sort().join(',') : ''}`
+  const memoKey = `v4|${sealedIntent}|${confirmCodes}|${q.trim()}|${pageSize}|${sealedLimit}|${providers ? [...providers].sort().join(',') : ''}`
   const hit = _memo.get(memoKey)
   if (hit && Date.now() - hit.ts < MEMO_TTL) return hit.result
+  // Product search uses the live catalogue index as written. Card parsing can
+  // swallow product words or pick a different game for ambiguous set names.
+  const sealedOptions = { games: providers?.length ? providers : undefined, limit: sealedLimit }
+  if (sealedIntent) {
+    const direct = await searchSealed(q, { ...sealedOptions, throwIfUnavailable: true })
+    if (direct.length) return { cards: [], sealed: direct, total: direct.length, understood: [] }
+  }
   // community slang: "moonbreon" → the canonical query, resolved by the
   // normal brain (set codes + numbers give an exact top hit)
+  const scope = scopeCardQuery(q)
+  // RiftCodex identifies signatures with a star (e.g. OGN-303*-298).
+  // Don't interpret stars in unrelated games or arbitrary card names.
+  if ((!scope.game || scope.game === 'riftbound') &&
+      (scope.game || scope.text.split(/[\s-]+/).some(t => Object.hasOwn(printedSets.riftbound, t.toUpperCase())))) {
+    const starred = scope.text.replace(/(^|[\s-])(#?\d{1,3})[★*](?:[/-]\d{1,3})?(?=\s|$)/i, '$1$2 Signature')
+    if (starred !== scope.text) Object.assign(scope, { game: 'riftbound', text: starred })
+  }
   let nick = null
   try {
     const { resolveNickname } = await import('./nicknames.js')
-    nick = resolveNickname(q)
+    nick = resolveNickname(scope.text)
   } catch { /* optional */ }
-  const parsed = await parseQuery(nick ? nick.q : q)
+  const requestedGame = scope.game || nick?.game
+  if (requestedGame && ((provSet && !provSet.has(requestedGame)) || (nick?.game && nick.game !== requestedGame))) {
+    return { cards: [], sealed: [], total: 0, understood: [] }
+  }
+  if (requestedGame) provSet = new Set([requestedGame])
+  // Lorcana sets are numeric. Only consume a leading set number when
+  // the game is explicit and a separate collector number follows it.
+  const lorcanaSet = requestedGame === 'lorcana' && /^(?:set\s*)?(\d{1,2})[\s-]+#?(\d{1,3})(?:\s|$)/i.exec(scope.text)
+  const parseText = lorcanaSet ? scope.text.replace(lorcanaSet[0], '#' + lorcanaSet[2] + ' ') : scope.text
+  const parsed = await parseQuery(nick ? nick.q : parseText)
+  if (lorcanaSet) {
+    const setId = String(Number(lorcanaSet[1]))
+    const name = printedSets.lorcana[setId]
+    if (!name) return { cards: [], sealed: [], total: 0, understood: [] }
+    parsed.sets = [{ game: 'lorcana', setId, name, lang: null }]
+    parsed.understood.push(name)
+  }
+  if (scope.game) parsed.understood.unshift('Game: ' + scope.game)
+  if (requestedGame && parsed.sets.length) {
+    parsed.sets = parsed.sets.filter(s => s.game === requestedGame)
+    if (!parsed.sets.length) return { cards: [], sealed: [], total: 0, understood: parsed.understood }
+  }
+  if (parsed.conflictingLanguage) {
+    return { cards: [], sealed: [], total: 0, understood: parsed.understood }
+  }
   if (confirmCodes && parsed.suggestion) {
     return { cards: [], sealed: [], total: 0, understood: [], suggestion: parsed.suggestion }
+  }
+  // A code-only query can arrive before the metadata lists or with a
+  // typo. Don't accidentally turn it into an empty Japanese card query.
+  if (!parsed.clean && !parsed.sets.length && parsed.soft.some(token => /^(?:me|sv|swsh|sb)-?\d/i.test(token))) {
+    return { cards: [], sealed: [], total: 0, understood: parsed.understood }
   }
   if (nick?.printingId && !parsed.sets.length) {
     // Keep exact nicknames useful on cold starts before the set list loads.
@@ -477,6 +546,26 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
   const text = parsed.clean || (parsed.understood.length ? '' : q.trim())
   const jaSets = parsed.sets.filter(s => s.lang === 'ja').map(s => s.setId)
   const wantJa = parsed.lang === 'ja' || (jaSets.length > 0 && parsed.sets.every(s => s.lang === 'ja'))
+  const sealedQuery = [text, parsed.sets[0]?.name].filter(Boolean).join(' ') || ''
+  if (sealedIntent) {
+    const fallbackQuery = [parsed.lang === 'ja' ? 'JP' : parsed.lang === 'en' ? 'EN' : '', sealedQuery].filter(Boolean).join(' ')
+    const sealed = !parsed.number && !parsed.printingCode && parsed.sets.length && fallbackQuery !== q.trim()
+      ? await searchSealed(fallbackQuery, sealedOptions) : []
+    return { cards: [], sealed, total: sealed.length, understood: parsed.understood }
+  }
+
+
+  // One Piece set and variant filters need the full catalogue, before
+  // cross-game paging and the fallback to similarly named printings.
+  if (!provSet || provSet.has('one-piece')) {
+    const intent = opIntent(nick?.q || q, provSet?.size === 1)
+    if (intent) {
+      const cards = await searchOpPrintings(intent, pageSize)
+      return { cards, sealed: [], total: cards.length,
+        understood: [...new Set([...(nick ? [parsed.understood[0]] : []), 'One Piece',
+          intent.jp ? 'Japanese only' : 'English', intent.set, intent.variant].filter(Boolean))] }
+    }
+  }
 
   // Filters narrow AFTER fetching — fetch wider so truncation can't starve
   // the filter ("luffy eb02 manga": the Manga row must reach the filter)
@@ -497,6 +586,27 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
   }
 
   const jobs = []
+
+  // Don't make one provider's outage contagious: an unrelated fuzzy
+  // name match should not prevent the local index from supplying hits.
+  const indexedGame = g => g === 'riftbound' || g === 'lorcana'
+  if (!wantJa && !nick && (!provSet || [...provSet].some(indexedGame)) &&
+      (!parsed.sets.length || parsed.sets.some(s => indexedGame(s.game)))) {
+    jobs.push(leg(import('../services/nameSearch.js').then(async ({ findIndexedPrintings }) => ({
+      kind: 'indexed',
+      cards: await findIndexedPrintings(parsed.clean, {
+        providers: provSet, sets: parsed.sets, number: parsed.number, limit: fetchSize,
+      }, getProvider),
+    })).catch(() => ({ kind: 'indexed', cards: [] })), { kind: 'indexed', cards: [] }))
+  }
+
+  // Exact One Piece names stay discoverable even if a faster game returns
+  // a fuzzy match and the external One Piece service is unavailable.
+  if (!wantJa && !nick && (!provSet || provSet.has('one-piece')) && !hasFilters && parsed.clean) {
+    jobs.push(leg(findNamedOpPrintings(parsed.clean, fetchSize)
+      .then(cards => ({ kind: 'op-names', cards })).catch(() => ({ kind: 'op-names', cards: [] })),
+    { kind: 'op-names', cards: [] }))
+  }
 
   const enPkmSets = parsed.sets.filter(s => s.game === 'pokemon' && s.lang === 'en')
   const pokemonOk = !provSet || provSet.has('pokemon')
@@ -539,18 +649,45 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
 
   // Bare set browse ("OP05" with no card name): pull the set's own cards
   const browseSets = parsed.sets.filter(s => s.game !== 'pokemon' && (!provSet || provSet.has(s.game)))
-  if (!text && !wantJa && browseSets.length) {
-    for (const s of browseSets.slice(0, 2)) {
+  const exactSets = browseSets.filter(s => s.game === 'mtg' || s.game === 'yugioh')
+  const printOnly = exactSets.length > 0 && parsed.sets.every(s => s.game === 'mtg' || s.game === 'yugioh')
+  if (!wantJa && (!text || exactSets.length)) {
+    for (const s of (text ? exactSets : browseSets).slice(0, 3)) {
       jobs.push(leg((async () => {
         const { getProvider } = await import('../services/tcg/providers.js')
-        const all = await getProvider(s.game)?.getSetCards(s.setId) || []
-        return { kind: 'cards', cards: all.slice(0, fetchSize).map(c => ({ ...c, set: s.name, setId: s.setId, game: s.game })) }
+        const finishToken = s.game === 'mtg' && parsed.number && /\b(nonfoil|foil|etched)\b/i.exec(text)
+        const finish = finishToken ? finishToken[1].toLowerCase().replace('nonfoil', 'normal') : null
+        // Rarity belongs to the printing, not the card name. Match the full
+        // label exactly: ordinary Secret Rare is not Quarter Century Secret Rare.
+        const ygoLabel = s.game === 'yugioh' && /\b(?:(?:quarter century|prismatic|platinum|gold) secret|starlight|secret|ultra|super|ghost|ultimate|collector['’]s|gold|parallel|starfoil|mosaic) rare\b/i.exec(text)
+        // A collector may drop “Rare” after an exact number. Don't strip
+        // words from titles such as Starlight Road on an ordinary name search.
+        const shortLabel = s.game === 'yugioh' && !ygoLabel && parsed.number &&
+          /\d\s+(starlight|secret|ultra|super|ghost|ultimate|collector['’]s)\s*$/i.exec(q)
+        const rarityName = ygoLabel ? ygoLabel[0] : shortLabel ? shortLabel[1] + ' rare' : null
+        const label = finishToken || ygoLabel
+        const title = shortLabel ? text.slice(0, -shortLabel[1].length).trim() :
+          label ? text.replace(label[0], '').trim() : text
+        // Once exact set/number/rarity tokens have been removed, a name
+        // like BEWD can stand alone. Apply only aliases for this same game.
+        const alias = title && (await import('./nicknames.js')).resolveNickname(title)
+        const name = alias?.game === s.game ? alias.q : title
+        const all = s.game === 'mtg' && parsed.number ? await findMagicPrinting(s.setId, parsed.number, finish)
+          : s.game === 'yugioh' ? await findYgoSetPrintings(s.name)
+            : await getProvider(s.game)?.getSetCards(s.setId) || []
+        // Filter before pagination, including exact numbers on later pages.
+        const matches = all.filter(c => (!name || tokenMatch(name, c.name)) &&
+          (!rarityName || norm(c.rarity) === norm(rarityName)) &&
+          (!parsed.number || matchesNumber(c, parsed.number)) &&
+          (!parsed.printingCode || s.game !== 'yugioh' || c.number.toUpperCase() === parsed.printingCode) &&
+          (!parsed.rarity || matchesRarity(c, parsed.rarity)))
+        return { kind: 'cards', cards: matches.slice(0, fetchSize).map(c => ({ ...c, set: s.name, setId: s.setId, game: s.game })) }
       })().catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
     }
   }
 
   // Everything else — skipped entirely when the seller said "JP"
-  if (!wantJa && (text || !jobs.length)) {
+  if (!wantJa && !printOnly && (text || !jobs.length)) {
     let games = [...new Set(parsed.sets.filter(s => s.lang !== 'ja').map(s => s.game))]
     if (provSet) games = games.length ? games.filter(g => provSet.has(g)) : [...provSet]
     if (provSet && !games.length) games = [...provSet]
@@ -562,8 +699,9 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
   // joins the query: a bare "OP05" searches its set's boxes, and
   // "surging sparks etb" can't get drowned by newer sets' ETBs in the
   // recency-sorted index.
-  const sealedQuery = [text, parsed.sets[0]?.name].filter(Boolean).join(' ') || ''
-  jobs.push(leg(searchSealed(sealedQuery, { limit: sealedFetch })
+  jobs.push(leg(searchSealed(q, { ...sealedOptions, limit: sealedFetch })
+    .then(items => items.length || !parsed.sets.length ? items
+      : searchSealed(sealedQuery, { ...sealedOptions, limit: sealedFetch }))
     .then(items => ({ kind: 'sealed', items: items || [] })).catch(() => ({ kind: 'sealed', items: [] })), { kind: 'sealed', items: [] }))
 
   let results = await Promise.all(jobs)
@@ -573,8 +711,10 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
   // plain (non-JP) query it can mask a slow EN leg: cards.length > 0 from JP
   // alone would skip the slow-leg wait and drop the English results the user
   // actually came for. Gate the retry on the leg that's actually pending.
+  const indexed = () => results.find(r => r.kind === 'indexed')?.cards || []
+  const opNames = () => results.find(r => r.kind === 'op-names')?.cards || []
   const fastPassEmpty = wantJa ? !cards.length : cards.filter(c => !c.jp).length === 0
-  if (fastPassEmpty && rawJobs.length) {
+  if (fastPassEmpty && !indexed().length && !opNames().length && rawJobs.length) {
     // empty fast pass — wait out the slow legs before giving up
     results = await Promise.race([
       Promise.all(rawJobs),
@@ -583,7 +723,20 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
     cards = results.filter(r => r.kind === 'cards').flatMap(r => r.cards)
     sealed = results.find(r => r.kind === 'sealed')?.items || sealed
   }
-  if (!cards.length && text && !wantJa) {
+  if (indexed().length) {
+    const rich = new Set(cards.filter(c => indexedGame(c.game)).map(printedKey))
+    cards.push(...indexed().filter(c => !rich.has(printedKey(c))))
+  }
+  if (opNames().length) {
+    const opKey = card => card.game === 'one-piece' ? [card.game, card.setId, card.id].join(':') : ''
+    const rich = new Map(cards.filter(c => c.game === 'one-piece').map(c => [opKey(c), c]))
+    const localKeys = new Set(opNames().map(opKey))
+    cards = [...cards.filter(c => !localKeys.has(opKey(c))), ...opNames().map(c => {
+      const live = rich.get(opKey(c))
+      return live ? { ...live, price: c.price, priceStamp: c.priceStamp, priceSource: c.priceSource } : c
+    })]
+  }
+  if (!cards.length && text && !wantJa && !printOnly) {
     // LAST RESORT — typo rescue: fuzzy over the names-only index (live
     // APIs can't fuzz) + Scryfall's server-side fuzzy for MTG
     try {
@@ -601,31 +754,66 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
   if (parsed.sets.length) {
     // SOFT set filter: an empty set∩name intersection falls back to the
     // name matches instead of stranding the user with nothing
-    cards = parsed.clean ? softFilter(cards, c => matchesSets(c, parsed.sets)) : cards.filter(c => matchesSets(c, parsed.sets))
+    cards = parsed.clean && !printOnly ? softFilter(cards, c => matchesSets(c, parsed.sets)) : cards.filter(c => matchesSets(c, parsed.sets))
     sealed = softFilter(sealed, c => matchesSets(c, parsed.sets))
+  }
+  // Broad search can be fuzzy. A selected set and number are strict.
+  const localSets = parsed.sets.filter(s => indexedGame(s.game))
+  if (parsed.number) cards = cards.filter(c => !indexedGame(c.game) || matchesNumber(c, parsed.number))
+  if (localSets.length) {
+    cards = cards.filter(c => {
+      if (!indexedGame(c.game)) return parsed.sets.some(s => s.game === c.game)
+      const setId = c.setId || c._raw?.set?.set_id || c._raw?.set?.code
+      return localSets.some(s => s.game === c.game && (setId ? setId === s.setId : c.set === s.name))
+    })
   }
   // targeted + generic legs can both return the same card
   const seen = new Set()
   cards = cards.filter((c) => {
-    const k = `${c.game}:${c.id}`
+    const k = c.game === 'yugioh' ? [c.game, c.id, c.set, c.number, c.rarity].join(':')
+      : c.game === 'one-piece' ? [c.game, c.setId, c.id].join(':') : `${c.game}:${c.id}`
     if (seen.has(k)) return false
     seen.add(k)
     return true
   })
   // Number/rarity understanding narrows SOFTLY — a filter that strands the
   // user with zero results yields to the unfiltered list.
-  if (parsed.number) cards = softFilter(cards, c => matchesNumber(c, parsed.number))
+  if (parsed.number) cards = printOnly || parsed.printingCode
+    ? cards.filter(c => matchesNumber(c, parsed.number) &&
+      (!parsed.printingCode || c.game !== 'yugioh' || c.number.toUpperCase() === parsed.printingCode))
+    : softFilter(cards, c => matchesNumber(c, parsed.number))
   if (parsed.rarity) cards = softFilter(cards, c => matchesRarity(c, parsed.rarity))
-  if (parsed.lang === 'ja') sealed = sealed.filter(s => /japan|jp\b/i.test(`${s.set} ${s.name}`))
+  if (parsed.lang === 'ja') sealed = sealed.filter(s => s._lang === 'ja')
+  if (parsed.lang === 'en') sealed = sealed.filter(s => s._lang !== 'ja')
 
   // exact name hits above fuzzy-assisted ones; JP printings politely after
   // their EN twins on plain queries (still above EN fuzzy noise) — unless
   // the user ASKED for Japanese, which makes them first-class
   if (parsed.clean) {
-    const toks = parsed.clean.toLowerCase().split(/\s+/).filter(Boolean)
-    const exact = (c) => { const n = (c.name || '').toLowerCase(); return toks.every(t => n.includes(t)) ? 0 : 1 }
+    const tokens = value => String(value || '').normalize('NFKD').toLowerCase()
+      .replace(/[\u0300-\u036f'’]/g, '').match(/[\p{L}\p{N}]+/gu) || []
+    const toks = tokens(parsed.clean)
+    const exact = c => {
+      if (!toks.length) return 0
+      const words = tokens(c.name)
+      if (toks.every(t => words.includes(t))) return 0
+      return toks.every(t => words.some(word => word.includes(t))) ? 1 : 2
+    }
     const jpAfter = (c) => (c.jp && !wantJa ? 1 : 0)
     cards = cards.map((c, i) => [exact(c), jpAfter(c), i, c]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(x => x[3])
+  }
+  // Soft filters can rescue free text, but an explicit Pokémon set and
+  // collector number are identity constraints, not suggestions. Never
+  // price a neighbouring printing under a different set or JP/EN label.
+  const pokemonSets = parsed.sets.filter(s => s.game === 'pokemon')
+  if (pokemonSets.length || parsed.number) {
+    cards = cards.filter(c => {
+      if (c.game !== 'pokemon') return !pokemonSets.length || parsed.sets.some(s => s.game === c.game)
+      const lang = c.jp || c._lang === 'ja' || c._raw?._lang === 'ja' ? 'ja' : 'en'
+      const sid = c.setId || c._raw?.set?.id || String(c.id || '').split('-')[0]
+      return (!pokemonSets.length || pokemonSets.some(s => lang === s.lang && norm(s.setId) === norm(sid)))
+        && (!parsed.number || stripZeros(String(c.number || '')) === stripZeros(parsed.number))
+    })
   }
   // Never display a neighbouring printing or an unrelated box under the
   // exact nickname when a provider failed or returned incomplete matches.
@@ -634,7 +822,8 @@ export async function smartSearch(q, { pageSize = 24, sealedLimit = 12, provider
     sealed = []
   }
   cards = cards.slice(0, Math.max(pageSize, 30))
-  sealed = sealed.slice(0, sealedLimit)
+  // An unavailable exact card must not redirect to a similarly named box.
+  sealed = parsed.number || parsed.printingCode ? [] : sealed.slice(0, sealedLimit)
 
   const total = Math.max(cards.length, ...results.filter(r => r.kind === 'cards').map(r => r.total || 0))
   const result = { cards, sealed, understood: parsed.understood, total, suggestion: parsed.suggestion }

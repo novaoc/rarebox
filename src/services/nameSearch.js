@@ -9,14 +9,16 @@
 // This is a LAST-RESORT lane: smartSearch only calls it when everything
 // else returned zero cards.
 
+import { magicPrinting } from './tcg/printingSearch.js'
 import { tokenMatch } from '../utils/search.js'
 import { getMarketPrice } from './pokemonApi.js'
+import { localPrintings, printedKey } from './tcg/printedCatalog.js'
 import { englishCardById } from './englishPokemonCatalog.js'
 
 let _index = null
 let _loading = null
 
-async function loadIndex() {
+export async function loadIndex() {
   if (_index) return _index
   if (_loading) return _loading
   _loading = (async () => {
@@ -25,12 +27,41 @@ async function loadIndex() {
       if (!res.ok) throw new Error(`http_${res.status}`)
       _index = (await res.json()).cards || []
     } catch {
-      _index = []
+      _index = null
       _loading = null // retry on next call
     }
-    return _index
+    return _index || []
   })()
   return _loading
+}
+
+// Run independently of search results in other games. For example, the
+// Pokémon typo match “Elesa” must never suppress Lorcana's exact “Elsa”.
+// A fallback name knows only its set and printing, not its market quote.
+export async function findIndexedPrintings(text, opts, getProvider) {
+  const candidates = localPrintings(await loadIndex(), text, opts)
+  if (!candidates.length) return []
+  const targets = new Map()
+  for (const row of candidates) {
+    if (row.game !== 'riftbound' || targets.size >= 3) continue
+    targets.set(row.setId, row.game)
+  }
+  // Derive prices only from actual RiftCodex rows with exact product ids.
+  // A slow/offline source leaves the shipped names available immediately.
+  const matches = new Map()
+  await Promise.race([
+    Promise.allSettled([...targets].map(async ([setId, game]) => {
+      const rows = await getProvider(game).getSetCards(setId)
+      for (const row of rows) {
+        const item = { ...row, game, setId }
+        const key = printedKey(item)
+        if (!matches.has(key)) matches.set(key, [])
+        matches.get(key).push(item)
+      }
+    })),
+    new Promise(resolve => setTimeout(resolve, 1700)),
+  ])
+  return candidates.flatMap(c => matches.get(printedKey(c)) || [c])
 }
 
 /** Fuzzy name rescue across the index. Results carry identity but no
@@ -41,6 +72,7 @@ export async function rescueByName(query, { limit = 12 } = {}) {
   const idx = await loadIndex()
   const out = []
   for (const [game, setId, number, name, id] of idx) {
+    if (game === 'riftbound' || game === 'lorcana') continue // independent, printing-aware lane above
     if (!tokenMatch(q, name)) continue
     out.push({
       id: game === 'pokemon' ? id || `${setId}-${number}` : `${game}:${setId}:${number}`,
@@ -95,18 +127,6 @@ export async function rescueMtg(query) {
     if (!res.ok) return []
     const c = await res.json()
     if (!c?.name) return []
-    const imgs = c.image_uris || c.card_faces?.[0]?.image_uris || {}
-    const num = (v) => { const n = parseFloat(String(v || '')); return Number.isFinite(n) && n >= 0 ? n : null }
-    return [{
-      id: c.id,
-      name: c.name,
-      number: c.collector_number || '',
-      set: c.set_name || '',
-      image: imgs.small || '',
-      price: num(c.prices?.usd) || num(c.prices?.usd_foil),
-      rarity: c.rarity || '',
-      game: 'mtg',
-      rescued: true,
-    }]
+    return [{ ...magicPrinting(c), rescued: true }]
   } catch { return [] }
 }
