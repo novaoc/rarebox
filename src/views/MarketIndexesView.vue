@@ -160,7 +160,7 @@
             <summary><span>Calculation and coverage</span></summary>
             <p>{{ selected.methodNote || data.methodology?.formula }}</p>
             <p id="index-coverage-rule">{{ coverageNote }}</p>
-            <p v-if="selected.missingWeeks?.length">{{ selected.missingWeeks.length }} {{ selected.missingWeeks.length === 1 ? 'period fell' : 'periods fell' }} below coverage in the full history.</p>
+            <p v-if="missingPeriods">{{ missingPeriods }} {{ missingPeriods === 1 ? 'period fell' : 'periods fell' }} below coverage in the displayed history. Missing observations are not estimates.</p>
             <p>{{ selected.limitationsNote || 'Sparse quote history and the choice of sampled products can affect results. An index change is not a portfolio return.' }}</p>
           </details>
           <p v-if="archive.revision" id="index-source" class="market-graph-caption">Source revision {{ archive.revision.slice(0, 12) }}</p>
@@ -225,6 +225,7 @@ const filtered = computed(() => {
 const chartLabel = computed(() => selected.value?.displayName + ' index from ' + level(shown.value[0]?.value) + ' on ' + date(shown.value[0]?.date)
   + ' to ' + level(shown.value.at(-1)?.value) + ' on ' + date(shown.value.at(-1)?.date) + '. ' + shown.value.length + ' recorded observations.'
   + (chart.value.gaps.length ? ' The line bridges periods with no published value.' : ''))
+const missingPeriods = computed(() => selected.value?.missingPeriods ?? selected.value?.missingWeeks?.length ?? 0)
 const coverageNote = computed(() => {
   const s = selected.value
   if (!s) return ''

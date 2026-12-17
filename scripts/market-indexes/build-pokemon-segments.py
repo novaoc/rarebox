@@ -76,7 +76,7 @@ def balance(candidates, group_limit):
     return selected
 
 
-def history_before_base(basket, base, minimum, interval):
+def history_before_base(basket, base, minimum, interval, aggregate):
     """Back-chain earlier comparisons without changing the published base-100 path."""
     earliest = min(day for _, dates in basket for day in dates)
     previous, level = base, 100
@@ -86,7 +86,7 @@ def history_before_base(basket, base, minimum, interval):
         if len(pairs) < minimum:
             omitted.append([daystr(at), len(pairs)])
             continue
-        level /= math.exp(statistics.median(math.log(now[1] / older[1]) for older, now in pairs))
+        level /= math.exp(aggregate(math.log(now[1] / older[1]) for older, now in pairs))
         link_coverage[previous] = len(pairs)
         prefix.append([daystr(at), round(level, 4), sum(at in v for _, v in basket)])
         previous = at
@@ -118,7 +118,7 @@ def index(identifier, title, basket, base, source, scope, groups_label, interval
         observation_ranges[daystr(at)] = [daystr(min(now[0] for _, now in matching)), observed_last]
         previous = at
     if include_earlier:
-        earlier, missing_earlier, base_coverage = history_before_base(basket, base, minimum, interval)
+        earlier, missing_earlier, base_coverage = history_before_base(basket, base, minimum, interval, aggregate)
         if earlier and points and points[0][0] == daystr(base):
             points[0][2] = base_coverage
             points = earlier + points
@@ -222,6 +222,7 @@ def sealed(namespace, recovery=None):
     original = read(ROOT / f'public/sealed-history/{namespace}.json')
     if original['lang'] != language:
         raise ValueError(f'Original language mismatch for {namespace}')
+    seed_catalog_days = set(original['days'])
     hist = by_sku(original)
     recovered = recovery / f'{namespace}.json' if recovery else None
     if recovered and recovered.exists():
@@ -229,7 +230,9 @@ def sealed(namespace, recovery=None):
         if extra.get('lang') != language or extra.get('game') != original.get('game'):
             raise ValueError(f'Recovery identity mismatch for {namespace}')
         for pid, dates in by_sku(extra).items():
-            hist.setdefault(pid, {}).update(dates)
+            observations = hist.setdefault(pid, {})
+            for day, price in dates.items():
+                observations.setdefault(day, price)
     catalog_namespace = namespace if namespace != 'one-piece-jp' else 'one-piece'
     catalog = read(ROOT / f'public/sealed-index/{catalog_namespace}.json')
     candidates = {}
@@ -255,7 +258,7 @@ def sealed(namespace, recovery=None):
     group = {}
     # Choose the earliest anchor with a defensible basket; do not require that
     # today's catalog had a quote on a hand-picked recent date.
-    for at in sorted({at for _, history in candidates.values() for at in history}):
+    for at in sorted(seed_catalog_days):
         groups = collections.defaultdict(list)
         for item, history in candidates.values():
             if at in history and history[at][1] >= 10:
@@ -279,13 +282,14 @@ def sealed(namespace, recovery=None):
                 'unavailableReason': f'Only {len(candidates)} exact priced products are available. Too narrow for a market benchmark.'}
     basket = [pair for label in sorted(group) for pair in group[label]]
     try:
-        game = index(identifier, title, basket, base, source, scope, 'product formats', interval=1, min_basket=min_basket, min_periods=4, aggregate=statistics.fmean)
+        game = index(identifier, title, basket, base, source, scope, 'product formats', interval=1, include_earlier=True, min_basket=min_basket, min_periods=4, aggregate=statistics.fmean)
     except ValueError as err:
         game = {'id': identifier, 'name': title, 'kind': 'sealed', 'language': language, 'sourceNote': source,
                 'scopeNote': scope, 'basketSize': len(basket), 'points': [], 'missingWeeks': [], 'basket': [a for a,_ in basket],
                 'unavailableReason': str(err)}
     # A daily bucket's date is already its actual observed date. Avoid sending the same date three times.
     game.pop('observationRanges', None)
+    game['missingPeriods'] = len(game.pop('missingWeeks', []))
     game.update(kind='sealed', language=language, sourceArchive=archive_link, sourceNamespace=namespace, methodNote=method)
     return game
 
@@ -311,7 +315,7 @@ def main():
     # the separately published build manifest. No prices or IDs in this note.
     verified_days = sorted(day for day, row in recovered.get('days', {}).items() if row.get('status') == 'verified')
     proof = {'start': verified_days[0], 'end': verified_days[-1], 'days': len(verified_days),
-             'documentation': recovered['source']['documentation']} if verified_days else None
+             'documentation': recovered['source'].get('documentation', 'https://tcgcsv.com/docs')} if verified_days else None
     payload = dict(japaneseArchive=JP_REV, sealedAppArchive=SEALED_REV, sealedRecovery=proof, games=games[:1])
     output = ROOT / 'src/features/marketIndexes'
     generated = '// Generated by scripts/market-indexes/build-pokemon-segments.py\n'
@@ -325,7 +329,7 @@ def main():
         'export default { ...data, games: [...data.games, ...pokemonSealed, ...otherSealed] }\n')
     for game in games:
         print(game['name'], game['basketSize'], len(game['points']), game.get('baseDate'),
-              game.get('latestObservedDate'), game['points'][-1] if game['points'] else game.get('unavailableReason'), 'omitted', len(game['missingWeeks']))
+              game.get('latestObservedDate'), game['points'][-1] if game['points'] else game.get('unavailableReason'), 'omitted', game.get('missingPeriods', len(game.get('missingWeeks', []))))
 
 
 if __name__ == '__main__':
