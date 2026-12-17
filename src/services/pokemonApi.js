@@ -271,6 +271,7 @@ export function getAllVariants(card) {
 // /v2/ja/sets data (Japanese names + official card counts) — these are the
 // names Collectr and most EN-speaking collectors use for JP sets.
 export const JP_EN_NAMES = {
+  sGG: 'Gengar VMAX High-Class Deck',
   PMCG1: 'Base Set', PMCG2: 'Jungle', PMCG3: 'Fossil',
   neo1: 'Neo Genesis', neo2: 'Neo Discovery', neo3: 'Neo Revelation', neo4: 'Neo Destiny',
   S1W: 'Sword', S1H: 'Shield', S1a: 'VMAX Rising',
