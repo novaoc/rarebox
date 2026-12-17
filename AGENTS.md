@@ -58,6 +58,12 @@ Run the narrowest meaningful verification for the task, but always run `npm run 
 
 For ambiguous or risky work, start from the templates in `docs/harness/templates/`.
 
+## Search acceptance
+
+Search is a primary workflow in Binder, Booth, and Trade. Test by typing into the app, not just by calling a provider. Include Cards, Sealed, and Slabs; a narrow query and broad browse; a nickname, common misnomer, or punctuation variant; and exact set, language, product format, finish, or grade where relevant. Cover supported games, phone and desktop layouts, and a warmed offline session when changing the local indexes.
+
+Search aliases affect discovery only. Never attach a different printing’s, language’s, box/case’s, or grade’s price to a result. If a requested identity or quote is unavailable, show that limitation; do not replace it with a vaguely similar priced result. Keep the user’s chosen category unless they ask to switch.
+
 ## Architecture Rules
 
 ### State and Persistence

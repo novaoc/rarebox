@@ -69,6 +69,19 @@
           </p>
         </div>
 
+        <label v-if="itemType === 'graded' && needsSlabFinish" class="form-group mt-2">
+          <span class="form-label">Slab finish</span>
+          <select v-model="form.priceVariant" class="select" aria-label="Slab finish">
+            <option value="" disabled>Choose the exact finish</option>
+            <option v-if="form.priceVariant && !variants.some(v => v.key === form.priceVariant)"
+              :value="form.priceVariant">{{ formatVariantLabel(form.priceVariant) }}</option>
+            <option v-for="v in variants" :key="v.key" :value="v.key">{{ v.label }}</option>
+          </select>
+        </label>
+        <p v-else-if="itemType === 'graded' && form.priceVariant" class="text-muted">
+          Finish: {{ formatVariantLabel(form.priceVariant) }}
+        </p>
+
         <!-- Graded specific (all TCGs including Riftbound) — physical
              key-caps, same as the trade grading prompt: the selected key
              sits pressed-in (6.5) -->
@@ -93,7 +106,7 @@
         </label>
 
         <template v-if="itemType === 'graded'">
-          <SlabGuidePicker :slab="gradedSlab" :linked="Boolean(appliedGuide)" @apply="applyGradingPCPrice" />
+          <SlabGuidePicker v-if="!needsSlabFinish || !!form.priceVariant" :slab="gradedSlab" :linked="Boolean(appliedGuide)" @apply="applyGradingPCPrice" />
           <label class="form-group mt-2">
             <span class="form-label">{{ appliedGuide ? 'Tracked guide ($)' : 'Manual value ($, optional)' }}</span>
             <input :value="form.currentValue ?? ''" @input="setManualGradeValue" class="input" type="number"
@@ -242,18 +255,20 @@ import SlabGuidePicker from './SlabGuidePicker.vue'
 import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
 import { browseMarketPrice } from '../services/tcg/providers'
-import { getAllVariants, getMarketPrice, getRefreshMarketPrice } from '../services/pokemonApi'
+import { formatVariantLabel, getAllVariants, getMarketPrice, getRefreshMarketPrice } from '../services/pokemonApi'
 import { searchSealed } from '../services/sealedIndex'
 import { SUPPORTED_GAMES, searchProducts } from '../services/priceFeedService'
 import { guidePriceUpdate, manualSlabValue, slabIdentityKey } from '../utils/gradedGuide.js'
 import { connectAutomaticSlabGuide } from '../utils/autoSlabTracking.js'
 import { finiteMoney, observedAtSource } from '../utils/shelfValuation.js'
+import { validateSlabGrade } from '../utils/slabSearch.js'
 import { resolveNonPokemonSubmitType } from '../utils/addItemSubmitType'
 
 const props = defineProps({
   card: { type: Object, default: null },
   defaultPortfolioId: { type: String, default: null },
   defaultType: { type: String, default: null },
+  defaultGrade: { type: Object, default: null },
   // Pre-filled non-Pokémon card from the Browse view:
   // { game, name, set, number, image, price }
   tcgCard: { type: Object, default: null }
@@ -351,7 +366,7 @@ function gradedIdentitySrc() {
       setName: cardNorm.value?.set?.name,
       number: props.card.number,
       _lang: props.card._lang || null,
-      priceVariant: props.card.priceVariant || form.value.priceVariant || null,
+      priceVariant: form.value.priceVariant || props.card.priceVariant || null,
     }
   }
   if (props.tcgCard) {
@@ -361,7 +376,7 @@ function gradedIdentitySrc() {
       setName: props.tcgCard.set || form.value.setName,
       number: props.tcgCard.number || form.value.number,
       _lang: props.tcgCard._lang || null,
-      priceVariant: props.tcgCard.priceVariant || null,
+      priceVariant: form.value.priceVariant || props.tcgCard.priceVariant || null,
     }
   }
   return {
@@ -450,15 +465,16 @@ function clearSealed() {
   selectedIsSealed.value = false
 }
 
+const incomingGrade = validateSlabGrade(props.defaultGrade)
 const form = ref({
   name: '',
   setName: '',
   number: '',
   pcUrl: '',
   imageUrl: '',
-  priceVariant: '',
-  gradingCompany: 'PSA',
-  grade: '10',
+  priceVariant: props.card?.priceVariant || props.tcgCard?.priceVariant || '',
+  gradingCompany: incomingGrade?.gradingCompany || 'PSA',
+  grade: incomingGrade?.grade || '10',
   certNumber: '',
   purchasePrice: null,
   currentValue: null,
@@ -472,6 +488,15 @@ const variants = computed(() => {
   if (!props.card) return []
   return getAllVariants(props.card)
 })
+
+const needsSlabFinish = computed(() => itemType.value === 'graded' && variants.value.length > 1)
+function chooseDefaultPokemonFinish() {
+  if (!props.card || form.value.priceVariant || !variants.value.length) return
+  if (itemType.value === 'graded' && variants.value.length > 1) return
+  const priority = ['holofoil', '1stEditionHolofoil', 'unlimitedHolofoil', 'reverseHolofoil', 'normal']
+  const best = priority.find(k => variants.value.some(v => v.key === k))
+  form.value.priceVariant = props.card._lang === 'ja' ? (variants.value.some(v => v.key === 'normal') ? 'normal' : '') : best || variants.value[0]?.key || ''
+}
 
 function pokemonMarket() {
   if (!props.card) return null
@@ -503,7 +528,7 @@ const currentPrice = computed(() => itemType.value === 'card' ? pokemonMarket() 
 
 const canSubmit = computed(() => {
   if (!Number.isSafeInteger(form.value.quantity) || form.value.quantity < 1) return false
-  if (itemType.value === 'graded' && form.value.certNumber && form.value.quantity !== 1) return false
+  if (itemType.value === 'graded' && (needsSlabFinish.value && !form.value.priceVariant || form.value.certNumber && form.value.quantity !== 1)) return false
   if ([form.value.purchasePrice, form.value.currentValue].some(n => n !== '' && n != null && (!Number.isFinite(n) || n < 0))) return false
   if (!isPokemon.value) return form.value.name.trim().length > 0
   if (itemType.value === 'sealed') return form.value.name.trim().length > 0
@@ -526,7 +551,7 @@ async function submit() {
     notes: form.value.notes,
     ...(itemType.value === 'graded' && {
       certNumber: form.value.certNumber || undefined,
-      priceVariant: props.tcgCard?.priceVariant || form.value.priceVariant || undefined,
+      priceVariant: form.value.priceVariant || props.tcgCard?.priceVariant || undefined,
     }),
     ...(itemType.value === 'sealed' && picked && /^\d+$/.test(sealedId) && {
       tcgplayerId: sealedId,
@@ -548,6 +573,7 @@ async function submit() {
         ...item,
         type: 'graded',
         game: game.value,
+        tcgplayerId: props.tcgCard?.tcgplayerId || undefined,
         _lang: props.tcgCard?._lang || null,
         cardId: props.tcgCard?.id || undefined,
         cardData: {
@@ -585,6 +611,7 @@ async function submit() {
         type: 'card',
         game: game.value,
         tcgplayerId: props.tcgCard?.tcgplayerId || undefined,
+        priceVariant: form.value.priceVariant || props.tcgCard?.priceVariant || undefined,
         _lang: props.tcgCard?._lang || null,
         cardId: props.tcgCard?.id || undefined,
         cardData: {
@@ -626,6 +653,7 @@ async function submit() {
     item = {
       ...item,
       cardId: c.id,
+      tcgplayerId: c.tcgplayerId || undefined,
       _lang: c._lang || null,
       cardData: {
         name: c.name,
@@ -652,8 +680,12 @@ async function submit() {
     }
   }
 
-  if (item.type === 'sealed' && picked?.price === item.currentValue) {
-    item.marketObservation = observedAtSource(item, item.currentValue, picked.priceStamp)
+  if (item.type === 'sealed') {
+    const observation = picked && picked.price === item.currentValue
+      ? observedAtSource(item, item.currentValue, picked.priceStamp) : null
+    item.marketObservation = observation
+    item.sealedPriceMode = observation ? 'catalog' : item.currentValue != null ? 'manual' : undefined
+    if (!observation) item.lastPriceUpdate = null
   }
   if (item.type === 'card') {
     const card = cardNorm.value
@@ -708,26 +740,14 @@ onMounted(() => {
     selectedIsSealed.value = !!props.tcgCard.sealed
   }
 
-  // Pre-select best variant
-  if (props.card && variants.value.length > 0) {
-    const priority = ['holofoil', '1stEditionHolofoil', 'unlimitedHolofoil', 'reverseHolofoil', 'normal']
-    const best = priority.find(k => variants.value.some(v => v.key === k))
-    form.value.priceVariant = props.card._lang === 'ja' ? (variants.value.some(v => v.key === 'normal') ? 'normal' : '') : best || variants.value[0]?.key || ''
-  }
-
+  chooseDefaultPokemonFinish()
 })
 
 onUnmounted(() => {
   if (returnFocus instanceof HTMLElement && returnFocus.isConnected) returnFocus.focus({ preventScroll: true })
 })
 
-watch(() => props.card, () => {
-  if (props.card && variants.value.length > 0) {
-    const priority = ['holofoil', '1stEditionHolofoil', 'unlimitedHolofoil', 'reverseHolofoil', 'normal']
-    const best = priority.find(k => variants.value.some(v => v.key === k))
-    form.value.priceVariant = props.card._lang === 'ja' ? (variants.value.some(v => v.key === 'normal') ? 'normal' : '') : best || variants.value[0]?.key || ''
-  }
-})
+watch(() => props.card, chooseDefaultPokemonFinish)
 
 // Switching to graded: drop any raw market seed, clear stale sealed selection,
 // and rebuild the PC query so submit cannot save a slab as sealed.

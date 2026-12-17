@@ -24,6 +24,8 @@ async function getJson(url, { signal } = {}) {
 }
 
 import db from '../../db.js'
+import { magicPrinting, magicQuote, yugiohPrintings } from './printingSearch.js'
+import { lorcastQuote, riftQuote } from './printedCatalog.js'
 import {
   detectRiftboundVariant,
   normalizeCollectorNumber,
@@ -111,6 +113,18 @@ const MTG_SET_TYPES = new Set([
   'masterpiece', 'funny', 'starter', 'box', 'duel_deck',
 ])
 
+// Do not pull every page of a large set just to find one printed number.
+export async function findMagicPrinting(setId, number, finish) {
+  if (!/^[a-z0-9]{2,8}$/i.test(setId) || !/^\d{1,5}[a-z]?$/i.test(number)) return []
+  const set = setId.toLowerCase()
+  const collector = String(number).toLowerCase().replace(/^0+(?=\d)/, '')
+  const c = await cached('mtg:printing:' + set + ':' + collector, 600_000,
+    signal => getJson(SCRY + '/cards/' + set + '/' + collector, { signal }))
+  if (!c?.id || c.set !== set || c.lang !== 'en' || String(c.collector_number).toLowerCase() !== collector) return []
+  if (finish && c.finishes && !c.finishes.includes(finish === 'normal' ? 'nonfoil' : finish)) return []
+  return [magicPrinting(c, finish)]
+}
+
 const mtg = {
   id: 'mtg',
   async getSets(opts) {
@@ -140,12 +154,13 @@ const mtg = {
         const d = await getJson(url, { signal })
         for (const c of (d.data || [])) {
           const imgs = c.image_uris || c.card_faces?.[0]?.image_uris || {}
+          const quote = magicQuote(c)
           cards.push({
             id: c.id,
             name: c.name,
             number: c.collector_number || '',
             image: imgs.small || imgs.normal || '',
-            price: num(c.prices?.usd) || num(c.prices?.usd_foil),
+            price: quote.price, priceVariant: quote.priceVariant, _lang: c.lang,
             rarity: c.rarity || '',
           })
         }
@@ -158,12 +173,20 @@ const mtg = {
 
 // ── Lorcana: Lorcast ─────────────────────────────────────────────────────────
 const LOR = 'https://api.lorcast.com/v0'
+const DATASET = 'https://raw.githubusercontent.com/novaoc/rarebox-data/main'
+
+async function archivedSets(game, signal) {
+  const rows = await getJson(`${DATASET}/catalog/${game}/sets.json`, { signal })
+  return rows.filter(s => /^[a-z0-9_-]{1,24}$/i.test(s.id)).map(s => ({ ...s, code: s.id }))
+}
 
 const lorcana = {
   id: 'lorcana',
   async getSets(opts) {
     return cached('lorcana:sets', 3600_000, async (signal) => {
-      const d = await getJson(`${LOR}/sets`, { signal })
+      let d
+      try { d = await getJson(`${LOR}/sets`, { signal }) }
+      catch { return archivedSets('lorcana', signal) }
       const arr = d.results || d || []
       return arr.map(s => ({
         id: s.code,
@@ -177,16 +200,25 @@ const lorcana = {
   },
   async getSetCards(setId, opts) {
     return cached(`lorcana:cards:${setId}`, 600_000, async (signal) => {
-      const d = await getJson(`${LOR}/sets/${encodeURIComponent(setId)}/cards`, { signal })
+      let d
+      try { d = await getJson(`${LOR}/sets/${encodeURIComponent(setId)}/cards`, { signal }) }
+      catch {
+        if (!/^[a-z0-9_-]{1,24}$/i.test(setId)) throw new Error('invalid_lorcana_set')
+        const rows = await getJson(`${DATASET}/catalog/lorcana/sets/${setId}.json`, { signal })
+        return rows.filter(c => c.game === 'lorcana' && c.set?.id === setId)
+          .map(c => ({ ...c, set: c.set?.name, setId, price: null }))
+      }
       const arr = Array.isArray(d) ? d : (d.results || [])
       return arr.map(c => {
+        const quote = lorcastQuote(c)
         const img = c.image_uris?.digital || {}
         return {
           id: c.id,
           name: c.version ? `${c.name} — ${c.version}` : c.name,
           number: c.collector_number || '',
           image: img.small || img.normal || '',
-          price: num(c.prices?.usd) || num(c.prices?.usd_foil),
+          price: quote.price,
+          priceVariant: quote.priceVariant,
           rarity: c.rarity || '',
         }
       })
@@ -287,16 +319,23 @@ const OPT = 'https://optcgapi.com/api'
 // We cache aggressively because the data changes infrequently.
 let _allCards = null
 let _opJpIndex = null
-async function fetchAllOptCards(signal) {
+let _pendingOptCards = null
+export async function fetchAllOptCards(signal) {
   if (_allCards) return _allCards
   // signal comes from cached()'s merged controller — the ~3,300-card
   // download now respects the 30s timeout instead of running unbounded
-  const d = await getJson(`${OPT}/allSetCards/`, { signal })
-  _allCards = Array.isArray(d) ? d : []
-  return _allCards
+  if (!_pendingOptCards) {
+    _pendingOptCards = getJson(`${OPT}/allSetCards/`, { signal }).then(d => {
+      const cards = Array.isArray(d) ? d : d?.data || d?.cards
+      if (!Array.isArray(cards) || !cards.length) throw new Error('op_cards_unavailable')
+      _allCards = cards
+      return cards
+    }).finally(() => { _pendingOptCards = null })
+  }
+  return _pendingOptCards
 }
 
-async function fetchOpJpIndex(signal) {
+export async function fetchOpJpIndex(signal) {
   if (_opJpIndex) return _opJpIndex
   const d = await getJson('/op-jp-index.json', { signal })
   _opJpIndex = d || { sets: [], cards: {} }
@@ -361,8 +400,8 @@ const onePiece = {
     return cached('opt:sets', 3600_000, async (signal) => {
       const d = await getJson(`${OPT}/allSets/`, { signal })
       const sets = Array.isArray(d) ? d : []
-      // Count cards per set from the full card list
-      const allCards = await fetchAllOptCards(signal)
+      // Counts are optional: keep verified set labels available when the card feed fails.
+      const allCards = await fetchAllOptCards(signal).catch(() => [])
       const counts = {}
       for (const c of allCards) {
         const sid = c.set_id
@@ -433,8 +472,7 @@ const PC_SEARCH = 'https://www.pricecharting.com/search-products'
 // TCGplayer market prices for ALL Riftbound cards, keyed by product id.
 // One same-origin request covers every set.
 async function fetchRiftboundTcgplayerPrices(signal) {
-  const d = await getJson('/riftbound-prices.json', { signal })
-  return d.prices || {}
+  return getJson('/riftbound-prices.json', { signal })
 }
 
 // riftcodex promo sets all live under one PriceCharting console. Search
@@ -510,7 +548,9 @@ const riftbound = {
   id: 'riftbound',
   async getSets() {
     return cached('riftbound:sets', 3600_000, async (signal) => {
-      const d = await getJson(`${RIFTCODEX}/sets`, { signal })
+      let d
+      try { d = await getJson(`${RIFTCODEX}/sets`, { signal }) }
+      catch { return archivedSets('riftbound', signal) }
       const sets = d.items || []
       return sets.map(s => ({
         id: s.set_id,
@@ -529,14 +569,24 @@ const riftbound = {
       let page = 1
       let total = Infinity
       while (cards.length < total && page <= 10) {
-        const d = await getJson(`${RIFTCODEX}/cards?set_id=${encodeURIComponent(setId)}&limit=100&page=${page}`, { signal })
-        const items = d.items || []
+        let d
+        try {
+          d = await getJson(`${RIFTCODEX}/cards?set_id=${encodeURIComponent(setId)}&limit=100&page=${page}`, { signal })
+          if (!d.items?.length) throw new Error('empty_riftbound_page')
+        } catch {
+          if (!/^[a-z0-9_-]{1,24}$/i.test(setId)) throw new Error('invalid_riftbound_set')
+          const rows = await getJson(`${DATASET}/raw/riftcodex/cards-${setId}.json`, { signal })
+          if (!rows.length || rows.some(c => c.set?.set_id !== setId || !c.id)) throw new Error('invalid_riftbound_cards')
+          cards.length = 0 // never splice two different snapshots together
+          d = { items: rows, total: rows.length }
+        }
+        const items = d.items
         total = d.total || 0
         for (const c of items) {
           cards.push({
             id: c.id,
             name: c.name,
-            number: String(c.collector_number || ''),
+            number: String(c.collector_number ?? ''),
             set: c.set?.label || setId,
             image: c.media?.image_url || '',
             price: null,
@@ -551,15 +601,10 @@ const riftbound = {
       // so a Signature/promo can never inherit its plain card's price.
       let priced = 0
       try {
-        const tcgp = await cached('riftbound:tcgp-prices', 3600_000, fetchRiftboundTcgplayerPrices)
+        const asset = await cached('riftbound:tcgp-asset', 3600_000, fetchRiftboundTcgplayerPrices)
         for (const card of cards) {
-          const p = tcgp[card.tcgplayerId]
-          if (!p) continue
-          // Promos/Signatures are foil-only; plain cards use the normal print.
-          // $0 is a valid price, and a $0 normal must not block the foil.
-          const norm = (typeof p.normal === 'number' && p.normal > 0) ? p.normal : null
-          const val = norm ?? ((typeof p.foil === 'number' && p.foil >= 0) ? p.foil : (typeof p.normal === 'number' ? p.normal : null))
-          if (val != null) { card.price = val; priced++ }
+          const quote = riftQuote(asset, card.tcgplayerId)
+          if (quote.price != null) { Object.assign(card, quote); priced++ }
         }
       } catch { /* proxy unreachable — fall back to PriceCharting below */ }
 
@@ -573,6 +618,7 @@ const riftbound = {
           return fetchRiftboundPrices(setName, sig)
         })
         for (const card of cards) {
+          card.priceSource = 'guide'
           const n = normalizeCollectorNumber(card.number)
           if (!n) continue
           const variant = detectRiftboundVariant(card.name) || riftVariantFromName(card.name)
@@ -622,6 +668,28 @@ export function ygoPriceFor(priceMap, setName, setCode, rarity, fallback) {
     ?? priceMap[`${sl}|${code}`]
     ?? fallback
     ?? null
+}
+
+export async function quoteYgoMarkets(rows) {
+  const asset = await cached('ygo:exact-market', 3600_000, signal =>
+    getJson('/ygo-prices.json', { signal }).then(d => {
+      if (!d.market || !Number.isFinite(Date.parse(d.stamp))) throw new Error('missing_ygo_market')
+      return { market: d.market, stamp: d.stamp }
+    })).catch(() => null)
+  return rows.map(row => {
+    const key = [ygoSlug(row.set), String(row.number || '').toUpperCase(), ygoSlug(row.rarity)].join('|')
+    const price = asset?.market?.[key]
+    const valid = row.set && row.number && row.rarity && Number.isFinite(price) && price >= 0
+    return { ...row, price: valid ? price : null, priceStamp: valid ? asset.stamp : null, priceSource: valid ? 'market' : null }
+  })
+}
+
+export async function findYgoSetPrintings(setName) {
+  const rows = await cached('yugioh:printings:' + setName, 600_000, async signal => {
+    const data = await getJson(YGO_API + '/cardinfo.php?cardset=' + encodeURIComponent(setName), { signal })
+    return yugiohPrintings(data.data || [], setName)
+  })
+  return quoteYgoMarkets(rows)
 }
 
 const yugioh = {

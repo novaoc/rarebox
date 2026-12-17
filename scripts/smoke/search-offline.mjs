@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { createReadStream, existsSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname, resolve } from 'node:path'
+import puppeteer from 'puppeteer-core'
+
+const executablePath = process.env.PUPPETEER_EXECUTABLE_PATH
+assert.ok(executablePath, 'Offline search smoke requires PUPPETEER_EXECUTABLE_PATH')
+const dist = resolve(process.argv[2] || 'dist')
+assert.ok(existsSync(resolve(dist, 'sw.js')), 'Run npm run build before this smoke')
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.svg': 'image/svg+xml' }
+const server = createServer((req, res) => {
+  const pathname = new URL(req.url, 'http://localhost').pathname
+  const file = resolve(dist, '.' + (extname(pathname) ? pathname : '/index.html'))
+  if (!file.startsWith(dist + '/') || !existsSync(file)) {
+    res.writeHead(404)
+    return res.end()
+  }
+  // The only available offline assets must come from the actual installed SW.
+  res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' })
+  return createReadStream(file).pipe(res)
+})
+await new Promise((ok, fail) => server.once('error', fail).listen(0, '127.0.0.1', ok))
+const base = 'http://127.0.0.1:' + server.address().port
+const browser = await puppeteer.launch({
+  executablePath, headless: true,
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-background-networking',
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+})
+let open = true
+const stopServer = async () => {
+  if (!open) return
+  open = false
+  await new Promise(resolve => {
+    server.close(resolve)
+    server.closeAllConnections()
+  })
+}
+try {
+  const page = await browser.newPage()
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.setViewport({ width: 390, height: 520, isMobile: true, hasTouch: true })
+  await page.evaluateOnNewDocument(() => localStorage.setItem('rarebox_card_db_ready', '1'))
+  await page.goto(base + '/', { waitUntil: 'load' })
+  await page.waitForFunction(() => navigator.serviceWorker.controller, { timeout: 15000 })
+  await page.goto(base + '/search', { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('.search-input')
+
+  const cases = [
+    ['Moonbreon', 'Cards', [['Umbreon VMAX', '#215']]],
+    ['Moonbreon PSA 10', 'Slabs', [['Umbreon VMAX', '#215']]],
+    ['Riftbound Origins booster box', 'Sealed', [['Origins - Booster Display', '#635368'], ['Origins - Booster Display Case', '#635369']]],
+    ['Terastal Fest ex #217', 'Cards', [['Umbreon ex', '#217 · JP']]],
+    ['Teemo Origins #307*', 'Cards', [['Teemo - Swift Scout (Signature)', '#307*']]],
+  ]
+  const checkCases = async () => {
+    for (const [query, kind, wanted] of cases) {
+      const input = await page.$('.search-input')
+      await input.focus()
+      await input.evaluate(el => el.select())
+      await page.keyboard.press('Backspace')
+      await page.type('.search-input', query)
+      await page.keyboard.press('Enter')
+      await page.waitForFunction((q, k, rows) => document.querySelector('.search-meta')?.textContent.includes(q)
+        && document.querySelector('.type-button[aria-pressed=true]')?.textContent === k
+        && rows.every(([name, number]) => [...document.querySelectorAll('.card-result')]
+          .some(el => el.querySelector('.card-name')?.textContent === name && el.querySelector('.card-printing')?.textContent.includes(number))),
+      { timeout: 20000 }, query, kind, wanted).catch(async err => {
+        const detail = await page.evaluate(() => [document.querySelector('.search-input')?.value,
+          document.querySelector('.type-button[aria-pressed=true]')?.textContent,
+          document.querySelector('.search-meta')?.textContent,
+          [...document.querySelectorAll('.card-result')].slice(0, 3).map(el => el.innerText)])
+        throw new Error(query + ': ' + JSON.stringify(detail), { cause: err })
+      })
+    }
+  }
+  await checkCases()
+  const cached = await page.evaluate(async () => (await (await caches.open('rarebox-runtime-v1')).keys())
+    .map(req => new URL(req.url)).filter(url => !url.search).map(url => url.pathname))
+  for (const path of ['/name-index.json', '/jp-index.json', '/sealed-index/riftbound.json', '/riftbound-printings.json']) {
+    assert.ok(cached.includes(path), path + ' warmed in the actual service worker')
+  }
+  await stopServer()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('.search-input')
+  await checkCases()
+  assert.deepEqual(errors, [])
+  console.log('PASS offline PWA reload preserves exact English, Japanese, Slab and Sealed matches after Enter')
+} finally {
+  await browser.close()
+  await stopServer()
+}

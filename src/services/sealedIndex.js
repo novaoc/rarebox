@@ -9,7 +9,11 @@
  * upc, marketPrice]; product images derive from the pid, so the index
  * carries none.
  */
-import { tokenMatch } from '../utils/search.js'
+import { matchesSealedProduct, prepareSealedQuery, sealedFormatRank, sealedGroupRank } from '../utils/sealedSearchQuery.js'
+import { sealedGroupAgrees, sealedGuideTime, sealedItemLanguage, sealedPackageAgrees } from '../utils/sealedValuation.js'
+
+import { createCatalogSearchClient } from '../lib/search-engine/client.js'
+import { projectSealedSearchRecord, sealedIdentityKey } from './sealedSearchCatalog.js'
 
 // pokemon-jp (tcgcsv category 85) is its own file so EN-only sessions never
 // pay for it — but it joins the Pokémon lane at search time.
@@ -26,8 +30,14 @@ export const SEALED_GAMES = Object.keys(GAME_FILES)
 
 const cache = new Map() // file → { expires, promise }
 const SEALED_CACHE_MS = 5 * 60 * 1000
+const projections = new WeakMap()
+const retrieval = createCatalogSearchClient({ initTimeoutMs: 2500, searchTimeoutMs: 1800 })
+const MAX_WORKER_RESULTS = 200
+const useUnifiedSealedSearch = import.meta.env?.VITE_RAREBOX_SEARCH_ENGINE !== 'legacy'
+let snapshotVersion = 0
 const normalizedGame = game => game === 'magic' ? 'mtg' : game
 const validMarket = price => typeof price === 'number' && Number.isFinite(price) && price > 0
+  && Number.isSafeInteger(Math.round(price * 100)) && Math.abs(price * 100 - Math.round(price * 100)) < 1e-7
 
 function loadSnapshot(file) {
   if ((cache.get(file)?.expires || 0) <= Date.now()) {
@@ -40,12 +50,12 @@ function loadSnapshot(file) {
         if (!Array.isArray(d?.rows)) throw new Error('sealed_index_invalid')
         // Rows and stamp move together, so a malformed new file cannot
         // accidentally borrow the previous file's valid observation date.
-        return { rows: d.rows, stamp: typeof d.stamp === 'string' ? d.stamp : null }
+        return { rows: d.rows, available: true, revision: ++snapshotVersion, stamp: typeof d.stamp === 'string' ? d.stamp : null }
       })
       .catch(() => {
         // Transient failure — retry on next chart or search.
         if (cache.get(file)?.promise === p) cache.delete(file)
-        return { rows: [], stamp: null }
+        return { rows: [], available: false, stamp: null }
       })
     cache.set(file, { expires: Date.now() + SEALED_CACHE_MS, promise: p })
   }
@@ -75,59 +85,177 @@ export function sealedImageUrl(productId) {
   return `https://tcgplayer-cdn.tcgplayer.com/product/${productId}_200w.jpg`
 }
 
+function normalizedSnapshot(part) {
+  const { game, file, snapshot } = part
+  let records = projections.get(snapshot)
+  if (!records) {
+    records = snapshot.rows.flatMap(raw => {
+      const archiveLang = sealedCatalogLanguage(file, raw?.[1])
+      const record = projectSealedSearchRecord({ game, file, raw, archiveLang })
+      return record ? [{ record, raw, archiveLang, file, stamp: snapshot.stamp }] : []
+    })
+    projections.set(snapshot, records)
+  }
+  return records
+}
+
+function hydrateSealed({ record, raw, archiveLang, file, stamp }) {
+  const { game, id, name, set, upc, lang } = record
+  // The market always comes from the exact matched source SKU, never
+  // from Worker data, a similar name, or a price from another partition.
+  const dated = sealedGuideTime(stamp) != null
+  return {
+    game, id, name: file === 'pokemon-jp' ? `${name} (JP)` : name, set, number: '',
+    price: validMarket(raw[4]) && dated ? raw[4] : null,
+    priceStamp: dated ? stamp : null,
+    // Keep the archive contract until differently localized products are
+    // partitioned in sealed-history. The title already shows the locale.
+    _lang: archiveLang === 'ja' ? 'ja' : undefined,
+    catalogLanguage: lang,
+    image: sealedImageUrl(id), sealed: true, upc,
+  }
+}
+
+function legacySealedRank(intent, candidates) {
+  return candidates.filter(({ record }) => (!intent.language || record.lang === intent.language)
+    && matchesSealedProduct(intent, record.name, record.set, record.lang === 'ja'))
+    .sort((a, b) => sealedGroupRank(intent, a.record.set) - sealedGroupRank(intent, b.record.set)
+      || sealedFormatRank(intent, a.record.name) - sealedFormatRank(intent, b.record.name)
+      || (b.raw[4] > 0) - (a.raw[4] > 0) || Number(b.record.id) - Number(a.record.id))
+}
+
+const scopeConflicts = q => /\b(?:jp|ja|jpn|japanese)\b/i.test(q) && /\b(?:en|eng|english)\b/i.test(q)
+const rawIdentifier = q => /^[\d -]{4,30}$/.test(q.trim())
+const singlePackage = q => /\b(?:one|single|individual|loose)\s+(?:booster\s+)?(?:box|display)\b/i.test(q)
+const showCaseSibling = (text, intent) => !singlePackage(text) &&
+  (/\b(?:boxes|displays)\b/i.test(text) || /^origins booster (?:box|display)$/.test(intent.query))
+
+function workerQuery(query) {
+  // These display names already route to the same game in the legacy
+  // picker. Supply the canonical alias to the more general worker grammar.
+  return query.replace(/\b(?:one|single|individual|loose)\s+((?:booster\s+)?(?:box|display))\b/gi, '$1')
+    .replace(/\bmagic\b(?!\s*:?\s+the\s+gathering)/i, 'MTG')
+    .replace(/\bworlds? signed\b/i, 'worlds signature')
+    .replace(/\bworld champion\b/i, 'worlds champion')
+}
+
+function mayUseLegacyAfterMiss(intent) {
+  // Don't route a failed exact identifier, known set, language, edition or
+  // package request to fuzzy rows. Sources may lack a legacy alias, but a
+  // different product is never a successful fallback for a strict request.
+  return !(intent?.issue || intent?.codes?.length || intent?.fractions?.length ||
+    intent?.setCodes?.length || intent?.lang || intent?.printing || intent?.edition || intent?.format)
+}
+
 /**
- * Search sealed products across games. Returns booth/search-shaped entries:
- * { game, id, name, set, number:'', price, image, sealed:true, upc }.
+ * Search the actual same-origin catalog. Browser ranking uses the unified
+ * retrieval Worker; its result ids are checked against the matching source
+ * snapshot before this service attaches buying/collecting metadata.
  */
-export async function searchSealed(query, { games = SEALED_GAMES, limit = 24 } = {}) {
-  const q = String(query || '').trim()
-  if (q.length < 2) return []
-  const out = []
-  for (const key of games) {
-    const game = normalizedGame(key)
-    for (const file of GAME_FILES[game] || []) {
-      const { rows, stamp } = await loadSnapshot(file)
-      for (const [pid, name, group, upc, price] of rows) {
-        const japanese = sealedCatalogLanguage(file, name) === 'ja'
-        if (!tokenMatch(q, name, group, japanese ? 'Japanese JP' : '')) continue
-        out.push({
-          game,
-          id: String(pid),
-          name: file === 'pokemon-jp' ? `${name} (JP)` : name,
-          set: group,
-          number: '',
-          // The generated index uses 0 as an explicit missing-price sentinel.
-          price: validMarket(price) ? price : null,
-          priceStamp: stamp,
-          _lang: japanese ? 'ja' : undefined,
-          image: sealedImageUrl(pid),
-          sealed: true,
-          upc: upc || '',
-        })
-        if (out.length >= limit * 3) break // plenty to rank from
+export async function searchSealed(query, { games = SEALED_GAMES, limit = 24, throwIfUnavailable = false, signal } = {}) {
+  signal?.throwIfAborted()
+  const text = String(query || '').trim()
+  if (scopeConflicts(text)) return []
+  const intent = prepareSealedQuery(text, [...new Set(games.map(normalizedGame))])
+  if (!intent.browse && intent.query.length < 2) return []
+  const files = intent.games.flatMap(game => (GAME_FILES[game] || [])
+    .filter(file => intent.language !== 'en' || file !== 'pokemon-jp')
+    .map(file => ({ game, file })))
+  const parts = await Promise.all(files.map(async part => ({ ...part, snapshot: await loadSnapshot(part.file) })))
+  signal?.throwIfAborted()
+  if (throwIfUnavailable && parts.length && parts.every(p => !p.snapshot.available)) throw new Error('sealed_catalog_unavailable')
+  const all = parts.flatMap(normalizedSnapshot)
+  // A TCGplayer SKU is globally one product. A conflicting duplicate is
+  // not safe to hydrate; distinct SKUs sharing a trade barcode are valid.
+  const counts = new Map()
+  for (const { record } of all) counts.set(record.id, (counts.get(record.id) || 0) + 1)
+  const candidates = all.filter(({ record }) => counts.get(record.id) === 1)
+  if (!candidates.length) return []
+  const take = Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : Infinity
+  if (!take) return []
+  const legacy = () => legacySealedRank(intent, candidates)
+    .filter(({ record }) => !singlePackage(text) || !/\bcase\b/i.test(record.name))
+  const finish = rows => rows.slice(0, take).map(hydrateSealed)
+  // Exact labels/identifiers can be handled without a Worker. Keep every
+  // distinct SKU sharing a UPC until the user supplies the language.
+  const exactIdentifier = rawIdentifier(intent.query) ? intent.query.replace(/[ -]/g, '') : null
+  const legacyFallback = () => finish(exactIdentifier
+    ? candidates.filter(({ record }) => (!intent.language || record.lang === intent.language)
+      && (record.id === exactIdentifier || record.upc.replace(/[ -]/g, '') === exactIdentifier))
+    : legacy())
+  const key = `sealed:${files.map(p => p.file).sort().join(',')}`
+  const revision = parts.map(p => p.snapshot.revision || 0).join(',')
+  // Game-only browse has to return the full partition, not a top-K
+  // shortlist. No fuzzy inference is needed for a catalogue partition.
+  if (exactIdentifier || intent.browse || !useUnifiedSealedSearch) return legacyFallback()
+  try {
+    await retrieval.initialize(candidates.map(c => c.record), { key, revision })
+    signal?.throwIfAborted()
+    const found = await retrieval.search(workerQuery(text),
+      { type: 'sealed', limit: Math.min(MAX_WORKER_RESULTS, take) }, { key, signal })
+    if (found.status === 'invalid' || found.intent?.issue) return []
+    const positions = new Map()
+    for (const candidate of candidates) {
+      const identity = sealedIdentityKey(candidate.record)
+      positions.set(identity, positions.has(identity) ? null : candidate)
+    }
+    const emitted = new Set()
+    const ranked = []
+    for (const hit of found.results || []) {
+      if (hit.type !== 'sealed') continue
+      const identity = sealedIdentityKey(hit)
+      const candidate = positions.get(identity)
+      if (!candidate || emitted.has(identity)) continue
+      emitted.add(identity)
+      ranked.push(candidate)
+    }
+    if (!ranked.length)
+      return !mayUseLegacyAfterMiss(found.intent) ? [] : legacyFallback()
+    // Preserve unbounded legacy catalog navigation if the bounded engine
+    // returned less than its own total; never equate the top K with all rows.
+    if (ranked.length < found.total && take > ranked.length && mayUseLegacyAfterMiss(found.intent)) {
+      for (const candidate of legacy()) {
+        const identity = sealedIdentityKey(candidate.record)
+        if (!emitted.has(identity) && positions.get(identity)) {
+          ranked.push(candidate)
+          emitted.add(identity)
+        }
       }
     }
+    // A broad, ordinary booster-box query previously showed its matching
+    // case after the single display. Preserve the visibly named sibling
+    // without allowing cases to win the display rank or relaxing language.
+    if (['display', 'box'].includes(found.intent?.format) && intent.mentionsBox && !intent.mentionsCase
+      && !found.intent.edition && !found.intent.lang && !found.intent.codes?.length && showCaseSibling(text, intent)) {
+      const displayKeys = new Set(ranked.map(c => `${c.record.game}:${c.record.lang}:${c.record.name.toLowerCase()}`))
+      for (const candidate of legacy()) {
+        const { record } = candidate
+        const identity = sealedIdentityKey(record)
+        const name = record.name.toLowerCase()
+        if (!emitted.has(identity) && positions.get(identity) && / case$/.test(name)
+          && displayKeys.has(`${record.game}:${record.lang}:${name.slice(0, -5)}`)) {
+          ranked.push(candidate)
+          emitted.add(identity)
+        }
+      }
+    }
+    const browseSet = !found.intent?.format && !found.intent?.codes?.length
+      && /^(?:origins|terastal fest(?: ex)?)$/.test(intent.query)
+    // The literal set outranks its supplements. Within the same group,
+    // preserve Worker order except for the pre-existing set browse layout.
+    ranked.sort((a, b) => sealedGroupRank(intent, a.record.set) - sealedGroupRank(intent, b.record.set)
+      || (browseSet ? sealedFormatRank(intent, a.record.name) - sealedFormatRank(intent, b.record.name) : 0))
+    return finish(ranked)
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    signal?.throwIfAborted()
+    // Older browsers, worker timeout and CSP failure keep the known search.
+    return legacyFallback()
   }
-  // Priced products first (in print, buyable today), then newest product id
-  out.sort((a, b) => (b.price > 0) - (a.price > 0) || Number(b.id) - Number(a.id))
-  return out.slice(0, limit)
 }
 
-// Never refresh a selected box, case or pack by a similar product name.
-export async function sealedQuote(item) {
-  const game = normalizedGame(item.game || 'pokemon')
-  const file = game === 'pokemon' && item._lang === 'ja' ? 'pokemon-jp' : game
-  if (!GAME_FILES[game]?.includes(file) || !/^\d+$/.test(item.tcgplayerId)) return null
-  const { rows, stamp } = await loadSnapshot(file)
-  const row = rows.find(r => String(r[0]) === String(item.tcgplayerId))
-  return validMarket(row?.[4]) ? { price: row[4], priceStamp: stamp, product_name: row[1], image: sealedImageUrl(row[0]) } : null
-}
-
-// Historical charts can add a quote from the same public, stamped guide
-// that supplies the sealed catalogue. Check exact language even where a
-// single catalogue file holds both, and do not infer a date or a price.
-export async function exactSealedGuide(ref) {
-  const { game, lang, sku } = ref || {}
+// Both current valuation and latest-history overlay use one verified row.
+async function exactSealedRow({ game, lang, sku } = {}) {
   if (!Object.hasOwn(GAME_FILES, game) || !/^[1-9]\d{0,15}$/.test(String(sku))
     || (lang !== 'en' && !(lang === 'ja' && (game === 'pokemon' || game === 'one-piece')))) return null
   const file = game === 'pokemon' && lang === 'ja' ? 'pokemon-jp' : game
@@ -135,6 +263,25 @@ export async function exactSealedGuide(ref) {
   const matches = rows.filter(row => Array.isArray(row) && String(row[0]) === String(sku))
   const row = matches[0]
   if (matches.length !== 1 || typeof row[1] !== 'string' || !row[1].trim()
-    || sealedCatalogLanguage(file, row[1]) !== lang || !validMarket(row[4]) || !stamp) return null
-  return { price: row[4], priceStamp: stamp }
+    || sealedCatalogLanguage(file, row[1]) !== lang || !validMarket(row[4]) || sealedGuideTime(stamp) == null) return null
+  return { row, stamp }
+}
+
+// Never refresh a selected box, case or pack by a similar product name.
+export async function sealedQuote(item) {
+  const game = normalizedGame(item.game || 'pokemon')
+  const lang = sealedItemLanguage(item)
+  const sku = String(item.tcgplayerId ?? '')
+  const result = await exactSealedRow({ game, lang, sku })
+  if (!result) return null
+  const { row, stamp } = result
+  if (!sealedPackageAgrees(item.name || item.cardData?.name, row[1])
+    || !sealedGroupAgrees(game, item.setName || item.cardData?.set?.name, row[2])) return null
+  return { price: row[4], priceStamp: stamp, product_name: row[1], image: sealedImageUrl(row[0]), source: 'tcgplayer', lang, sku }
+}
+
+// The historical overlay accepts only this exact SKU, with a real source date.
+export async function exactSealedGuide(ref) {
+  const result = await exactSealedRow(ref)
+  return result ? { price: result.row[4], priceStamp: result.stamp } : null
 }

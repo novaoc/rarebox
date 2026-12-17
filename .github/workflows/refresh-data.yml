@@ -10,6 +10,7 @@ on:
       - 'scripts/refresh_data_assets.sh'
       - 'scripts/build_*_prices.py'
       - 'scripts/build_name_index.py'
+      - 'scripts/build_riftbound_printings.py'
   schedule:
     - cron: "0 21 * * *"
     - cron: "0 23 * * *"

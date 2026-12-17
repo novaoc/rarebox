@@ -5,7 +5,7 @@ set -euo pipefail
 assets=(
   public/riftbound-prices.json public/jp-prices.json public/en-prices.json
   public/en-extras.json public/jp-index.json public/op-prices.json
-  public/ygo-prices.json public/name-index.json scripts/data/ygo_products.json
+  public/ygo-prices.json public/name-index.json public/riftbound-printings.json scripts/data/ygo_products.json
   public/sealed-index public/meta-decks
 )
 
@@ -72,6 +72,7 @@ for attempt in 1 2 3; do
   # JP One Piece remains paused. It must not be replaced by a stale guide.
   build build_ygo_prices
   build_optional build_name_index public/name-index.json
+  build_optional build_riftbound_printings public/riftbound-printings.json
   build build_sealed_index
   build_optional build_meta_decks public/meta-decks
 

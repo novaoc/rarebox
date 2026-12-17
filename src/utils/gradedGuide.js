@@ -54,15 +54,30 @@ export function matchGradedGuide(slab, url, { confirmedProduct = false } = {}) {
   const game = slab.game || 'pokemon'
   const gamePrefix = GAME_PREFIX[game]
   if (!gamePrefix || !gamePrefix.test(normalize(setSlug))) return false
-  const intendedJP = ['ja', 'jp', 'jpn'].includes(String(slab._lang || slab.cardData?._lang || '').toLowerCase())
+  const language = value => {
+    const key = String(value ?? '').trim().toLowerCase()
+    if (!key) return ''
+    return ['ja', 'jp', 'jpn', 'japanese'].includes(key) ? 'ja' : ['en', 'eng', 'english'].includes(key) ? 'en' : null
+  }
+  const direct = language(slab._lang)
+  const nested = language(slab.cardData?._lang)
+  if (direct === null || nested === null || (direct && nested && direct !== nested)) return false
+  const intendedJP = (direct || nested) === 'ja'
   const actualJP = /\b(?:japanese|japan|jp)\b/.test(normalize(setSlug))
   if (actualJP !== intendedJP) return false
   const setLabel = slab.setName || slab.cardData?.set?.name
-  const formatSet = text => game === 'riftbound' ? normalizeRiftboundSetKey(text)
-    : setKey(stripLocale(normalize(text).replace(gamePrefix, '').replace(/^tcg\b/, '')))
+  const formatSet = text => {
+    if (game === 'riftbound') return normalizeRiftboundSetKey(text)
+    const label = setKey(stripLocale(normalize(text).replace(gamePrefix, '').replace(/^tcg\b/, '')))
+    // TCGdex "Pokémon Card 151" and PriceCharting Japanese Scarlet &
+    // Violet 151 are the same named set, not an alias for a neighboring set.
+    return game === 'pokemon' && intendedJP && label === 'card 151' ? '151' : label
+  }
   const expectedSet = formatSet(setLabel)
   const actualSet = formatSet(setSlug)
-  const expectedName = normalize(slab.name || slab.cardData?.name)
+  const expectedName = normalize(intendedJP
+    ? String(slab.name || slab.cardData?.name || '').replace(/\s*\((?:JP|JA)\)\s*$/i, '')
+    : slab.name || slab.cardData?.name)
   const collectorNumber = String(slab.number ?? slab.cardData?.number ?? '').trim().split('/')[0]
   const expectedNumber = normalize(collectorNumber.replace(/^#/, ''))
   const actualName = normalize(cardSlug)
@@ -86,9 +101,27 @@ export function matchGradedGuide(slab, url, { confirmedProduct = false } = {}) {
       '1steditionnormal': ['1st edition', '1st edition non holo'],
       unlimitedholofoil: ['unlimited', 'unlimited holo'],
       unlimitednormal: ['unlimited', 'unlimited non holo'],
+      shadowlessholofoil: ['shadowless', 'shadowless holo'],
+      shadowlessnormal: ['shadowless', 'shadowless non holo'],
+      masterball: ['master ball', 'master ball reverse holo', 'master ball reverse holofoil', 'master ball mirror'],
+      pokeball: ['poke ball', 'poke ball reverse holo', 'poke ball reverse holofoil', 'poke ball mirror'],
+      quickball: ['quick ball', 'quick ball reverse holo'],
+      loveball: ['love ball', 'love ball reverse holo'],
+      friendball: ['friend ball', 'friend ball reverse holo'],
+      duskball: ['dusk ball', 'dusk ball reverse holo'],
+      mirror: ['mirror holo', 'mirror holographic'],
+      energysymbol: ['energy symbol', 'energy symbol reverse holo'],
+      foil: ['foil'],
+      etched: ['etched', 'foil etched', 'etched foil'],
     }[variant]
-    if (finish) return finish.some(f => actualName === expectedName + ' ' + f + ' ' + expectedNumber)
-    if (actualName === expectedName + ' ' + expectedNumber) return true
+    // JP zero padding isn't a variant: #025 and #25 can be the same
+    // catalog number; an entirely different suffix still cannot match.
+    const numbers = intendedJP && /^\d+$/.test(expectedNumber)
+      ? [...new Set([expectedNumber, ...(actualName.match(/\b\d+\b/g) || []).filter(n => Number(n) === Number(expectedNumber))])]
+      : [expectedNumber]
+    if (finish) return numbers.some(n => finish.some(f => actualName === expectedName + ' ' + f + ' ' + n
+      || actualName === expectedName + ' ' + n + ' ' + f))
+    if (numbers.some(n => actualName === expectedName + ' ' + n)) return true
   }
   // A vendor may have selected a canonical PriceCharting printing directly
   // from the provider list rather than a Rarebox card catalog. Its stored title

@@ -16,6 +16,7 @@ BUILDERS = {
     "op_prices": "public/op-prices.json",
     "ygo_prices": "public/ygo-prices.json",
     "name_index": "public/name-index.json",
+    "riftbound_printings": "public/riftbound-printings.json",
     "sealed_index": "public/sealed-index/fixture.json",
     "meta_decks": "public/meta-decks/fixture.json",
 }
@@ -96,6 +97,7 @@ class Publication(unittest.TestCase):
         self.assertIn("discarding generated files", p.stdout)
         self.assertEqual(self.read("public/name-index.json"), "new source")
         self.assertEqual(self.read("public/en-prices.json"), "new source")
+        self.assertEqual(self.read("public/riftbound-printings.json"), "new source")
         self.assertEqual(self.git(self.cat, "show", "-s", "--format=%s", "main^"), "concurrent refresh")
         self.assertEqual(self.git(self.work, "status", "--short"), "")
 
@@ -114,6 +116,12 @@ class Publication(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             self.read("public/meta-decks/partial.json")
         self.assertEqual(self.read("public/en-prices.json"), "first pass")
+
+    def test_optional_riftbound_identity_refresh_keeps_last_good_snapshot(self):
+        p = self.refresh(FAIL="riftbound_printings")
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertIn("build_riftbound_printings did not refresh", p.stdout)
+        self.assertEqual(self.read("public/riftbound-printings.json"), "last good")
 
     def test_required_failure_leaves_main_unchanged(self):
         p = self.refresh(FAIL="op_prices")

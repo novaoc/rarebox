@@ -79,7 +79,9 @@ try {
   assert.doesNotMatch(await page.$eval('.mobile-item-stats', el => el.innerText), /\$42\.00|\$0\.00/)
   const summary = await page.$eval('.value-summary', el => el.innerText)
   assert.match(summary, /0 of 1 holding priced/i)
-  assert.doesNotMatch(summary, /\$42\.00|\$0\.00|up or down \(estimated\)/i)
+  assert.match(summary, /Estimated value\s*—/i)
+  assert.match(summary, /Recorded purchase cost\s*\$42\.00/i)
+  assert.match(summary, /Estimated gain or loss\s*—/i)
 
   const box = await add('pokemon', 'Surging Sparks Booster Box', get(565606)[1], { extra: true })
   assert.deepEqual([box.tcgplayerId, box.currentValue, box.quantity, box.lastPriceUpdate], ['565606', get(565606)[4], 2, pokemon.stamp])

@@ -644,9 +644,9 @@ function catCount(id) {
 }
 
 function setCat(id) {
+  if (searchCat.value === id) return
   searchCat.value = id
-  if (id === 'graded') ensureGraded()
-  else if (searched.value && !searchResults.value.length) runSearch()
+  if (id === 'graded' || searched.value || searchBusy.value) runSearch()
 }
 
 async function ensureGraded() {
@@ -679,7 +679,8 @@ async function runSearch() {
   const q = searchQuery.value.trim()
   if (q.length < 2) return
   const seq = ++searchSeq
-  if (searchCat.value === 'graded') {
+  const category = searchCat.value
+  if (category === 'graded') {
     searched.value = true
     searchBusy.value = false
     searchUnderstood.value = []
@@ -687,12 +688,16 @@ async function runSearch() {
     return ensureGraded()
   }
   searchBusy.value = true
+  searchResults.value = []
   try {
-    const { cards, sealed, understood } = await smartSearch(q, { pageSize: 24, sealedLimit: 12 })
+    const { cards, sealed, understood } = await smartSearch(q, {
+      pageSize: 24, sealedLimit: 12,
+      sealedOnly: category === 'all' ? null : category === 'sealed',
+    })
     if (seq !== searchSeq) return // a newer search superseded this one
     // table mode: precision re-rank (exact id/number/set/variant first,
     // price-desc tiebreak) + collapse duplicate rows before they render
-    searchResults.value = dedupeForTable(rankForTable([...cards, ...sealed], q))
+    searchResults.value = dedupeForTable(cards.length ? rankForTable([...cards, ...sealed], q) : sealed)
     searchUnderstood.value = understood
   } catch {
     if (seq !== searchSeq) return

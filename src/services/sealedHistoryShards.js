@@ -7,6 +7,11 @@ const RETRY = 15 * 1000
 const MAX_BYTES = 99999
 const MAX_DECODED = 800000
 const MAX_CACHED_SHARDS = 64
+// The service worker preserves this runtime cache across app updates.
+// It stores only public shared guide files by their versioned path, never
+// individual SKU IDs, collection contents, or local snapshots.
+const RUNTIME_CACHE = 'rarebox-runtime-v1'
+const MAX_PERSISTED_SHARDS = 96
 const releaseCache = new Map()
 const shardCache = new Map()
 const releaseId = /^[0-9a-f]{20}$/
@@ -41,8 +46,7 @@ function cached(cache, key, load, max = 1) {
   return entry.promise
 }
 
-async function readJson(path, digest) {
-  const resp = await fetch(path, { signal: AbortSignal.timeout(8000) })
+async function decodeResponse(resp, digest) {
   if (!resp.ok || Number(resp.headers.get('content-length')) > MAX_BYTES) throw new Error('sealed_shard_unavailable')
   const bytes = new Uint8Array(await resp.arrayBuffer())
   if (bytes.length > MAX_BYTES) throw new Error('sealed_shard_size')
@@ -52,7 +56,7 @@ async function readJson(path, digest) {
     if (hex !== digest) throw new Error('sealed_shard_integrity')
   }
   const json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-  if (!digest) return json
+  if (!digest) return { json, bytes }
   // Only verified bytes reach the decompressor. A bounded reader rejects
   // inflated/partial artifacts before parsing any observation row.
   if (json?.encoding !== 'gzip+base64' || typeof json.payload !== 'string' ||
@@ -74,9 +78,71 @@ async function readJson(path, digest) {
     }
     if (total !== json.bytes) throw new Error('sealed_shard_decoded_length')
     text.push(decoder.decode())
-    return JSON.parse(text.join(''))
+    return { json: JSON.parse(text.join('')), bytes }
   } finally {
     reader.cancel().catch(() => {})
+  }
+}
+
+function isManifest(doc) {
+  return doc?.schema === 1 && releaseId.test(doc.revision) && plain(doc.namespaces)
+}
+
+// Serialize pruning, rather than asking CacheStorage for all keys on every
+// concurrent archive request in a large wallet or across multiple games.
+let writes = Promise.resolve()
+function persistPublicFile(storage, path, bytes, isShard) {
+  writes = writes.catch(() => {}).then(async () => {
+    await storage.put(path, new Response(bytes, {
+      headers: { 'content-type': 'application/json' },
+    }))
+    if (!isShard) return
+    const keys = (await storage.keys()).filter(key =>
+      new URL(key.url).pathname.startsWith(BASE + '/')
+      && !new URL(key.url).pathname.endsWith('/manifest.json'))
+    for (const key of keys.slice(0, Math.max(0, keys.length - MAX_PERSISTED_SHARDS))) {
+      await storage.delete(key)
+    }
+  }).catch(() => {})
+  return writes
+}
+
+async function readJson(path, digest) {
+  let storage
+  try {
+    storage = await globalThis.caches?.open(RUNTIME_CACHE)
+  } catch { /* Some browsers disable persisted site data. */ }
+  async function remembered() {
+    if (!storage) return null
+    try {
+      const response = await storage.match(path)
+      if (!response) return null
+      const { json } = await decodeResponse(response, digest)
+      if (digest || isManifest(json)) return json
+    } catch {
+      try { await storage.delete(path) } catch { /* Ignore unavailable cache. */ }
+    }
+    return null
+  }
+  // Shards are immutable, available under a release ID, and verified by
+  // digest on every read so an invalid remembered asset cannot become data.
+  // Manifests are network-first so a new compatible release is discoverable.
+  if (digest || globalThis.navigator?.onLine === false) {
+    const hit = await remembered()
+    if (hit) return hit
+  }
+  try {
+    const response = await fetch(path, { signal: AbortSignal.timeout(8000) })
+    const { json, bytes } = await decodeResponse(response, digest)
+    if (!digest && !isManifest(json)) throw new Error('sealed_manifest_invalid')
+    if (storage) await persistPublicFile(storage, path, bytes, Boolean(digest))
+    return json
+  } catch (err) {
+    if (!digest) {
+      const hit = await remembered()
+      if (hit) return hit
+    }
+    throw err
   }
 }
 

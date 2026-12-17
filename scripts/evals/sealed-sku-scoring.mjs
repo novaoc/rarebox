@@ -39,13 +39,9 @@ await runEval('sealed SKU scoring — set-qualified queries pick the right box',
   assert(hit3 === LIVE_RESULTS[0], 'no usable tokens falls back to first priced result')
   ok('token-less query keeps original order')
 
-  // The refresh call site actually sends the set-qualified query for sealed.
   const src = read('src/views/PortfolioView.vue')
-  assert(
-    src.includes("[item.name, item.setName].filter(Boolean).join(' ')"),
-    'PortfolioView sealed refresh must join name + setName into the query'
-  )
   assert(src.includes('if (item.tcgplayerId) return sealedQuote(item)'), 'Catalog refresh must resolve the exact SKU')
-  assert(src.includes('quote?.product_url === item.pcUrl'), 'Legacy refresh must verify the original PriceCharting product')
-  ok('exact catalog SKU first; legacy lookup checks the original product and includes setName')
+  assert(src.includes('return exactSealedPriceCharting(item, { discover })'), 'Legacy lookup must use the verified provider gate')
+  ok('exact catalog SKU first; legacy lookup uses the exact provider gate')
+
 })

@@ -15,6 +15,7 @@ import db from '../db.js'
 const HIST_BASE = 'https://raw.githubusercontent.com/novaoc/rarebox-price-history/main/data'
 const LEGACY_BASE = 'https://raw.githubusercontent.com/tcgdex/price-history/master/en'
 const SET_TTL = 1000 * 60 * 60 * 12 // 12h — data updates once a day
+const FETCH_TIMEOUT = 6000
 
 // ── Key normalization (must mirror scripts in rarebox-price-history) ───────
 
@@ -108,6 +109,7 @@ export function resolveHistoryKey(ref) {
 // ── Set-file fetch with two-layer cache (memory + IndexedDB) ────────────────
 
 const _mem = new Map()
+const _pending = new Map()
 
 async function fromIdb(key) {
   try { return (await db.state.get('hist:' + key))?.value ?? null } catch { return null }
@@ -117,7 +119,7 @@ function toIdb(key, val) {
 }
 
 async function fetchJson(url) {
-  const res = await fetch(url)
+  const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })
   if (res.status === 404) return { __miss: true }
   if (!res.ok) throw new Error(`http_${res.status}`)
   return res.json()
@@ -126,20 +128,23 @@ async function fetchJson(url) {
 async function fetchSetFile(base, key, path) {
   const hit = _mem.get(key)
   if (hit && Date.now() - hit.ts < SET_TTL) return hit.val
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    const stale = hit?.val ?? await fromIdb(key)
-    if (stale) return stale
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return hit?.val ?? await fromIdb(key)
   }
-  try {
-    const val = await fetchJson(`${base}/${path}`)
-    _mem.set(key, { val, ts: Date.now() })
-    toIdb(key, val)
-    return val
-  } catch {
-    const stale = hit?.val ?? await fromIdb(key)
-    if (stale) return stale
-    return null
-  }
+  const inFlight = _pending.get(key)
+  if (inFlight) return inFlight
+  const request = (async () => {
+    try {
+      const val = await fetchJson(`${base}/${path}`)
+      _mem.set(key, { val, ts: Date.now() })
+      toIdb(key, val)
+      return val
+    } catch {
+      return hit?.val ?? await fromIdb(key)
+    }
+  })().finally(() => _pending.delete(key))
+  _pending.set(key, request)
+  return request
 }
 
 export async function fetchSetHistory(game, setKey) {
@@ -192,7 +197,10 @@ export async function fetchPriceHistory(ref) {
 
   const variants = {}
   const sources = {}
-  const setFile = await fetchSetHistory(k.game, k.setKey)
+  const [setFile, legacy] = await Promise.all([
+    fetchSetHistory(k.game, k.setKey),
+    k.game === 'pokemon' ? fetchLegacyPokemon(k.setKey, k.cardKey) : null,
+  ])
   const card = setFile && !setFile.__miss ? setFile.cards?.[k.cardKey] : null
   if (card) {
     for (const [sub, pts] of Object.entries(card)) {
@@ -207,15 +215,12 @@ export async function fetchPriceHistory(ref) {
 
   // Do not combine the legacy condition averages with conditionless
   // market guides. Even an identically spelled key is a separate source.
-  if (k.game === 'pokemon') {
-    const legacy = await fetchLegacyPokemon(k.setKey, k.cardKey)
-    if (legacy) {
-      for (const [vk, pts] of Object.entries(legacy)) {
-        if (!pts.length) continue
-        const key = 'tcgdex:' + vk
-        variants[key] = pts
-        sources[key] = 'tcgdex'
-      }
+  if (legacy) {
+    for (const [vk, pts] of Object.entries(legacy)) {
+      if (!pts.length) continue
+      const key = 'tcgdex:' + vk
+      variants[key] = pts
+      sources[key] = 'tcgdex'
     }
   }
 
