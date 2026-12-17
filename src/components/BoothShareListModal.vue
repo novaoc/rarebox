@@ -10,9 +10,9 @@
         <!-- Step 1: pick shops -->
         <template v-if="stage === 'pick'">
           <p class="share-desc">
-            Bundle saved booths into one <strong>directory</strong> — one QR or
-            link that hands someone the whole list. Great for organizers:
-            collect every seller's booth, share the hall in one code.
+            Bundle saved booths into one <strong>directory</strong>. The default
+            link and QR include each booth, with no upload or internet needed
+            to import in Rarebox once the app is loaded.
           </p>
           <div class="dirfield">
             <label>Directory title</label>
@@ -25,12 +25,13 @@
               <span class="dir-pick-sub">{{ s.booth.items.length }} · {{ fmtMoney(boothTotal(s.booth)) }}</span>
             </label>
           </div>
+          <p v-if="selected.length > MAX_DIRECTORY_ENTRIES" class="share-short-note" role="status">Choose {{ MAX_DIRECTORY_ENTRIES }} or fewer booths per directory.</p>
           <p v-if="buildError" class="share-short-note share-short-error">{{ buildError }}</p>
         </template>
 
         <!-- Step 2: building -->
         <template v-else-if="stage === 'building'">
-          <p class="share-desc">Packing booths — each gets a tiny short link so the whole hall fits one code…</p>
+          <p class="share-desc">Packing booths on this device…</p>
           <div class="dir-progress"><div class="bar"><i :style="{ width: (built / selected.length * 100) + '%' }"></i></div></div>
           <p class="dir-progress-label">{{ built }} / {{ selected.length }}</p>
         </template>
@@ -38,13 +39,14 @@
         <!-- Step 3: share artifacts -->
         <template v-else>
           <div class="qr-container">
-            <canvas ref="qrCanvas" class="qr-canvas"></canvas>
+            <canvas ref="qrCanvas" v-show="frameCount" class="qr-canvas"></canvas>
           </div>
-          <div v-if="frameCount > 1" class="share-frame-info">
+          <p v-if="qrError" class="share-short-note share-short-error" role="alert">Couldn’t draw the QR. You can still copy the link.</p>
+          <div v-else-if="frameCount > 1" class="share-frame-info">
             <span class="badge badge-accent">{{ currentFrame + 1 }} / {{ frameCount }}</span>
-            <span class="text-muted" style="font-size: 12px">animated — scan from Rarebox (Booth → Scan)</span>
+            <span class="text-muted" style="font-size: 12px">Moving QR · scan with Rarebox (Booth → Scan)</span>
           </div>
-          <p v-else class="share-hint">Scannable with any phone camera — it's just a link.</p>
+          <p v-else-if="frameCount" class="share-hint">Single QR · scan with a phone camera or Rarebox.</p>
 
           <div class="share-link-row">
             <input class="input share-link-input" :value="shareUrl" readonly @click="$event.target.select()" />
@@ -56,9 +58,19 @@
             to download — once added, every shop works offline.
           </p>
           <p v-else class="share-short-note">
-            Built fully self-contained (no shortener) — bigger code, but the
-            import needs no connection at all.
+            Self-contained. Import offline with the Rarebox app already loaded.
           </p>
+
+          <button v-if="usedShortener" class="btn btn-secondary btn-sm directory-switch" @click="useLocal">Show self-contained directory</button>
+          <template v-else>
+            <button class="btn btn-secondary btn-sm directory-switch" :disabled="!online || compacting" @click="makeCompact">
+              {{ compacting ? 'Making online directory…' : 'Make compact online directory' }}
+            </button>
+            <p class="share-short-note">
+              Optional: sends the selected booth links to da.gd. Buyers need internet to open the booths inside.
+            </p>
+          </template>
+          <p v-if="compactError" class="share-short-note share-short-error" role="alert">{{ compactError }}</p>
 
           <div class="share-info">
             <span class="text-muted" style="font-size: 12px">
@@ -71,7 +83,7 @@
       <div class="modal-footer">
         <template v-if="stage === 'pick'">
           <button class="btn btn-secondary" @click="$emit('close')">Cancel</button>
-          <button class="btn btn-primary" :disabled="!selected.length" @click="build">
+          <button class="btn btn-primary" :disabled="!selected.length || selected.length > MAX_DIRECTORY_ENTRIES" @click="build">
             Build directory ({{ selected.length }})
           </button>
         </template>
@@ -82,10 +94,9 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onBeforeUnmount } from 'vue'
-import QRCode from 'qrcode'
-import { boothToUrl, boothTotal, dagdShorten, directoryToUrl, encodeDirectoryBytes } from '../utils/booth'
-import { buildFrames } from '../utils/qrTransfer'
+import { computed, ref, onBeforeUnmount } from 'vue'
+import { boothToUrl, boothTotal, boothShareUrl, dagdShorten, encodeDirectoryBytes, MAX_DIRECTORY_ENTRIES } from '../utils/booth'
+import { useBoothQr } from '../composables/useBoothQr'
 
 const props = defineProps({ shops: { type: Array, required: true } })
 defineEmits(['close'])
@@ -95,94 +106,101 @@ const title = ref('')
 const selected = ref(props.shops.map(s => s.id))
 const built = ref(0)
 const buildError = ref('')
-const usedShortener = ref(true)
-
+const usedShortener = ref(false)
+const compacting = ref(false)
+const compactError = ref('')
+const online = ref(navigator.onLine !== false)
 const qrCanvas = ref(null)
 const shareUrl = ref('')
-const urlSize = ref('')
+const urlSize = computed(() => shareUrl.value.length < 1024 ? shareUrl.value.length + ' chars' : (shareUrl.value.length / 1024).toFixed(1) + 'k chars')
 const copied = ref(false)
-const frameCount = ref(0)
-const currentFrame = ref(0)
-
-const SINGLE_QR_LIMIT = 2300
-const FRAME_MS = 400
-let frames = []
-let frameTimer = null
+const { frameCount, currentFrame, qrError, show } = useBoothQr(qrCanvas)
+let localEntries
+let localDirectory
+let request
+let closed = false
 
 function fmtMoney(n) {
   return '$' + (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
+async function pack(entries) {
+  const bytes = await encodeDirectoryBytes(title.value, entries)
+  return { bytes, url: boothShareUrl(bytes, 'd') }
+}
+
+function showDirectory(directory, shortened) {
+  if (closed) return
+  usedShortener.value = shortened
+  shareUrl.value = directory.url
+  stage.value = 'done'
+  return show(directory.url, directory.bytes)
+}
+
+function useLocal() {
+  if (localDirectory) showDirectory(localDirectory, false)
+}
+
 async function build() {
+  if (!selected.value.length || selected.value.length > MAX_DIRECTORY_ENTRIES || stage.value !== 'pick') return
   stage.value = 'building'
   built.value = 0
   buildError.value = ''
-  const chosen = props.shops.filter(s => selected.value.includes(s.id))
-  const entries = []
-  let shortenerOk = navigator.onLine
-
-  for (const s of chosen) {
-    const fullUrl = await boothToUrl(s.booth)
-    let ref = fullUrl
-    if (shortenerOk) {
-      try {
-        ref = 'dgd:' + await dagdShorten(fullUrl)
-      } catch {
-        // da.gd down → fall back to self-contained entries for the rest too,
-        // so the directory doesn't mix half-working refs
-        shortenerOk = false
-        ref = fullUrl
-      }
+  try {
+    localEntries = []
+    for (const s of props.shops.filter(s => selected.value.includes(s.id))) {
+      const ref = await boothToUrl(s.booth)
+      if (closed) return
+      // v1 readers support embedded booth links up to this length.
+      if (ref.length > 65536) throw new Error('Embedded booth is too large')
+      localEntries.push({
+        name: s.booth.name, venue: s.booth.venue,
+        count: s.booth.items.length, total: boothTotal(s.booth), ref,
+      })
+      built.value++
     }
-    entries.push({
-      name: s.booth.name,
-      venue: s.booth.venue,
-      count: s.booth.items.length,
-      total: boothTotal(s.booth),
-      ref,
-    })
-    built.value++
-  }
-  if (!shortenerOk) {
-    // rebuild any earlier short refs as full URLs for consistency
-    for (let i = 0; i < entries.length; i++) {
-      if (entries[i].ref.startsWith('dgd:')) entries[i].ref = await boothToUrl(chosen[i].booth)
+    localDirectory = await pack(localEntries)
+    await showDirectory(localDirectory, false)
+  } catch {
+    if (!closed) {
+      stage.value = 'pick'
+      buildError.value = 'These booths won’t fit in one offline directory. Select fewer booths and try again.'
     }
-  }
-  usedShortener.value = shortenerOk
-
-  shareUrl.value = await directoryToUrl(title.value, entries)
-  urlSize.value = shareUrl.value.length < 1024 ? `${shareUrl.value.length} chars` : `${(shareUrl.value.length / 1024).toFixed(1)}k chars`
-  stage.value = 'done'
-  await nextTick()
-
-  if (shareUrl.value.length <= SINGLE_QR_LIMIT) {
-    frameCount.value = 1
-    await QRCode.toCanvas(qrCanvas.value, shareUrl.value, {
-      width: 300, margin: 2,
-      color: { dark: '#141414', light: '#ffffff' },
-      errorCorrectionLevel: 'M',
-    })
-  } else {
-    const bytes = await encodeDirectoryBytes(title.value, entries)
-    frames = buildFrames(bytes)
-    frameCount.value = frames.length
-    drawFrame(0)
-    frameTimer = setInterval(() => {
-      currentFrame.value = (currentFrame.value + 1) % frames.length
-      drawFrame(currentFrame.value)
-    }, FRAME_MS)
   }
 }
 
-async function drawFrame(i) {
-  if (!qrCanvas.value || !frames[i]) return
-  await QRCode.toCanvas(qrCanvas.value, [{ data: frames[i], mode: 'byte' }], {
-    width: 300, margin: 2,
-    color: { dark: '#141414', light: '#ffffff' },
-    errorCorrectionLevel: 'M',
-  })
+async function makeCompact() {
+  if (!online.value || compacting.value || !localEntries) return
+  const current = new AbortController()
+  request = current
+  compactError.value = ''
+  compacting.value = true
+  try {
+    const entries = []
+    // Bound concurrent requests and stop queued work if one link fails.
+    for (const entry of localEntries) {
+      if (current.signal.aborted) return
+      const code = await dagdShorten(entry.ref, current.signal)
+      entries.push({ ...entry, ref: 'dgd:' + code })
+    }
+    const directory = await pack(entries)
+    if (!current.signal.aborted && online.value) await showDirectory(directory, true)
+  } catch {
+    if (!closed && !current.signal.aborted) compactError.value = 'Couldn’t make a compact directory. Your self-contained QR and link are unchanged.'
+  } finally {
+    if (request === current) compacting.value = false
+  }
 }
+
+function onConnectivity() {
+  online.value = navigator.onLine !== false
+  if (!online.value) {
+    request?.abort()
+    if (usedShortener.value) useLocal()
+  }
+}
+window.addEventListener('online', onConnectivity)
+window.addEventListener('offline', onConnectivity)
 
 async function copyLink() {
   try {
@@ -192,7 +210,12 @@ async function copyLink() {
   } catch { /* manual select */ }
 }
 
-onBeforeUnmount(() => { if (frameTimer) clearInterval(frameTimer) })
+onBeforeUnmount(() => {
+  closed = true
+  request?.abort()
+  window.removeEventListener('online', onConnectivity)
+  window.removeEventListener('offline', onConnectivity)
+})
 </script>
 
 <style scoped>
@@ -220,8 +243,9 @@ onBeforeUnmount(() => { if (frameTimer) clearInterval(frameTimer) })
 .share-frame-info { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
 .share-hint { text-align: center; font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
 .share-link-row { display: flex; gap: 8px; margin-bottom: 10px; }
-.share-link-input { flex: 1; font-family: monospace; font-size: 11px; }
+.share-link-input { flex: 1; min-width: 0; font-family: monospace; font-size: 11px; }
 .share-short-note { font-size: 11.5px; color: var(--text-muted); text-align: center; margin-bottom: 10px; line-height: 1.4; }
 .share-short-error { color: var(--danger); font-weight: 600; }
 .share-info { text-align: center; }
+.directory-switch { display: block; margin: 0 auto 10px; }
 </style>

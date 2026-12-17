@@ -16,12 +16,8 @@
  * 250 items ≈ 9 RBX2 frames (3.6s/cycle) and a ~7k-char URL, well
  * inside TinyURL's and da.gd's limits.
  *
- * Directories (#d=...) are the event-scale answer: instead of packing
- * every booth into one code, a directory carries one ~30-byte entry per
- * booth — name, venue, count, total, and a da.gd short code (da.gd is
- * CORS-open both to create and to RESOLVE links, so the importing
- * device expands each entry itself). A 40-booth hall fits a single
- * camera-scannable QR.
+ * Directories (#d=...) default to embedded booth URLs for offline import.
+ * Organizers can separately opt into compact directories backed by da.gd.
  */
 import { gzip, gunzip } from './qrTransfer.js'
 import { loadWantlist } from './wantlist.js'
@@ -30,6 +26,7 @@ const BOOTHS_KEY = 'rarebox_booths'
 const SAVED_SHOPS_KEY = 'rarebox_saved_shops'
 export const SHARE_VERSION = 1
 export const DIR_VERSION = 1
+export const MAX_DIRECTORY_ENTRIES = 200
 
 /** Hard cap on listings per booth. Since live/big QRs ride da.gd short
  *  links (measured: 32KB URLs accepted, 64KB rejected), the envelope is
@@ -229,10 +226,14 @@ export async function encodeBoothBytes(booth) {
   return gzip(JSON.stringify(packBooth(booth)))
 }
 
-/** booth → full share URL */
+/** Build a self-contained link from the same bytes used in the QR frames. */
+export function boothShareUrl(bytes, kind = 'b', origin = window.location.origin) {
+  if (bytes.length > MAX_SHARE_BYTES) throw new Error('Share payload too large')
+  return `${origin}/booth#${kind}=${bytesToBase64Url(bytes)}`
+}
+
 export async function boothToUrl(booth, origin = window.location.origin) {
-  const bytes = await encodeBoothBytes(booth)
-  return `${origin}/booth#b=${bytesToBase64Url(bytes)}`
+  return boothShareUrl(await encodeBoothBytes(booth), 'b', origin)
 }
 
 // Decompression amplification guard: a legit 250-item booth gzips to
@@ -347,14 +348,13 @@ function packDirectory(title, entries) {
   }
 }
 
-const MAX_DIR_ENTRIES = 200
 function unpackDirectory(packed) {
   if (!packed || packed.dv !== DIR_VERSION || !Array.isArray(packed.e)) {
     throw new Error('Not a Rarebox booth directory')
   }
   return {
     title: str(packed.t, 120),
-    entries: packed.e.slice(0, MAX_DIR_ENTRIES).map((en) => {
+    entries: packed.e.slice(0, MAX_DIRECTORY_ENTRIES).map((en) => {
       const [name, venue, count, total, ref] = Array.isArray(en) ? en : []
       // Self-contained entries carry a full #b= booth URL, which can run to
       // many KB — a 200-char clamp broke every offline directory at decode
@@ -370,8 +370,7 @@ export async function encodeDirectoryBytes(title, entries) {
 }
 
 export async function directoryToUrl(title, entries, origin = window.location.origin) {
-  const bytes = await encodeDirectoryBytes(title, entries)
-  return `${origin}/booth#d=${bytesToBase64Url(bytes)}`
+  return boothShareUrl(await encodeDirectoryBytes(title, entries), 'd', origin)
 }
 
 export async function decodeDirectoryBytes(bytes) {
@@ -389,9 +388,12 @@ export async function directoryFromLocation(hashOrUrl) {
 /** Shorten a URL with da.gd. Unlike TinyURL, da.gd also lets the browser
  *  RESOLVE codes (CORS * on /coshorten), which is what makes compact
  *  directories possible. Returns the short code (not the full URL). */
-export async function dagdShorten(url) {
+export async function dagdShorten(url, signal) {
   // half-dead venue Wi-Fi hangs fetches for minutes — fail fast instead
-  const resp = await fetch('https://da.gd/shorten?url=' + encodeURIComponent(url), { signal: AbortSignal.timeout(8000) })
+  const timeout = AbortSignal.timeout(8000)
+  const resp = await fetch('https://da.gd/shorten?url=' + encodeURIComponent(url), {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout, referrerPolicy: 'no-referrer',
+  })
   const text = (await resp.text()).trim()
   if (!resp.ok || !text.startsWith('https://da.gd/')) throw new Error('shorten failed')
   return text.slice('https://da.gd/'.length)

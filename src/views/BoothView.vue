@@ -8,27 +8,27 @@
           <div class="shop-meta">
             <span>📦 {{ dirViewing.entries.length }} booth{{ dirViewing.entries.length !== 1 ? 's' : '' }}</span>
             <span v-if="dirChecking" class="text-muted">checking links…</span>
-            <span v-else-if="dirExpired" class="badge badge-danger">{{ dirExpired }} expired</span>
+            <span v-else-if="dirNeedsInternet" class="badge badge-info">{{ dirNeedsInternet }} need internet</span>
           </div>
-          <p class="shop-note">A booth directory — each entry downloads as its own shop, saved for offline.</p>
+          <p class="shop-note">Save each booth as its own shop. Once saved, it works offline.</p>
         </div>
       </div>
 
       <div class="shop-actions">
-        <button class="btn btn-primary" :disabled="dirBusy || !dirLive" @click="addAllFromDirectory">
-          {{ dirBusy ? `Adding booth ${dirDone + 1} / ${dirViewing.entries.length}…` : `⭐ Add all to saved shops${dirExpired ? ` (${dirLive})` : ''}` }}
+        <button class="btn btn-primary" :disabled="dirBusy || dirChecking || !dirReady" @click="addAllFromDirectory">
+          {{ dirBusy ? `Adding booth ${dirDone + 1} / ${dirViewing.entries.length}…` : `⭐ Add all to saved shops${dirNeedsInternet ? ` (${dirReady})` : ''}` }}
         </button>
         <button class="btn btn-secondary" :disabled="dirBusy" @click="dirViewing = null">Back to Booth</button>
       </div>
-      <p v-if="dirExpired && !dirChecking" class="shop-compare-note">
-        {{ dirExpired }} booth{{ dirExpired !== 1 ? 's' : '' }} expired — the seller's share link no longer exists, so {{ dirExpired !== 1 ? 'they are' : 'it is' }} skipped.
+      <p v-if="dirNeedsInternet" class="shop-compare-note" role="status">
+        Some booths use online links. Connect to the internet to add those booths; entries included in the QR can be added offline.
       </p>
       <div v-if="dirBusy" class="dir-progress">
         <div class="bar"><i :style="{ width: (dirDone / dirViewing.entries.length * 100) + '%' }"></i></div>
       </div>
 
       <div class="booth-grid">
-        <div v-for="(en, i) in dirViewing.entries" :key="i" class="booth-card card" :class="{ 'booth-card-dead': en.status === 'dead' }">
+        <div v-for="(en, i) in dirViewing.entries" :key="i" class="booth-card card">
           <div class="booth-card-name">{{ en.name }}</div>
           <div class="booth-card-meta">
             <span v-if="en.venue">📍 {{ en.venue }}</span>
@@ -37,7 +37,7 @@
           </div>
           <div class="booth-card-sub">
             <span v-if="en.status === 'ok'" class="badge badge-success">✓ Saved</span>
-            <span v-else-if="en.status === 'dead'" class="badge badge-danger">Expired — link is gone</span>
+            <span v-else-if="offlineLink(en)" class="badge badge-info">Internet needed</span>
             <span v-else-if="en.status === 'err'" class="badge badge-danger">⚠ Couldn't load</span>
             <span v-else-if="en.status === 'busy'" class="badge badge-info">Downloading…</span>
           </div>
@@ -194,6 +194,7 @@
           <p>No booths yet. Selling at a show, a store table, or out of a binder? Set one up in a minute.</p>
         </div>
 
+        <p v-if="exportError" class="text-danger" role="alert">{{ exportError }}</p>
         <div class="booth-grid">
           <div v-for="b in booths" :key="b.id" class="booth-card card">
             <div class="booth-card-name">{{ b.name }}</div>
@@ -206,6 +207,7 @@
             <div class="booth-card-actions">
               <router-link :to="`/booth/${b.id}`" class="btn btn-secondary btn-sm">Edit</router-link>
               <router-link :to="`/booth/${b.id}/table`" class="btn btn-secondary btn-sm"><RbIcon name="bolt" :size="14" /> Table</router-link>
+              <button class="btn btn-secondary btn-sm" type="button" :aria-label="'Export Excel for ' + b.name" @click="downloadBoothReport(b)">Export Excel</button>
               <button class="btn btn-primary btn-sm" :disabled="!b.items.length" @click="shareBooth = b">Share</button>
               <button class="btn btn-ghost btn-sm" @click="deleteBooth(b.id)">Delete</button>
             </div>
@@ -312,7 +314,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
-import { lotLabel, listingToShelfItem } from '../utils/boothInventory'
+import { ensureBoothReportLotIds, lotLabel, listingToShelfItem } from '../utils/boothInventory'
 import { useWorkspace } from '../composables/useWorkspace'
 import { loadJournal, todayEntries, journalTotals } from '../utils/boothJournal'
 import jsQR from 'jsqr'
@@ -336,6 +338,17 @@ const router = useRouter()
 const booths = ref(loadBooths())
 const { role } = useWorkspace()
 const journal = loadJournal()
+const exportError = ref('')
+async function downloadBoothReport(booth) {
+  exportError.value = ''
+  try {
+    const { exportBoothLedger } = await import('../utils/boothExcel')
+    if (ensureBoothReportLotIds(booth)) saveBooths(booths.value)
+    exportBoothLedger(booth, loadJournal())
+  } catch {
+    exportError.value = 'Couldn’t download the booth workbook. Try Export Excel again.'
+  }
+}
 const day = journalTotals(todayEntries(journal))
 const stock = computed(() => {
   const listings = booths.value.flatMap(b => b.items)
@@ -636,46 +649,56 @@ const filterHits = computed(() => {
 
 // ── Directory import ──
 const dirChecking = ref(false)
+const dirOnline = ref(navigator.onLine !== false)
+let dirCheckId = 0
+const offlineLink = en => !dirOnline.value && !en.resolvedUrl && en.ref.startsWith('dgd:')
+const dirNeedsInternet = computed(() => dirViewing.value?.entries.filter(en => en.status !== 'ok' && offlineLink(en)).length || 0)
+const dirReady = computed(() => dirViewing.value?.entries.filter(en => en.status !== 'ok' && !offlineLink(en)).length || 0)
 
 function showDirectory(dir) {
   dirViewing.value = { ...dir, entries: dir.entries.map(e => ({ ...e, status: '', resolvedUrl: '' })) }
   verifyDirectory()
 }
 
-// Short-link entries can rot (the seller's da.gd code is gone). Verify
-// them as soon as the directory opens — the check IS the resolve, so
-// nothing is wasted: live entries keep their resolved URL and Add All
-// skips the second fetch. Self-contained (full-URL) entries can't die.
+// Legacy/compact directory links still resolve online. A failed
+// request is not evidence that a link expired, and can be retried.
 async function verifyDirectory() {
   const dir = dirViewing.value
-  const queue = dir.entries.filter(en => en.ref.startsWith('dgd:'))
-  if (!queue.length || !navigator.onLine) return
-  dirChecking.value = true
+  const run = ++dirCheckId
+  const queue = dir?.entries.filter(en => en.status !== 'ok' && !en.resolvedUrl && en.ref.startsWith('dgd:')) || []
+  dirChecking.value = queue.length > 0 && dirOnline.value
+  if (!dirChecking.value) return
+  const current = () => dirCheckId === run && dirViewing.value === dir && dirOnline.value
   async function worker() {
-    while (queue.length) {
+    while (queue.length && current()) {
       const en = queue.shift()
       try {
         const url = await dagdResolve(en.ref.slice(4))
         if (!/[#&]b=/.test(url)) throw new Error('not a booth link')
-        en.resolvedUrl = url
+        if (current()) { en.resolvedUrl = url; en.status = '' }
       } catch {
-        en.status = 'dead'
+        if (current()) en.status = 'err'
       }
     }
   }
   await Promise.all(Array.from({ length: 4 }, worker))
-  if (dirViewing.value === dir) dirChecking.value = false
+  if (dirCheckId === run) dirChecking.value = false
 }
 
-const dirExpired = computed(() => dirViewing.value?.entries.filter(e => e.status === 'dead').length || 0)
-const dirLive = computed(() => dirViewing.value ? dirViewing.value.entries.length - dirExpired.value : 0)
+function updateDirectoryConnectivity() {
+  dirOnline.value = navigator.onLine !== false
+  if (!dirOnline.value) {
+    dirCheckId++
+    dirChecking.value = false
+  } else if (!dirBusy.value) verifyDirectory()
+}
 
 async function addAllFromDirectory() {
   if (!dirViewing.value || dirBusy.value) return
   dirBusy.value = true
   dirDone.value = 0
   for (const en of dirViewing.value.entries) {
-    if (en.status === 'ok' || en.status === 'dead') { dirDone.value++; continue }
+    if (en.status === 'ok' || offlineLink(en)) { dirDone.value++; continue }
     en.status = 'busy'
     try {
       const booth = en.resolvedUrl
@@ -785,10 +808,15 @@ onMounted(() => {
   // opening a booth/directory link while already on /booth only changes
   // the hash — no remount, so watch for it
   window.addEventListener('hashchange', checkIncoming)
+  window.addEventListener('online', updateDirectoryConnectivity)
+  window.addEventListener('offline', updateDirectoryConnectivity)
 })
 onBeforeUnmount(() => {
   stopScan()
   window.removeEventListener('hashchange', checkIncoming)
+  window.removeEventListener('online', updateDirectoryConnectivity)
+  window.removeEventListener('offline', updateDirectoryConnectivity)
+  dirCheckId++
 })
 </script>
 
@@ -826,8 +854,6 @@ onBeforeUnmount(() => {
 .booth-hit-price { font-size: 11px; flex-shrink: 0; }
 
 /* directory import */
-.booth-card-dead { opacity: 0.55; }
-.booth-card-dead .booth-card-name { text-decoration: line-through; }
 .dir-progress { margin: -4px 0 12px; }
 .bar { height: 14px; border: 2px solid var(--ink); border-radius: 8px; background: var(--bg-secondary); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--success); transition: width .3s ease; }

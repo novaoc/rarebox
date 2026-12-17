@@ -8,9 +8,8 @@
 
       <div class="modal-body">
         <p class="share-desc">
-          Buyers open the link or scan the code — your booth rebuilds on their
-          device. Nothing is uploaded anywhere: the whole booth travels inside
-          the link itself.
+          The full link and default QR contain a snapshot of your booth. No upload is needed.
+          For offline sharing, buyers should open Rarebox’s Booth scanner before the show.
         </p>
 
         <div v-if="building" class="share-building"><div class="spinner"></div></div>
@@ -23,39 +22,49 @@
               <option v-for="b in booth.binders" :key="b.id" :value="b.id">{{ b.icon }} {{ b.name }} ({{ binderItems(booth, b).length }})</option>
             </select>
           </div>
-          <div class="qr-container">
-            <canvas ref="qrCanvas" class="qr-canvas"></canvas>
-          </div>
-          <div v-if="frameCount > 1" class="share-frame-info">
-            <span class="badge badge-accent">{{ currentFrame + 1 }} / {{ frameCount }}</span>
-            <span class="text-muted" style="font-size: 12px">offline mode: animated — scan from Rarebox (Booth → Scan). Reopen with a connection for a camera-friendly code.</span>
-          </div>
-          <p v-else-if="qrShortUrl" class="share-hint">Scannable with any phone camera — a short link to the whole booth (stored by da.gd).</p>
-          <p v-else class="share-hint">Scannable with any phone camera — it's just a link.</p>
+          <p v-if="buildError" class="share-short-note share-short-error" role="alert">{{ buildError }}</p>
+          <template v-else>
+            <div class="qr-container">
+              <canvas ref="qrCanvas" v-show="frameCount" class="qr-canvas"></canvas>
+            </div>
+            <p v-if="qrError" class="share-short-note share-short-error" role="alert">Couldn’t draw the QR. You can still copy the full link.</p>
+            <div v-else-if="frameCount > 1" class="share-frame-info">
+              <span class="badge badge-accent">{{ currentFrame + 1 }} / {{ frameCount }}</span>
+              <span class="text-muted" style="font-size: 12px">Moving QR · open Rarebox (Booth → Scan). Works offline with the app already loaded.</span>
+            </div>
+            <p v-else-if="shortQr" class="share-hint">Online short-link QR (TinyURL). Buyers need internet.</p>
+            <p v-else-if="frameCount" class="share-hint">Single QR · scan with a phone camera or Rarebox. Offline, use Rarebox with the app already loaded.</p>
 
-          <button class="btn btn-secondary btn-sm share-poster-btn" :disabled="posterBusy" @click="downloadPoster">
-            {{ posterBusy ? 'Building poster…' : '🖼 Download as picture' }}
-          </button>
-          <p v-if="posterError" class="share-short-note share-short-error">{{ posterError }}</p>
+            <button v-if="!large || (shortUrl && online)" class="btn btn-secondary btn-sm share-poster-btn" :disabled="posterBusy" @click="downloadPoster">
+              {{ posterBusy ? 'Building poster…' : large ? '🖼 Download online-link poster' : '🖼 Download as picture' }}
+            </button>
+            <p v-else class="share-hint">This booth won’t fit in a one-code poster. Scan the moving QR offline, choose a smaller binder, or create an online short link for a poster.</p>
+            <p v-if="posterError" class="share-short-note share-short-error" role="alert">{{ posterError }}</p>
 
-          <div class="share-link-row">
-            <input class="input share-link-input" :value="shareUrl" readonly @click="$event.target.select()" />
-            <button class="btn btn-primary btn-sm" @click="copyLink">{{ copied ? '✓' : 'Copy link' }}</button>
-          </div>
+            <div class="share-link-row">
+              <input class="input share-link-input" aria-label="Full booth link" :value="shareUrl" readonly @click="$event.target.select()" />
+              <button class="btn btn-primary btn-sm" @click="copyLink">{{ copied ? '✓' : 'Copy link' }}</button>
+            </div>
 
-          <div v-if="shortUrl" class="share-link-row">
-            <input class="input share-link-input share-link-short" :value="shortUrl" readonly @click="$event.target.select()" />
-            <button class="btn btn-primary btn-sm" @click="copyShort">{{ copiedShort ? '✓' : 'Copy short' }}</button>
-          </div>
-          <button v-else class="btn btn-secondary btn-sm share-shorten-btn" :disabled="shortening" @click="shorten">
-            {{ shortening ? 'Shortening…' : '✂️ Shorten for socials' }}
-          </button>
-          <p v-if="shortUrl" class="share-short-note">Short link is stored by TinyURL and needs internet to open — the QR and full link stay self-contained.</p>
-          <p v-if="shortenError" class="share-short-note share-short-error">{{ shortenError }}</p>
+            <div v-if="shortUrl" class="share-link-row">
+              <input class="input share-link-input share-link-short" aria-label="Online short booth link" :value="shortUrl" readonly @click="$event.target.select()" />
+              <button class="btn btn-primary btn-sm" @click="copyShort">{{ copiedShort ? '✓' : 'Copy short' }}</button>
+            </div>
+            <button v-if="shortUrl && online" class="btn btn-secondary btn-sm share-shorten-btn" @click="shortQr = !shortQr">
+              {{ shortQr ? 'Show self-contained QR' : 'Show online short-link QR' }}
+            </button>
+            <button v-else-if="!shortUrl" class="btn btn-secondary btn-sm share-shorten-btn" :disabled="shortening || !online" @click="shorten">
+              {{ shortening ? 'Shortening…' : '✂️ Shorten for socials (online)' }}
+            </button>
+            <p class="share-short-note">
+              {{ online ? 'Optional: shortening sends this booth’s full share link to TinyURL. Buyers need internet to open the short link.' : 'You’re offline. The full link and default QR still work in Rarebox with the app already loaded.' }}
+            </p>
+            <p v-if="shortenError" class="share-short-note share-short-error" role="alert">{{ shortenError }}</p>
+          </template>
 
           <div class="share-info">
             <span class="text-muted" style="font-size: 12px">
-              {{ booth.items?.length || 0 }} listing{{ (booth.items?.length || 0) !== 1 ? 's' : '' }} ·
+              {{ sharedBooth.items?.length || 0 }} listing{{ (sharedBooth.items?.length || 0) !== 1 ? 's' : '' }} ·
               {{ fmtMoney(total) }} · link {{ urlSize }}
             </span>
           </div>
@@ -70,10 +79,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick, watch, computed } from 'vue'
+import { ref, onBeforeUnmount, watch, computed } from 'vue'
 import QRCode from 'qrcode'
-import { encodeBoothBytes, boothToUrl, boothTotal, fmtBoothDate, dagdShorten, binderItems } from '../utils/booth'
-import { buildFrames } from '../utils/qrTransfer'
+import { encodeBoothBytes, boothShareUrl, boothTotal, fmtBoothDate, binderItems } from '../utils/booth'
+import { boothQrOptions, SINGLE_BOOTH_QR_LIMIT, useBoothQr } from '../composables/useBoothQr'
 
 const props = defineProps({ booth: { type: Object, required: true } })
 defineEmits(['close'])
@@ -89,9 +98,14 @@ const shortenError = ref('')
 const copiedShort = ref(false)
 const posterBusy = ref(false)
 const posterError = ref('')
-const frameCount = ref(0)
-const currentFrame = ref(0)
-const qrShortUrl = ref('')
+const buildError = ref('')
+const shortQr = ref(false)
+const online = ref(navigator.onLine !== false)
+const large = computed(() => shareUrl.value.length > SINGLE_BOOTH_QR_LIMIT)
+const { frameCount, currentFrame, qrError, reset, show } = useBoothQr(qrCanvas)
+let bytes
+let revision = 0
+let shortenRequest
 // Per-binder QR: share one lens of the table as its own code — the
 // buyer side just sees a smaller booth, no new share format needed
 const scope = ref('all')
@@ -104,129 +118,94 @@ const sharedBooth = computed(() => {
 })
 const total = computed(() => boothTotal(sharedBooth.value))
 
-// A URL QR up to ~2.3KB stays comfortably scannable by native cameras;
-// bigger booths switch to the animated RBX2 code (in-app scanner).
-const SINGLE_QR_LIMIT = 2300
-const FRAME_MS = 400
-let frames = []
-let frameTimer = null
-
 function fmtMoney(n) {
   return '$' + (n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-watch(scope, () => {
-  if (frameTimer) { clearInterval(frameTimer); frameTimer = null }
-  qrShortUrl.value = ''
-  shortUrl.value = ''
-  building.value = true
-  prepare()
-})
-
-function onShareOnline() {
-  if (frameCount.value > 1) {
-    if (frameTimer) { clearInterval(frameTimer); frameTimer = null }
-    building.value = true
-    prepare()
-  }
-}
-window.addEventListener('online', onShareOnline)
-
 async function prepare() {
-  shareUrl.value = await boothToUrl(sharedBooth.value)
-  urlSize.value = shareUrl.value.length < 1024 ? `${shareUrl.value.length} chars` : `${(shareUrl.value.length / 1024).toFixed(1)}k chars`
-  building.value = false
-  await nextTick()
-  if (shareUrl.value.length <= SINGLE_QR_LIMIT) {
-    frames = []
-    frameCount.value = 1
-    await QRCode.toCanvas(qrCanvas.value, shareUrl.value, {
-      width: 300, margin: 2,
-      color: { dark: '#141414', light: '#ffffff' },
-      errorCorrectionLevel: 'M',
-    })
-    return
-  }
-  // Big booth: shorten via da.gd so it stays ONE camera-scannable QR —
-  // anyone's phone opens it, no Rarebox needed. Animated frames are only
-  // the offline fallback (shortener unreachable).
+  const run = ++revision
+  reset()
+  shortenRequest?.abort()
+  shortening.value = false
+  shortQr.value = false
+  shortUrl.value = ''
+  shortenError.value = ''
+  posterError.value = ''
+  building.value = true
+  buildError.value = ''
+  shareUrl.value = ''
   try {
-    if (navigator.onLine === false) throw new Error('offline')
-    const code = await dagdShorten(shareUrl.value)
-    qrShortUrl.value = 'https://da.gd/' + code
-    frames = []
-    frameCount.value = 1
-    await QRCode.toCanvas(qrCanvas.value, qrShortUrl.value, {
-      width: 300, margin: 2,
-      color: { dark: '#141414', light: '#ffffff' },
-      errorCorrectionLevel: 'M',
-    })
-    return
-  } catch { /* offline / da.gd down — animate below */ }
-  const bytes = await encodeBoothBytes(sharedBooth.value)
-  frames = buildFrames(bytes)
-  frameCount.value = frames.length
-  drawFrame(0)
-  frameTimer = setInterval(() => {
-    currentFrame.value = (currentFrame.value + 1) % frames.length
-    drawFrame(currentFrame.value)
-  }, FRAME_MS)
+    const payload = await encodeBoothBytes(sharedBooth.value)
+    if (run !== revision) return
+    shareUrl.value = boothShareUrl(payload)
+    bytes = payload
+    urlSize.value = shareUrl.value.length < 1024 ? shareUrl.value.length + ' chars' : (shareUrl.value.length / 1024).toFixed(1) + 'k chars'
+    building.value = false
+    await draw()
+  } catch {
+    if (run !== revision) return
+    building.value = false
+    buildError.value = 'Couldn’t make a booth QR. Try sharing a smaller binder.'
+  }
 }
 
-async function drawFrame(i) {
-  if (!qrCanvas.value || !frames[i]) return
-  await QRCode.toCanvas(qrCanvas.value, [{ data: frames[i], mode: 'byte' }], {
-    width: 300, margin: 2,
-    color: { dark: '#141414', light: '#ffffff' },
-    errorCorrectionLevel: 'M',
-  })
+function draw() {
+  if (shareUrl.value && !building.value) return show(shortQr.value && online.value ? shortUrl.value : shareUrl.value, bytes)
 }
 
-// TinyURL allows browser calls from rarebox.io (CORS) — the request goes
-// straight from the seller's device to TinyURL, never through us. The
-// trade-off is explicit in the UI: the short link lives in their database
-// and needs internet to resolve; the QR/full link stay self-contained.
 async function shorten() {
+  if (shortening.value || !online.value || !shareUrl.value) return
+  const run = revision
+  const request = new AbortController()
+  shortenRequest = request
   shortening.value = true
   shortenError.value = ''
   try {
-    const resp = await fetch('https://tinyurl.com/api-create.php?url=' + encodeURIComponent(shareUrl.value))
+    const resp = await fetch('https://tinyurl.com/api-create.php?url=' + encodeURIComponent(shareUrl.value), {
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]), referrerPolicy: 'no-referrer',
+    })
     const text = (await resp.text()).trim()
-    if (!resp.ok || !text.startsWith('https://tinyurl.com/')) throw new Error('bad response')
-    shortUrl.value = text
+    if (!resp.ok || !/^https:\/\/tinyurl\.com\/[a-z0-9_-]+$/i.test(text)) throw new Error('bad response')
+    if (run === revision && !request.signal.aborted) shortUrl.value = text
   } catch {
-    shortenError.value = navigator.onLine
-      ? "Couldn't shorten right now — the full link works everywhere."
-      : 'Shortening needs a connection — the full link works everywhere.'
+    if (run === revision && !request.signal.aborted) {
+      shortenError.value = 'Couldn’t shorten the link. You can still use the full link or default QR.'
+    }
   } finally {
-    shortening.value = false
+    if (shortenRequest === request) shortening.value = false
   }
 }
+
+function onConnectivity() {
+  online.value = navigator.onLine !== false
+  if (!online.value) {
+    shortenRequest?.abort()
+    shortQr.value = false
+  }
+}
+window.addEventListener('online', onConnectivity)
+window.addEventListener('offline', onConnectivity)
+watch(shortQr, draw)
+watch(sharedBooth, prepare, { immediate: true })
 
 /**
  * Downloadable QR poster — Tactile-branded (cream paper, RB sticker,
  * booth-name chip, QR on a white mat with a hard shadow, games band).
  * 1080×1350 (4:5) so it posts clean on socials and prints fine.
- * Big booths can't fit a camera-scannable QR, so the poster falls back
- * to the TinyURL short link (shortened on demand).
+ * Large booths need a short link the seller explicitly created before
+ * requesting an online-only poster. Download never uploads anything.
  */
 async function downloadPoster() {
   posterBusy.value = true
   posterError.value = ''
+  const run = revision
+  const booth = sharedBooth.value
+  const shortPoster = large.value
   try {
-    let url = shareUrl.value
-    if (url.length > SINGLE_QR_LIMIT) {
-      if (!shortUrl.value) await shorten()
-      if (!shortUrl.value) throw new Error('shorten-failed')
-      url = shortUrl.value
-    }
-
+    const url = shortPoster ? shortUrl.value : shareUrl.value
+    if (!url || (shortPoster && !online.value)) throw new Error('QR not available')
     const qr = document.createElement('canvas')
-    await QRCode.toCanvas(qr, url, {
-      width: 520, margin: 0,
-      color: { dark: '#141414', light: '#ffffff' },
-      errorCorrectionLevel: 'M',
-    })
+    await QRCode.toCanvas(qr, url, boothQrOptions(520))
 
     const W = 1080, H = 1350
     const canvas = document.createElement('canvas')
@@ -259,11 +238,11 @@ async function downloadPoster() {
 
     // booth name chip (rotated sticker) — painted in the booth's brand
     // color when one is set, Rarebox yellow otherwise
-    const brandHex = /^#[0-9a-f]{6}$/i.test(sharedBooth.value.brand?.color || '') ? sharedBooth.value.brand.color : ''
+    const brandHex = /^#[0-9a-f]{6}$/i.test(booth.brand?.color || '') ? booth.brand.color : ''
     const chipBg = brandHex || YELLOW
     const [cr, cg, cb] = [1, 3, 5].map(i => parseInt(chipBg.slice(i, i + 2), 16))
     const chipInk = (0.299 * cr + 0.587 * cg + 0.114 * cb) > 140 ? INK : '#ffffff'
-    const name = (sharedBooth.value.name || 'Card booth').slice(0, 34)
+    const name = (booth.name || 'Card booth').slice(0, 34)
     ctx.font = `900 50px ${FONT}`
     const nameW = ctx.measureText(name).width + 72
     ctx.save()
@@ -280,7 +259,7 @@ async function downloadPoster() {
     ctx.restore()
 
     // venue / table / date
-    const meta = [sharedBooth.value.venue, sharedBooth.value.table && `Table ${sharedBooth.value.table}`, fmtBoothDate(sharedBooth.value.date)].filter(Boolean).join('  ·  ')
+    const meta = [booth.venue, booth.table && `Table ${booth.table}`, fmtBoothDate(booth.date)].filter(Boolean).join('  ·  ')
     if (meta) {
       ctx.fillStyle = '#5f5a51'
       ctx.font = `700 34px ${FONT}`
@@ -301,11 +280,11 @@ async function downloadPoster() {
     ctx.fillStyle = '#5f5a51'
     ctx.font = `700 32px ${FONT}`
     ctx.textAlign = 'center'
-    ctx.fillText('Scan to browse this booth', W / 2, matY + matSize + 68)
-    const count = sharedBooth.value.items?.length || 0
+    ctx.fillText(shortPoster ? 'Scan to browse · internet needed' : 'Scan to browse this booth', W / 2, matY + matSize + 68)
+    const count = booth.items?.length || 0
     ctx.fillStyle = INK
     ctx.font = `900 42px ${FONT}`
-    ctx.fillText(`${count} listing${count !== 1 ? 's' : ''}  ·  ${fmtMoney(total.value)} full table`, W / 2, matY + matSize + 128)
+    ctx.fillText(`${count} listing${count !== 1 ? 's' : ''}  ·  ${fmtMoney(boothTotal(booth))} full table`, W / 2, matY + matSize + 128)
 
     // marketing line + games band
     ctx.font = `900 40px ${FONT}`
@@ -318,15 +297,15 @@ async function downloadPoster() {
     ctx.fillText('POKÉMON  ★  MAGIC  ★  YU-GI-OH!  ★  ONE PIECE  ★  LORCANA  ★  RIFTBOUND', W / 2, H - 38)
 
     const blob = await new Promise(res => canvas.toBlob(res, 'image/png'))
+    if (run !== revision) return
+    if (!blob) throw new Error('No image')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `${(sharedBooth.value.name || 'booth').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-qr.png`
+    a.download = `${(booth.name || 'booth').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-qr.png`
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 5000)
   } catch {
-    posterError.value = navigator.onLine
-      ? "Couldn't build the poster — big booths need a short link first."
-      : 'Big booths need a connection once to build a poster (short link).'
+    if (run === revision) posterError.value = 'Couldn’t build the poster. You can still share the QR or full link.'
   } finally {
     posterBusy.value = false
   }
@@ -348,10 +327,11 @@ async function copyLink() {
   } catch { /* user can select manually */ }
 }
 
-onMounted(prepare)
 onBeforeUnmount(() => {
-  window.removeEventListener('online', onShareOnline)
-  if (frameTimer) clearInterval(frameTimer)
+  revision++
+  shortenRequest?.abort()
+  window.removeEventListener('online', onConnectivity)
+  window.removeEventListener('offline', onConnectivity)
 })
 </script>
 
@@ -364,6 +344,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius);
   box-shadow: var(--shadow-xs);
   background: #fff;
+  max-width: 100%; height: auto;
 }
 .share-frame-info { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
 .share-hint { text-align: center; font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
@@ -373,7 +354,7 @@ onBeforeUnmount(() => {
 .share-poster-btn { display: block; margin: 0 auto 12px; }
 .share-short-note { font-size: 11.5px; color: var(--text-muted); text-align: center; margin-bottom: 10px; line-height: 1.4; }
 .share-short-error { color: var(--danger); font-weight: 600; }
-.share-link-input { flex: 1; font-family: monospace; font-size: 11px; }
+.share-link-input { flex: 1; min-width: 0; font-family: monospace; font-size: 11px; }
 .share-info { text-align: center; }
 .share-scope { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12.5px; font-weight: 800; }
 .share-scope .select { flex: 1; }
