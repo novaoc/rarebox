@@ -192,11 +192,11 @@
     <!-- Appearance -->
     <div class="settings-section card mb-4">
       <h3 class="settings-section-title">Appearance</h3>
-      <p class="text-secondary" style="font-size:13px;margin-bottom:12px">Tactile comes in lights-on and lights-off. "System" follows your device setting.</p>
-      <div class="flex gap-2" style="flex-wrap:wrap">
-        <button v-for="opt in ['light','dark','system']" :key="opt"
-          class="btn btn-sm" :class="themePref === opt ? 'btn-primary' : 'btn-secondary'"
-          @click="setTheme(opt)" style="text-transform:capitalize">{{ opt }}</button>
+      <p class="settings-desc">Rarebox follows your device by default. Choose Light or Dark to override it.</p>
+      <div class="flex gap-2" style="flex-wrap:wrap" role="group" aria-label="Theme">
+        <button v-for="opt in themeOptions" :key="opt.value" type="button"
+          class="btn btn-sm" :class="themePref === opt.value ? 'btn-primary' : 'btn-secondary'"
+          :aria-pressed="themePref === opt.value" @click="setThemePref(opt.value)">{{ opt.label }}</button>
       </div>
     </div>
 
@@ -371,7 +371,7 @@
 
 <script setup>
 import RbIcon from '../components/icons/RbIcon.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { usePortfolioStore } from '../stores/portfolio'
 import { exportPortfolioToExcel, exportAllPortfolios } from '../utils/excel'
@@ -392,9 +392,20 @@ const resetConfirmText = ref('')
 const showLocalSync = ref(false)
 const appVersion = __APP_VERSION__ // injected by Vite from package.json
 
-const hideLoader = ref(localStorage.getItem('hide_load_indicator') === 'true')
+function loadHideLoader() {
+  try { return localStorage.getItem('hide_load_indicator') === 'true' } catch { return false }
+}
+
+const hideLoader = ref(loadHideLoader())
+const themeOptions = [
+  { value: 'system', label: 'Use device setting' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
 const themePref = ref(getThemePref())
-function setTheme(opt) { themePref.value = opt; setThemePref(opt) }
+function syncThemePref() { themePref.value = getThemePref() }
+onMounted(() => window.addEventListener('rarebox-theme', syncThemePref))
+onUnmounted(() => window.removeEventListener('rarebox-theme', syncThemePref))
 
 // Alert state — alerts live in plain localStorage (no reactivity), so a
 // version ref is bumped after every mutation to force the computeds to
@@ -428,7 +439,7 @@ function shareRarebox() {
 }
 
 function saveUiPrefs() {
-  localStorage.setItem('hide_load_indicator', hideLoader.value.toString())
+  try { localStorage.setItem('hide_load_indicator', hideLoader.value.toString()) } catch { return }
   // Dispatch storage event manually for the current tab
   window.dispatchEvent(new Event('storage'))
 }
@@ -476,7 +487,7 @@ onMounted(() => {
 const totalItems = computed(() => store.portfolios.reduce((s, p) => s + p.items.length, 0))
 
 const cacheCount = computed(() => {
-  return Object.keys(localStorage).filter(k => k.startsWith('ph_cache_')).length
+  try { return Object.keys(localStorage).filter(k => k.startsWith('ph_cache_')).length } catch { return 0 }
 })
 
 const storageUsed = ref('Calculating…')
@@ -500,9 +511,11 @@ async function calcStorage() {
 
   // Fallback: localStorage + estimated IndexedDB card size
   let bytes = 0
-  for (const key of Object.keys(localStorage)) {
-    bytes += (localStorage.getItem(key) || '').length * 2
-  }
+  try {
+    for (const key of Object.keys(localStorage)) {
+      bytes += (localStorage.getItem(key) || '').length * 2
+    }
+  } catch { /* blocked browser storage */ }
   const counts = cardCounts.value?.total
   if (counts) bytes += counts * 400
   storageUsed.value = formatBytes(bytes)

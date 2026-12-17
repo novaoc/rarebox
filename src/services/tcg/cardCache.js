@@ -74,7 +74,7 @@ export function getCardCount() {
 // ── Persistence helpers ─────────────────────────────────────────────────────
 
 export function isCardDatabaseReady() {
-  return localStorage.getItem('rarebox_card_db_ready') === '1'
+  try { return localStorage.getItem('rarebox_card_db_ready') === '1' } catch { return false }
 }
 
 export function saveCardDatabaseReady() {
@@ -91,9 +91,7 @@ const PREFS_KEY = 'rarebox_tcg_prefs'
 
 /** Get user's selected TCGs. Returns null if never set (first visit). */
 export function getTcgPrefs() {
-  const raw = localStorage.getItem(PREFS_KEY)
-  if (!raw) return null
-  try { return JSON.parse(raw) } catch { return null }
+  try { return JSON.parse(localStorage.getItem(PREFS_KEY)) } catch { return null }
 }
 
 /** Save user's selected TCG list. */
