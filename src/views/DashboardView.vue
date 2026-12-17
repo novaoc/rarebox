@@ -13,18 +13,22 @@
       </section>
 
       <!-- ── Shelf chips: scope the hero, chart, movers + binder ───── -->
-      <div v-if="store.portfolios.length > 1" class="shelf-chips mb-4">
-        <button class="shelf-chip" :class="{ active: !selectedShelfId }" :aria-pressed="!selectedShelfId" @click="selectedShelfId = null">All shelves</button>
-        <button
-          v-for="p in store.portfolios"
-          :key="p.id"
-          class="shelf-chip"
-          :class="{ active: selectedShelfId === p.id }"
-          :aria-pressed="selectedShelfId === p.id"
-          @click="selectedShelfId = selectedShelfId === p.id ? null : p.id"
-        >
-          <span class="shelf-chip-dot" :style="{ background: p.color }"></span>{{ p.name }}
-        </button>
+      <div v-if="store.portfolios.length > 1" class="shelf-picker mb-4" role="group" aria-label="Filter by shelf">
+        <div class="shelf-chips" @focusin="revealShelfChip">
+          <button type="button" class="shelf-chip" :class="{ active: !selectedShelfId }" :aria-pressed="!selectedShelfId" @click="selectedShelfId = null">All shelves</button>
+          <button
+            v-for="p in store.portfolios"
+            :key="p.id"
+            type="button"
+            class="shelf-chip"
+            :class="{ active: selectedShelfId === p.id }"
+            :aria-pressed="selectedShelfId === p.id"
+            @click="selectedShelfId = selectedShelfId === p.id ? null : p.id"
+          >
+            <span class="shelf-chip-dot" :style="{ background: p.color }" aria-hidden="true"></span>
+            <span class="shelf-chip-name">{{ p.name }}</span>
+          </button>
+        </div>
       </div>
 
       <!-- ── Hero: what's it worth (all shelves, or the picked one) ── -->
@@ -288,6 +292,22 @@ const { chosen, event, today } = useWorkspace()
 // ── Home modules: change → progress → wants ───────────────────────────
 
 const selectedShelfId = ref(null)
+
+function revealShelfChip(event) {
+  const rail = event.currentTarget
+  if (getComputedStyle(rail.parentElement).position !== 'sticky') return
+  const chip = event.target.closest('.shelf-chip')
+  if (!chip) return
+  // External keyboard focus on a touch viewport can otherwise reveal only
+  // the start of a long chip. Move the rail horizontally, not the page.
+  const viewport = rail.getBoundingClientRect()
+  const bounds = chip.getBoundingClientRect()
+  const style = getComputedStyle(rail)
+  const left = bounds.left - viewport.left - parseFloat(style.paddingLeft)
+  const right = bounds.right - viewport.right + parseFloat(style.paddingRight)
+  if (left < 0 || right > 0) rail.scrollLeft += left < 0 ? left : right
+}
+
 const visiblePortfolios = computed(() =>
   selectedShelfId.value
     ? store.portfolios.filter(p => p.id === selectedShelfId.value)
@@ -803,6 +823,24 @@ async function refreshAllPrices() {
 .shelf-chip:active { box-shadow: var(--shadow-pressed); transform: translate(1px, 1px); }
 .shelf-chip.active { background: var(--accent); box-shadow: var(--shadow-pressed); transform: translate(1px, 1px); }
 .shelf-chip-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink); }
+
+@media (max-width: 849px) {
+  /* Keep the outer rail sticky, not the inner horizontal scroll container. */
+  .shelf-picker {
+    position: sticky;
+    top: var(--app-header-height);
+    z-index: 30;
+    background: var(--bg-primary);
+  }
+  .shelf-chips {
+    padding: 6px;
+    scroll-padding-inline: 6px;
+    touch-action: pan-x pan-y;
+  }
+  .shelf-chip { min-height: 44px; max-width: 100%; white-space: nowrap; }
+  .shelf-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .shelf-chip-dot { flex-shrink: 0; }
+}
 
 .today-card {
   display: flex;

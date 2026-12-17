@@ -160,3 +160,25 @@ assert.equal(exported['Recorded Purchase Cost'], 40.37)
 assert.equal(exported['Estimated Value'], 1.01)
 assert.equal(exported['Estimated Gain/Loss'], .64)
 console.log('PASS calendar windows, dated legacy values, dollar coverage, totals and Excel')
+
+// Real sealed guides must not be buried by better covered but flat saved
+// estimates. The same chart can deliberately display the saved references.
+const shelfAsOf = Date.parse('2026-12-17T02:25:00Z')
+const flatSaved = [point('2026-10-10', 500), point('2026-12-12', 500), point('2026-12-17', 500)]
+const guides = [point('2026-10-10', 475), point('2026-12-11', 480), point('2026-12-16', 510)]
+const sealedShelf = [
+  ...Array.from({ length: 8 }, () => ({ quantity: 1, currentCents: 50000, saved: flatSaved, exact: guides })),
+  ...Array.from({ length: 15 }, () => ({ quantity: 1, currentCents: 50000, saved: flatSaved, exact: [] })),
+]
+assert.equal(selectShelfHistory(sealedShelf, 'all', shelfAsOf).source, 'saved', 'mixed shelf default still uses best coverage')
+const sealedMarket = selectShelfHistory(sealedShelf, 'all', shelfAsOf, 'exact')
+assert.equal(sealedMarket.source, 'exact')
+assert.equal(sealedMarket.covered, 8)
+assert.equal(sealedMarket.total, 23)
+assert.deepEqual(sealedMarket.points.map(p => p.y), [3800, 3840, 4080])
+assert.deepEqual(selectShelfHistory(sealedShelf, '7d', shelfAsOf, 'exact').points.map(p => p.y), [3840, 4080])
+const olderOnly = [{ quantity: 1, saved: flatSaved, exact: guides.slice(0, 1) }]
+assert.deepEqual(selectShelfHistory(olderOnly, '7d', shelfAsOf, 'exact').points, [], 'no silent saved fallback for short sealed windows')
+assert.equal(selectShelfHistory(sealedShelf, 'all', shelfAsOf, 'saved').covered, 23)
+assert.deepEqual(selectShelfHistory(sealedShelf, 'all', shelfAsOf, 'saved').points.map(p => p.y), [11500, 11500, 11500])
+console.log('PASS sealed history prioritizes observed guides and preserves saved estimates separately')
