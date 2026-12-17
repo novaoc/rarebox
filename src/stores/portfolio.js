@@ -17,6 +17,7 @@ function itemShelfValue(item) {
   if (item.type === 'card') {
     return finiteMoney(item.currentMarketPrice) ?? finiteMoney(item.purchasePrice) ?? 0
   }
+  if (item.type === 'sealed') return finiteMoney(item.currentValue)
   return finiteMoney(item.currentValue) ?? finiteMoney(item.purchasePrice) ?? 0
 }
 
@@ -361,16 +362,19 @@ export const usePortfolioStore = defineStore('portfolio', () => {
       const qty = i.quantity || 1
       return s + itemShelfValue(i) * qty
     }, 0)
-    const gain = totalValue - totalCost
-    const gainPct = totalCost > 0 ? (gain / totalCost) * 100 : 0
+    const unpricedSealed = items.filter(i => i.type === 'sealed' && itemShelfValue(i) == null)
+    const pricedCost = totalCost - unpricedSealed.reduce((s, i) => s + (i.purchasePrice || 0) * (i.quantity || 1), 0)
+    const gain = totalValue - pricedCost
+    const gainPct = pricedCost > 0 ? (gain / pricedCost) * 100 : 0
     const topGainer = items.reduce((best, item) => {
+      if (item.type === 'sealed' && itemShelfValue(item) == null) return best
       const cost = finiteMoney(item.purchasePrice) ?? 0
       const val = itemShelfValue(item)
       const g = cost > 0 ? (val - cost) / cost * 100 : 0
       return g > (best?.gain || -Infinity) ? { item, gain: g } : best
     }, null)
 
-    return { totalCost, totalValue, gain, gainPct, itemCount: items.length, topGainer }
+    return { totalCost, totalValue, gain, gainPct, itemCount: items.length, topGainer, unpricedSealed: unpricedSealed.length }
   }
 
   // ── Snapshot system ──────────────────────────────────────────────────

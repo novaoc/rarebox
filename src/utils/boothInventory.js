@@ -8,7 +8,7 @@ export function lotIdentity(item) {
   // These fields stay local by default. The QR has its own public allow-list.
   const out = {}
   for (const field of ['grade', 'gradingCompany', 'certNumber', 'priceVariant', 'sealedType',
-    'pcProductId', 'pcGuidePath', 'tcgplayerId', 'upc', '_lang', 'setId', 'rarity']) {
+    'pcProductId', 'pcGuidePath', 'slabPriceMode', 'tcgplayerId', 'upc', '_lang', 'setId', 'rarity']) {
     if (item[field] != null && item[field] !== '') out[field] = item[field]
   }
   return out

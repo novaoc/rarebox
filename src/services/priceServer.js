@@ -11,7 +11,8 @@ import {
   pickRiftboundPcCandidate,
 } from '../utils/riftboundVariant.js'
 
-import { matchGradedGuide, parseGradedGuideRef, trackedSlabRef } from '../utils/gradedGuide.js'
+import { canFindAutomaticSlabGuide, matchGradedGuide, parseGradedGuideRef, trackedSlabRef,
+  slabIdentityKey, verifiedSlabGuideRef, findSlabGuideQuery } from '../utils/gradedGuide.js'
 import { pcGradeForItem, riftboundGradedFetchGuard } from '../utils/gradedPriceQuery.js'
 
 const PC_BASE = 'https://www.pricecharting.com'
@@ -48,20 +49,20 @@ export async function checkServerHealth() {
  * Search PriceCharting JSON API.
  * Returns array of { productName, consoleName, price1, price2, price3, id, imageUri }
  */
-async function searchPC(query) {
+async function searchPC(query, { automatic = false } = {}) {
   const key = `search:${query.toLowerCase()}`
   const cached = cacheGet(key)
   if (cached) return cached
 
   const url = `${PC_BASE}/search-products?type=prices&q=${encodeURIComponent(query)}`
-  const MAX_RETRIES = 2
+  const MAX_RETRIES = automatic ? 0 : 2
   let lastError
 
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     try {
       const res = await fetch(url, {
         headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(automatic ? 7000 : 15000),
       })
       if (res.status === 429 || res.status >= 500) {
         if (attempt < MAX_RETRIES) {
@@ -200,7 +201,7 @@ function verifiedSlabQuote(slab, ref, data) {
     product_path: canonical.path, product_url: data.product_url, product_name: slab.name || slab.cardData?.name }
 }
 
-export async function lookupSlabGuide(slab, input) {
+export async function lookupSlabGuide(slab, input, { automatic = false } = {}) {
   const source = String(input || '').trim()
   if (!source) throw new Error('empty_query')
   if (!riftboundGradedFetchGuard(slab, '').ok) throw new Error('missing_number')
@@ -210,7 +211,7 @@ export async function lookupSlabGuide(slab, input) {
   // From the search results, validate candidate names and sets before making
   // any quote request. CHALLENGE/OFFLINE means no suggestion, never a proxy.
   let products
-  try { products = await searchPC(source) } catch { throw new Error('search_unavailable') }
+  try { products = await searchPC(source, { automatic }) } catch { throw new Error('search_unavailable') }
   const matches = new Map()
   for (const product of products) {
     const id = String(product.id || '')
@@ -224,6 +225,41 @@ export async function lookupSlabGuide(slab, input) {
   if (matches.size !== 1) throw new Error('ambiguous_printing')
   const exact = { id: matches.keys().next().value }
   return verifiedSlabQuote(slab, exact, await fetchFullGradePrices(exact))
+}
+
+// In-flight dedupe and bounded failure cooldown only. Nothing about these
+// network attempts is saved in a collection or sent in analytics.
+const automaticSlabRequests = new Map()
+const automaticSlabMisses = new Map()
+const AUTO_SLAB_RETRY = 5 * 60 * 1000
+const AUTO_SLAB_REQUEST_LIMIT = 4
+let autoSearchBlockedUntil = 0
+
+export function discoverSlabGuide(slab) {
+  if (!canFindAutomaticSlabGuide(slab)) return Promise.resolve(null)
+  const key = slabIdentityKey(slab)
+  if (automaticSlabRequests.has(key)) return automaticSlabRequests.get(key)
+  const now = Date.now()
+  if ((automaticSlabMisses.get(key) || 0) > now
+    || automaticSlabRequests.size >= AUTO_SLAB_REQUEST_LIMIT) return Promise.resolve(null)
+  const ref = verifiedSlabGuideRef(slab)
+  if (!ref && autoSearchBlockedUntil > now) return Promise.resolve(null)
+  const request = (async () => {
+    try {
+      if (ref) return verifiedSlabQuote(slab, ref, await fetchFullGradePrices(ref))
+      return await lookupSlabGuide(slab, findSlabGuideQuery(slab), { automatic: true })
+    } catch (error) {
+      if (error.message === 'search_unavailable') autoSearchBlockedUntil = Date.now() + AUTO_SLAB_RETRY
+      if (automaticSlabMisses.size >= 200) automaticSlabMisses.delete(automaticSlabMisses.keys().next().value)
+      automaticSlabMisses.set(key, Date.now() + AUTO_SLAB_RETRY)
+      // Unavailable, wrong printing, or no quote: never change the holding.
+      return null
+    } finally {
+      automaticSlabRequests.delete(key)
+    }
+  })()
+  automaticSlabRequests.set(key, request)
+  return request
 }
 
 export async function refreshSlabGuide(slab) {

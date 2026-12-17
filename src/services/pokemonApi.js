@@ -197,7 +197,14 @@ async function enrichEnCards(cards) {
 export function getMarketPrice(card, variantKey = null) {
   const prices = card?.tcgplayer?.prices
   if (!prices) return null
-  const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  const num = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
+  if (card?._lang === 'ja') {
+    // Japanese finish keys refer to separate products. A missing Master
+    // Ball is not a quote for the normal copy, and vice versa.
+    const key = variantKey || 'normal'
+    const quote = num(prices[key]?.market) ?? num(prices[key]?.mid)
+    return variantKey || quote == null ? quote : { price: quote, variant: key }
+  }
 
   if (variantKey && card._exactEnPrices && !prices[variantKey]) return null
   if (variantKey && prices[variantKey]) {
@@ -222,6 +229,11 @@ export function getMarketPrice(card, variantKey = null) {
 
 // Never give a stale bundled observation a new shelf-refresh timestamp.
 export function getRefreshMarketPrice(card, variantKey = null, now = Date.now()) {
+  if (card?._lang === 'ja') {
+    const observed = Date.parse(card._priceStamp)
+    if (!card._exactJpPrices || !Number.isFinite(observed) || observed > now || now - observed > 36 * 60 * 60 * 1000) return null
+    return getMarketPrice(card, variantKey || 'normal')
+  }
   if (card?._exactEnPrices) {
     const observed = Date.parse(card._priceStamp)
     if (!Number.isFinite(observed) || observed > now || now - observed > 36 * 60 * 60 * 1000) return null
@@ -427,16 +439,26 @@ export async function getJapaneseSets() {
 // leading zeros.
 let _jpPrices = null
 let _jpVariants = null
+let _jpPriceStamp = null
+let _jpPriceExpires = 0
+let _jpPriceLoading = null
 async function loadJpPriceAsset() {
-  if (_jpPrices) return
-  try {
-    const res = await fetch('/jp-prices.json', { signal: AbortSignal.timeout(10000) })
-    if (res.ok) {
-      const d = await res.json()
-      _jpPrices = d.prices || {}
-      _jpVariants = d.variants || {}
-    }
-  } catch { /* leave null — retry next call (first attempt may be offline) */ }
+  if (_jpPrices && Date.now() < _jpPriceExpires) return
+  if (!_jpPriceLoading) _jpPriceLoading = (async () => {
+    try {
+      const res = await fetch('/jp-prices.json', { signal: AbortSignal.timeout(10000) })
+      if (res.ok) {
+        const d = await res.json()
+        if (d.prices && typeof d.prices === 'object') {
+          _jpPrices = d.prices
+          _jpVariants = d.variants || {}
+          _jpPriceStamp = typeof d.stamp === 'string' ? d.stamp : null
+          _jpPriceExpires = Date.now() + 15 * 60 * 1000
+        }
+      }
+    } catch { /* leave null — retry next call (first attempt may be offline) */ }
+  })().finally(() => { _jpPriceLoading = null })
+  return _jpPriceLoading
 }
 async function getJpPriceMap() {
   await loadJpPriceAsset()
@@ -454,33 +476,56 @@ async function getJpVariantMap() {
  *  offers "Master Ball — $45.60" alongside Normal. */
 function jpTcgPrices(price, variantPrices) {
   const out = {}
-  if (price != null) out.normal = { market: price, low: null, mid: price }
+  if (Number.isFinite(price) && price >= 0) out.normal = { market: price, low: null, mid: null }
   for (const [slug, v] of Object.entries(variantPrices || {})) {
-    if (v != null) out[slug] = { market: v, low: null, mid: v }
+    if (slug !== 'normal' && Number.isFinite(v) && v >= 0) out[slug] = { market: v, low: null, mid: null }
   }
   return Object.keys(out).length ? out : null
+}
+
+function jpPriceFields(key, jpPrices, jpVariants, jpIdx) {
+  const variants = jpVariants[key] || {}
+  // The legacy price asset could promote its cheapest separately listed
+  // finish into the base slot. The JP name index records the base product
+  // independently, so only trust that slot when the base is corroborated.
+  const legacy = jpPrices[key]
+  const base = !_jpPrices ? jpIdx.baseQuotes[key]
+    : legacy === 0 || !Object.keys(variants).length ? legacy
+      : Date.parse(jpIdx.stamp) === Date.parse(_jpPriceStamp) ? jpIdx.baseQuotes[key] : null
+  const prices = jpTcgPrices(base, variants)
+  return {
+    tcgplayer: prices ? { prices } : undefined,
+    _lang: 'ja',
+    _exactJpPrices: true,
+    _priceStamp: _jpPrices ? _jpPriceStamp : jpIdx.stamp,
+    tcgplayerId: jpIdx.pids[key] ? String(jpIdx.pids[key]) : undefined,
+  }
 }
 
 // English names + tcgplayer product ids + set meta (logos, scan flags)
 // from /jp-index.json — the same asset that powers JP search-by-EN-name.
 let _jpIndex = null
+let _jpIndexExpires = 0
 async function getJpIndex() {
-  if (_jpIndex) return _jpIndex
+  if (_jpIndex && Date.now() < _jpIndexExpires) return _jpIndex
   try {
     const res = await fetch('/jp-index.json', { signal: AbortSignal.timeout(10000) })
     if (res.ok) {
       const d = await res.json()
       const names = {}
       const pids = {}
-      for (const [sid, lid, name, , pid] of d.cards || []) {
+      const baseQuotes = {}
+      for (const [sid, lid, name, guide, pid] of d.cards || []) {
         const k = jpPriceKey(sid, lid)
         names[k] = name
         if (pid) pids[k] = pid
+        if (Number.isFinite(guide) && guide > 0) baseQuotes[k] = guide
       }
-      _jpIndex = { names, pids, sets: d.sets || {} }
+      _jpIndex = { names, pids, baseQuotes, stamp: d.stamp, sets: d.sets || {} }
+      _jpIndexExpires = Date.now() + 15 * 60 * 1000
     }
   } catch { /* retry next call */ }
-  return _jpIndex || { names: {}, pids: {}, sets: {} }
+  return _jpIndex || { names: {}, pids: {}, baseQuotes: {}, sets: {} }
 }
 
 export function jpProductImage(pid, large = false) {
@@ -526,13 +571,8 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
     // (including the secret rares tcgdex omits); attach prices the same way
     const rows = await dsJapaneseSetCards(setId).catch(() => null)
     if (!rows) throw e
-    const jpPrices = await getJpPriceMap()
-    const all = rows.map(c => {
-      const price = jpPrices[jpPriceKey(setId, c.number)]
-      return price != null
-        ? { ...c, tcgplayer: { prices: { normal: { market: price, low: null, mid: price } } } }
-        : c
-    })
+    const [jpPrices, jpVariants, jpIdx] = await Promise.all([getJpPriceMap(), getJpVariantMap(), getJpIndex()])
+    const all = rows.map(c => ({ ...c, ...jpPriceFields(jpPriceKey(setId, c.number), jpPrices, jpVariants, jpIdx) }))
     const start = (page - 1) * pageSize
     return { data: all.slice(start, start + pageSize), totalCount: all.length }
   }
@@ -566,7 +606,6 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
     const images = imageBase
       ? { small: imageBase + '/low.webp', large: imageBase + '/high.webp' }
       : { small: jpProductImage(pid), large: jpProductImage(pid, true) }
-    const prices = jpTcgPrices(jpPrices[key], jpVariants[key])
     // English names (from TCGplayer's catalog) with the JP marker the
     // sealed index already uses — searchable + identifiable at a glance
     const en = jpIdx.names[key]
@@ -578,8 +617,7 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
       set: { id: setId, name: enName },
       images,
       supertype: 'Pokémon',
-      tcgplayer: prices ? { prices } : undefined,
-      _lang: 'ja',
+      ...jpPriceFields(key, jpPrices, jpVariants, jpIdx),
       _hasImage: !!(imageBase || pid)
     }
   })
@@ -595,7 +633,6 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
     if (!key.startsWith(prefix) || have.has(key)) continue
     const num = key.slice(prefix.length)
     const en = jpIdx.names[key]
-    const price = jpPrices[key]
     extras.push({
       id: `${setId}-${num}`,
       name: en ? `${en} (JP)` : `Card ${num}`,
@@ -604,8 +641,7 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
       set: { id: setId, name: enName },
       images: jpIndexImages(jpIdx, setId, num, key),
       supertype: 'Pokémon',
-      tcgplayer: price != null ? { prices: { normal: { market: price, low: null, mid: price } } } : undefined,
-      _lang: 'ja',
+      ...jpPriceFields(key, jpPrices, jpVariants, jpIdx),
       _hasImage: true
     })
   }
@@ -620,6 +656,7 @@ export async function getJapaneseCardsBySet(setId, page = 1, pageSize = 36) {
 // A tcgdex-shaped detail for cards only the jp-index knows (secret rares:
 // the API 404s past a set's official count). Price from jp-prices, image
 // from the CDN scan / TCGplayer product photo.
+export { jpDetailFromIndex as getJapaneseCatalogCard }
 async function jpDetailFromIndex(cardId) {
   const at = String(cardId).lastIndexOf('-')
   if (at <= 0) return null
@@ -643,8 +680,7 @@ async function jpDetailFromIndex(cardId) {
     attacks: [],
     weaknesses: [],
     retreatCost: [],
-    tcgplayer: { prices: jpTcgPrices(jpPrices[key], jpVariants[key]) },
-    _lang: 'ja'
+    ...jpPriceFields(key, jpPrices, jpVariants, jpIdx)
   }
 }
 
@@ -662,30 +698,14 @@ export async function getJapaneseCardDetail(cardId) {
     throw e
   }
   
-  // Prefer the TCGplayer USD price from the static asset; fall back to
-  // tcgdex's cardmarket data (EUR, converted) where TCGplayer has nothing.
-  let tcgPrices = null
-  const [jpPrices, jpVariants] = await Promise.all([getJpPriceMap(), getJpVariantMap()])
+  const at = String(cardId).lastIndexOf('-')
   const detailKey = jpPriceKey(data.set?.id, data.localId)
-  const jpUsd = jpPrices[detailKey]
-  const varPrices = jpVariants[detailKey]
-  if (jpUsd != null || (varPrices && Object.keys(varPrices).length)) {
-    // $0 is a real TCGplayer price — don't fall to EUR conversion
-    tcgPrices = jpTcgPrices(jpUsd, varPrices)
-  } else {
-    const EUR_TO_USD = 1.08
-    const cm = data.pricing?.cardmarket
-    if (cm && (cm.avg || cm.trend)) {
-      tcgPrices = {
-        normal: {
-          market: cm.trend ? +(cm.trend * EUR_TO_USD).toFixed(2) : null,
-          low: cm.low ? +(cm.low * EUR_TO_USD).toFixed(2) : null,
-          mid: cm.avg ? +(cm.avg * EUR_TO_USD).toFixed(2) : null
-        }
-      }
-    }
+  if (at <= 0 || detailKey !== jpPriceKey(cardId.slice(0, at), cardId.slice(at + 1))) {
+    return jpDetailFromIndex(cardId)
   }
-  
+  const [jpPrices, jpVariants, jpIdx] = await Promise.all([getJpPriceMap(), getJpVariantMap(), getJpIndex()])
+  // The dated USD guide is distinct from foreign marketplace prices and
+  // from the archive. Don't silently replace an absent current quote.
   return {
     id: data.id,
     name: data.name,
@@ -713,8 +733,7 @@ export async function getJapaneseCardDetail(cardId) {
     })),
     weaknesses: data.weaknesses || [],
     retreatCost: data.retreat != null ? Array(data.retreat).fill(undefined).map((_, i) => i) : [],
-    tcgplayer: { prices: tcgPrices },
-    _lang: 'ja'
+    ...jpPriceFields(detailKey, jpPrices, jpVariants, jpIdx)
   }
 }
 

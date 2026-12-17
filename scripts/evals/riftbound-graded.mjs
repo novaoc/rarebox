@@ -744,9 +744,11 @@ runEval('portfolio refresh never routes graded non-Pokémon through raw getTcgPr
     'raw non-Pokémon refresh filter must exclude type graded')
 
   assert(/filter\(i => i.type === 'graded' && guideIsStored\(i\)\)/.test(view),
-    'only linked slabs auto-refresh; unknown and manual never search')
-  assert(/mapPool\(trackedSlabs, REFRESH_CONCURRENCY/.test(view) && /refreshSlabGuide\(item\)/.test(view),
+    'linked slabs refresh only the pinned guide')
+  assert(/mapPool\(eligibleSlabs, REFRESH_CONCURRENCY/.test(view) && /refreshSlabGuide\(item\)/.test(view),
     'graded refresh must use a pinned, grade-aware guide')
+  assert(/filter\(canFindAutomaticSlabGuide\)/.test(view) && /connectAutomaticSlabGuide\(store, shelfId, item\)/.test(view),
+    'unknown exact slabs can acquire a guide without touching manual values')
   assert(/mapPool\(otherTcgRawItems/.test(view), 'raw refresh keeps its own scope')
   assert(/slabRefreshFailures.add\(item.id\)/.test(view),
     'missing guide must retain and label the last known value')

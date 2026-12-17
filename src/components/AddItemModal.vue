@@ -35,7 +35,7 @@
             <div class="card-preview-name">{{ cardNorm.name }}</div>
             <div class="card-preview-set">{{ cardNorm.set?.name }} · #{{ cardNorm.number }}</div>
             <div class="card-preview-price" v-if="currentPrice != null">
-              Market: <span class="text-accent font-bold">${{ currentPrice.toFixed(2) }}</span>
+              {{ cardNorm._lang === 'ja' ? 'Price guide:' : 'Market:' }} <span class="text-accent font-bold">${{ currentPrice.toFixed(2) }}</span>
             </div>
           </div>
         </div>
@@ -104,7 +104,8 @@
         <!-- Card variant selector -->
         <div v-if="itemType === 'card' && variants.length > 0" class="form-group mt-2">
           <label class="form-label">Variant / Finish</label>
-          <select v-model="form.priceVariant" class="select">
+          <select v-model="form.priceVariant" class="select" aria-label="Variant / Finish">
+            <option v-if="cardNorm?._lang === 'ja' && !variants.some(v => v.key === 'normal')" value="">Base printing · no guide quote</option>
             <option v-for="v in variants" :key="v.key" :value="v.key">
               {{ v.label }} — ${{ v.market?.toFixed(2) || '—' }}
             </option>
@@ -116,12 +117,13 @@
         <div v-if="itemType === 'sealed' || (!isPokemon && itemType !== 'graded')">
           <!-- Search -->
           <div v-if="!props.tcgCard?.sealed" class="form-group">
-            <label class="form-label">{{ isPokemon ? 'Search by Set Name' : 'Search cards & sealed products' }}</label>
+            <label class="form-label">{{ itemType === 'sealed' ? 'Find the exact sealed product' : 'Find a card' }}</label>
             <div class="flex gap-2">
               <input
                 v-model="sealedQuery"
+                aria-label="Product or card search"
                 class="input"
-                :placeholder="isPokemon ? 'e.g. Fusion Strike, Phantasmal Flames case…' : 'e.g. card or set name…'"
+                :placeholder="itemType === 'sealed' ? 'e.g. Surging Sparks Booster Box…' : 'e.g. card or set name…'"
                 @keyup.enter="doSealedSearch"
               />
               <button
@@ -139,9 +141,10 @@
 
           <!-- Results -->
           <div v-if="sealedResults.length > 0" class="sealed-results mb-3">
-            <div
+            <button
               v-for="r in sealedResults"
-              :key="r.url"
+              type="button"
+              :key="r.sealed && r.id ? r.game + ':' + r.id : r.url"
               class="sealed-result"
               :class="{ selected: form.name === r.name && form.setName === r.set }"
               @click="selectSealed(r)"
@@ -152,8 +155,8 @@
                 <div class="sealed-result-set">{{ r.set }}</div>
               </div>
               <div class="sealed-result-price text-accent" v-if="r.price != null">${{ r.price.toFixed(2) }}</div>
-              <div class="sealed-result-price text-muted" v-else>—</div>
-            </div>
+              <div class="sealed-result-price text-muted" v-else>Not priced</div>
+            </button>
           </div>
 
           <!-- Selected product preview -->
@@ -170,7 +173,7 @@
           </div>
 
           <!-- Manual fallback -->
-          <details v-if="!props.tcgCard?.sealed" class="mt-1 mb-2">
+          <details v-if="!props.tcgCard?.sealed && !pickedSealed" class="mt-1 mb-2">
             <summary style="font-size:12px;color:var(--text-muted);cursor:pointer">Enter manually instead</summary>
             <div class="form-group mt-2">
               <label class="form-label">Product Name</label>
@@ -184,7 +187,7 @@
 
           <div class="form-group">
             <label class="form-label">Current Market Value ($)</label>
-            <input v-model.number="form.currentValue" class="input" type="number" min="0" step="0.01" placeholder="0.00" />
+            <input ref="currentMarketInput" v-model.number="form.currentValue" class="input" type="number" min="0" step="0.01" aria-label="Current market value" placeholder="Leave blank if unknown" />
           </div>
         </div>
 
@@ -240,9 +243,10 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'v
 import { usePortfolioStore } from '../stores/portfolio'
 import { browseMarketPrice } from '../services/tcg/providers'
 import { getAllVariants, getMarketPrice, getRefreshMarketPrice } from '../services/pokemonApi'
-import { searchSealed } from '../services/priceServer'
+import { searchSealed } from '../services/sealedIndex'
 import { SUPPORTED_GAMES, searchProducts } from '../services/priceFeedService'
-import { guidePriceUpdate, slabIdentityKey } from '../utils/gradedGuide.js'
+import { guidePriceUpdate, manualSlabValue, slabIdentityKey } from '../utils/gradedGuide.js'
+import { connectAutomaticSlabGuide } from '../utils/autoSlabTracking.js'
 import { resolveNonPokemonSubmitType } from '../utils/addItemSubmitType'
 
 const props = defineProps({
@@ -296,6 +300,10 @@ const isRiftbound = computed(() => game.value === 'riftbound')
 const visibleTypes = computed(() => types)
 // Whether the currently-selected non-Pokémon product is a sealed product.
 const selectedIsSealed = ref(false)
+const pickedSealed = ref(null)
+const currentMarketInput = ref(null)
+const catalogSealed = computed(() => props.tcgCard?.sealed ? props.tcgCard : pickedSealed.value)
+let sealedSearchSeq = 0
 
 import { gradesByCompany } from '../utils/slabGrades.js'
 const gradeOptions = computed(() => gradesByCompany[form.value.gradingCompany] || gradesByCompany.PSA)
@@ -330,6 +338,7 @@ function setGradeCompany(c) {
 
 // Graded PriceCharting fetch (all TCGs — grade-aware, never raw market)
 const appliedGuide = ref(null)
+const editedManualGradeValue = ref(false)
 const saving = ref(false)
 const saveError = ref('')
 
@@ -365,6 +374,9 @@ function gradedIdentitySrc() {
 const gradedSlab = computed(() => ({
   ...gradedIdentitySrc(),
   type: 'graded',
+  cardId: props.card?.id || props.tcgCard?.id,
+  currentValue: form.value.currentValue,
+  slabPriceMode: editedManualGradeValue.value ? 'manual' : null,
   grade: form.value.grade,
   gradingCompany: form.value.gradingCompany,
   pcProductId: appliedGuide.value?.product_id,
@@ -373,9 +385,11 @@ const gradedSlab = computed(() => ({
 
 function applyGradingPCPrice(quote) {
   form.value.currentValue = quote.price
+  editedManualGradeValue.value = false
   appliedGuide.value = quote
 }
 function setManualGradeValue(event) {
+  editedManualGradeValue.value = true
   form.value.currentValue = event.target.value === '' ? null : event.target.valueAsNumber
   appliedGuide.value = null
 }
@@ -387,29 +401,32 @@ const sealedResults = ref([])
 const sealedError = ref('')
 
 async function doSealedSearch() {
-  if (!sealedQuery.value.trim()) return
+  const query = sealedQuery.value.trim()
+  if (query.length < 2) return
+  const seq = ++sealedSearchSeq
   sealedSearching.value = true
   sealedError.value = ''
   sealedResults.value = []
   try {
-    if (isPokemon.value) {
-      const data = await searchSealed(sealedQuery.value)
-      sealedResults.value = data.results || []
-    } else {
-      // Any other TCG: PriceCharting search covers both singles and sealed.
-      sealedResults.value = await searchProducts(sealedQuery.value, game.value)
-    }
-    if (sealedResults.value.length === 0) sealedError.value = 'No products found'
+    const exact = itemType.value === 'sealed'
+    const results = exact
+      ? await searchSealed(query, { games: [game.value] })
+      : (await searchProducts(query, game.value)).filter(row => !row.sealed)
+    if (seq !== sealedSearchSeq) return
+    sealedResults.value = results
+    if (!results.length) sealedError.value = exact
+      ? 'No matching catalog product. You can enter a manual item below.'
+      : 'No cards found.'
   } catch (e) {
-    if (e.message === 'server_down') sealedError.value = 'PriceCharting unavailable — check your connection'
-    else if (e.message === 'timeout') sealedError.value = 'Request timed out'
-    else sealedError.value = 'Search failed'
+    if (seq !== sealedSearchSeq) return
+    sealedError.value = e.message === 'timeout' ? 'Request timed out' : 'Search unavailable'
   } finally {
-    sealedSearching.value = false
+    if (seq === sealedSearchSeq) sealedSearching.value = false
   }
 }
 
-function selectSealed(result) {
+async function selectSealed(result) {
+  pickedSealed.value = itemType.value === 'sealed' && result.sealed && result.id ? result : null
   form.value.name = result.name
   form.value.setName = result.set
   form.value.pcUrl = result.url
@@ -418,9 +435,12 @@ function selectSealed(result) {
   // Pokémon results are always sealed; other TCGs carry an inferred `sealed` flag.
   selectedIsSealed.value = isPokemon.value ? true : (result.sealed !== false)
   sealedResults.value = []
+  await nextTick()
+  currentMarketInput.value?.focus({ preventScroll: true })
 }
 
 function clearSealed() {
+  pickedSealed.value = null
   form.value.name = ''
   form.value.setName = ''
   form.value.currentValue = null
@@ -435,7 +455,6 @@ const form = ref({
   number: '',
   pcUrl: '',
   imageUrl: '',
-  sealedType: 'booster_box',
   priceVariant: '',
   gradingCompany: 'PSA',
   grade: '10',
@@ -456,6 +475,15 @@ const variants = computed(() => {
 function pokemonMarket() {
   if (!props.card) return null
   const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+  if (props.card._lang === 'ja') {
+    // Flat search rows supply a dated base guide while the rich picker loads.
+    if (!props.card._exactJpPrices) {
+      const observed = Date.parse(props.card.priceStamp)
+      return Number.isFinite(observed) && observed <= Date.now() && Date.now() - observed <= 36 * 60 * 60 * 1000
+        ? num(props.card.price) : null
+    }
+    return num(getRefreshMarketPrice(props.card, form.value.priceVariant))
+  }
   if (props.card._exactEnPrices || (props.card._dataset && !props.card._lang)) {
     return num(getRefreshMarketPrice(props.card, form.value.priceVariant))
   }
@@ -486,6 +514,8 @@ async function submit() {
   const portfolioId = form.value.portfolioId || store.portfolios[0]?.id
   if (!portfolioId) return
 
+  const picked = catalogSealed.value
+  const sealedId = String(picked?.tcgplayerId || picked?.id || '')
   let item = {
     type: itemType.value,
     quantity: form.value.quantity || 1,
@@ -496,11 +526,11 @@ async function submit() {
       certNumber: form.value.certNumber || undefined,
       priceVariant: props.tcgCard?.priceVariant || form.value.priceVariant || undefined,
     }),
-    ...(props.tcgCard?.sealed && {
-      tcgplayerId: String(props.tcgCard.tcgplayerId || props.tcgCard.id),
-      upc: props.tcgCard.upc || undefined, sealedType: 'sealed',
-      _lang: props.tcgCard._lang || null,
-      lastPriceUpdate: form.value.currentValue === props.tcgCard.price ? props.tcgCard.priceStamp : undefined,
+    ...(itemType.value === 'sealed' && picked && /^\d+$/.test(sealedId) && {
+      tcgplayerId: sealedId,
+      upc: picked.upc || undefined,
+      _lang: picked._lang || null,
+      lastPriceUpdate: form.value.currentValue === picked.price ? picked.priceStamp : undefined,
     }),
   }
 
@@ -574,6 +604,7 @@ async function submit() {
       ...item,
       cardId: c.id,
       _lang: c._lang || null,
+      ...(c._lang === 'ja' && (!form.value.priceVariant || form.value.priceVariant === 'normal') && { tcgplayerId: c.tcgplayerId }),
       cardData: {
         name: c.name,
         number: c.number,
@@ -585,7 +616,7 @@ async function submit() {
       },
       priceVariant: form.value.priceVariant,
       currentMarketPrice: pokemonMarket(),
-      lastPriceUpdate: c._exactEnPrices ? c._priceStamp : undefined,
+      lastPriceUpdate: c._lang === 'ja' ? c._priceStamp || c.priceStamp : c._exactEnPrices ? c._priceStamp : undefined,
     }
   } else if (itemType.value === 'graded') {
     const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -614,24 +645,32 @@ async function submit() {
       setName: form.value.setName,
       pcUrl: form.value.pcUrl,
       imageUrl: form.value.imageUrl,
-      sealedType: props.tcgCard?.sealed ? 'sealed' : form.value.sealedType,
+      sealedType: 'sealed',
       currentValue: num(form.value.currentValue),
     }
   }
 
   if (item.type === 'graded' && appliedGuide.value) Object.assign(item, guidePriceUpdate(appliedGuide.value))
-  if (item.type === 'graded') {
+  else if (item.type === 'graded' && editedManualGradeValue.value) Object.assign(item, manualSlabValue(item.currentValue))
+  if (item.type === 'graded' || item.type === 'sealed') {
     saving.value = true
     saveError.value = ''
     const added = store.addItem(portfolioId, item)
     try {
-      if (!added || !await store.persistNow()) throw new Error('slab_not_saved')
+      if (!added || !await store.persistNow()) throw new Error('item_not_saved')
     } catch {
       if (added) store.removeItem(portfolioId, added.id)
-      saveError.value = 'Could not save this slab on this device. Try again.'
+      saveError.value = 'Could not save this item on this device. Try again.'
       return
     } finally {
       saving.value = false
+    }
+    // An unavailable guide should never delay adding a slab. If available,
+    // pin the printing and selected grade, then persist the observed value.
+    if (item.type === 'graded') {
+      void connectAutomaticSlabGuide(store, portfolioId, added).then(updated => {
+        if (updated) return store.persistNow()
+      }).catch(() => {})
     }
   } else store.addItem(portfolioId, item)
   emit('added', item)
@@ -660,7 +699,7 @@ onMounted(() => {
   if (props.card && variants.value.length > 0) {
     const priority = ['holofoil', '1stEditionHolofoil', 'unlimitedHolofoil', 'reverseHolofoil', 'normal']
     const best = priority.find(k => variants.value.some(v => v.key === k))
-    form.value.priceVariant = best || variants.value[0]?.key || ''
+    form.value.priceVariant = props.card._lang === 'ja' ? (variants.value.some(v => v.key === 'normal') ? 'normal' : '') : best || variants.value[0]?.key || ''
   }
 
 })
@@ -673,14 +712,29 @@ watch(() => props.card, () => {
   if (props.card && variants.value.length > 0) {
     const priority = ['holofoil', '1stEditionHolofoil', 'unlimitedHolofoil', 'reverseHolofoil', 'normal']
     const best = priority.find(k => variants.value.some(v => v.key === k))
-    form.value.priceVariant = best || variants.value[0]?.key || ''
+    form.value.priceVariant = props.card._lang === 'ja' ? (variants.value.some(v => v.key === 'normal') ? 'normal' : '') : best || variants.value[0]?.key || ''
   }
 })
 
 // Switching to graded: drop any raw market seed, clear stale sealed selection,
 // and rebuild the PC query so submit cannot save a slab as sealed.
-watch(itemType, (t) => {
+function cancelSealedSearch() {
+  sealedSearchSeq += 1
+  sealedSearching.value = false
+  sealedResults.value = []
+  sealedError.value = ''
+  sealedQuery.value = ''
+}
+watch(game, () => {
+  if (itemType.value === 'sealed') clearSealed()
+  cancelSealedSearch()
+})
+watch(itemType, (t, previousType) => {
+  if (t === 'sealed' || previousType === 'sealed' || t === 'graded') cancelSealedSearch()
+  if (previousType === 'sealed' && t === 'card') clearSealed()
+  if (previousType === 'sealed' && t === 'graded') pickedSealed.value = null
   appliedGuide.value = null
+  editedManualGradeValue.value = false
   form.value.currentValue = null
   if (t === 'sealed') clearSealed()
   if (t === 'graded') {
@@ -718,6 +772,7 @@ watch(itemType, (t) => {
 watch(() => slabIdentityKey(gradedSlab.value), () => {
   if (itemType.value !== 'graded') return
   appliedGuide.value = null
+  editedManualGradeValue.value = false
   form.value.currentValue = null
 })
 watch(() => form.value.gradingCompany, (company) => {
@@ -787,6 +842,7 @@ watch(() => form.value.gradingCompany, (company) => {
   overflow-y: auto;
 }
 .sealed-result {
+  width: 100%; text-align: start; background: transparent; color: inherit;
   display: flex;
   align-items: center;
   justify-content: space-between;

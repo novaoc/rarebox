@@ -1,5 +1,6 @@
 import { buildGradedPcQuery, pcGradeForItem, normalizeCollectorNumber, detectRiftboundVariant } from './gradedPriceQuery.js'
 import { normalizeRiftboundSetKey } from './riftboundVariant.js'
+import { verifiedEnglishSlabGuides } from '../data/slabGuideCrosswalk.js'
 
 const PC_HOST = 'www.pricecharting.com'
 const PATH = /^\/game\/[a-z\d_.&!'+()-]{1,160}\/[a-z\d_.&!'+()-]{1,200}$/i
@@ -96,6 +97,27 @@ export function matchGradedGuide(slab, url, { confirmedProduct = false } = {}) {
     && expectedName && actualName === expectedName && /\d/.test(actualName))
 }
 
+/** Only recover genuinely unpriced slabs. Historical manual/imported values
+ * may not carry a mode yet; protect them too. Explicit $0 is a value. */
+export function canFindAutomaticSlabGuide(slab) {
+  if (!slab || slab.type !== 'graded' || !slab.grade || !slab.gradingCompany
+    || pcGradeForItem(slab) === 'unsupported10'
+    || slab.slabPriceMode === 'manual' || trackedSlabRef(slab)
+    || Number.isFinite(slab.currentValue)) return false
+  return Boolean((slab.name || slab.cardData?.name)
+    && (slab.setName || slab.cardData?.set?.name)
+    && (slab.number || slab.cardData?.number))
+}
+
+export function verifiedSlabGuideRef(slab) {
+  const language = String(slab?._lang || slab?.cardData?._lang || 'en').toLowerCase()
+  if ((slab?.game || 'pokemon') !== 'pokemon' || !['en', 'eng', 'english'].includes(language)) return null
+  const linked = verifiedEnglishSlabGuides[slab.cardId]
+  if (!Array.isArray(linked)) return null
+  const [id, path] = linked
+  return matchGradedGuide(slab, `https://${PC_HOST}${path}`) ? { id, path } : null
+}
+
 export function findSlabGuideQuery(slab) {
   return buildGradedPcQuery(slab)
 }
@@ -106,6 +128,7 @@ export function guideIsStored(item) {
 
 export function guidePriceUpdate(result, now = new Date().toISOString()) {
   return {
+    slabPriceMode: 'guide',
     pcProductId: result.product_id || null,
     pcGuidePath: result.product_path || null,
     currentValue: result.price,
@@ -114,7 +137,7 @@ export function guidePriceUpdate(result, now = new Date().toISOString()) {
 }
 
 export function manualSlabValue(value) {
-  return { pcProductId: null, pcGuidePath: null, currentValue: value, lastPriceUpdate: null }
+  return { slabPriceMode: 'manual', pcProductId: null, pcGuidePath: null, currentValue: value, lastPriceUpdate: null }
 }
 
 export function slabIdentityKey(slab) {

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import { lookupSlabGuide, refreshSlabGuide } from '../../src/services/priceServer.js'
-import { guidePriceUpdate, manualSlabValue, matchGradedGuide, parseGradedGuideRef } from '../../src/utils/gradedGuide.js'
+import { discoverSlabGuide, lookupSlabGuide, refreshSlabGuide } from '../../src/services/priceServer.js'
+import { canFindAutomaticSlabGuide, guidePriceUpdate, manualSlabValue, matchGradedGuide, parseGradedGuideRef, verifiedSlabGuideRef } from '../../src/utils/gradedGuide.js'
+
+import { connectAutomaticSlabGuide } from '../../src/utils/autoSlabTracking.js'
 
 const path = '/game/pokemon-scarlet-&-violet-151/charizard-ex-199'
 const url = 'https://www.pricecharting.com' + path
@@ -28,7 +30,19 @@ assert.ok(matchGradedGuide(rb, 'https://www.pricecharting.com/game/riftbound-ori
 assert.equal(matchGradedGuide(rb, 'https://www.pricecharting.com/game/riftbound-origins/ahri-299'), false)
 assert.equal(matchGradedGuide({ ...rb, number: '' }, 'https://www.pricecharting.com/game/riftbound-origins/ahri-signature-299'), false)
 
+const gengarPath = '/game/pokemon-fusion-strike/gengar-vmax-271'
+const gengar = { id: 'old-lot', type: 'graded', gradingCompany: 'PSA', grade: '9', game: 'pokemon',
+  cardId: 'swsh8-271', cardData: { name: 'Gengar VMAX', number: '271/264', set: { id: 'swsh8', name: 'Fusion Strike' } } }
+assert.deepEqual(verifiedSlabGuideRef(gengar), { id: '2771297', path: gengarPath })
+assert.equal(verifiedSlabGuideRef({ ...gengar, _lang: 'ja' }), null)
+assert.equal(verifiedSlabGuideRef({ ...gengar, cardData: { ...gengar.cardData, number: '157/264' } }), null)
+assert.equal(canFindAutomaticSlabGuide({ ...gengar, currentValue: 0 }), false)
+assert.equal(canFindAutomaticSlabGuide({ ...gengar, grade: '' }), false)
+assert.equal(canFindAutomaticSlabGuide({ ...gengar, ...manualSlabValue(null) }), false)
+
 const fetched = []
+let releaseGengar
+const delayedGengar = new Promise(resolve => { releaseGengar = resolve })
 globalThis.fetch = async function (request) {
   fetched.push(String(request))
   if (String(request).startsWith('https://www.pricecharting.com/search-products')) {
@@ -40,6 +54,11 @@ globalThis.fetch = async function (request) {
   }
   const params = new URL(request, 'https://rarebox.io').searchParams
   if (params.has('path')) assert.equal(params.get('path'), path)
+  if (params.get('id') === '2771297') {
+    await delayedGengar
+    return Response.json({ product_url: 'https://www.pricecharting.com' + gengarPath,
+      prices: { ungraded: 720, grade9: 889, psa10: 2025 } })
+  }
   const product_url = params.get('id') === '444' ? url.replace('-199', '-223') : url
   return Response.json({ product_url, prices: { ungraded: 287.64, psa10: 1055.70, grade9_5: 0 } })
 }
@@ -57,6 +76,33 @@ const beforeRefresh = fetched.length
 assert.equal(await refreshSlabGuide(slab), null)
 assert.equal(fetched.length, beforeRefresh, 'unlinked never searches')
 assert.equal((await refreshSlabGuide({ ...slab, ...guidePriceUpdate(quote) })).price, 1055.7)
-assert.deepEqual(manualSlabValue(0), { currentValue: 0, pcGuidePath: null, pcProductId: null, lastPriceUpdate: null })
+assert.deepEqual(manualSlabValue(0), { slabPriceMode: 'manual', currentValue: 0, pcGuidePath: null, pcProductId: null, lastPriceUpdate: null })
 assert.ok(!fetched.some(r => r.includes('id=5770000')))
 console.log('PASS strict pinned slab guide, unavailable search, wrong printing, missing grade, $0, and manual opt-out')
+
+const numLookups = () => fetched.filter(r => r.endsWith('id=2771297')).length
+const store = {
+  portfolios: [{ id: 'one', items: [{ ...gengar }, { ...gengar, id: 'new-lot' }] }],
+  updateItem(shelfId, id, fields) {
+    const shelf = this.portfolios.find(s => s.id === shelfId)
+    shelf.items = shelf.items.map(item => item.id === id ? { ...item, ...fields } : item)
+  },
+}
+const old = connectAutomaticSlabGuide(store, 'one', store.portfolios[0].items[0])
+const added = connectAutomaticSlabGuide(store, 'one', store.portfolios[0].items[1])
+assert.equal(numLookups(), 1, 'same exact item/grade dedupes requests')
+store.updateItem('one', 'new-lot', manualSlabValue(0))
+releaseGengar()
+assert.equal(await old, true)
+assert.equal(await added, false, 'a quote arriving after a manual override is ignored')
+assert.equal(store.portfolios[0].items[0].currentValue, 889, 'selected grade 9, not raw or PSA 10')
+assert.equal(store.portfolios[0].items[0].pcProductId, '2771297')
+assert.equal(store.portfolios[0].items[1].currentValue, 0)
+assert.equal(await discoverSlabGuide({ ...gengar, ...manualSlabValue(null) }), null)
+assert.equal(numLookups(), 1, 'explicit manual unknown does not retry')
+const beforeMiss = fetched.length
+const unmapped = { ...gengar, cardId: 'swsh8-157', cardData: { ...gengar.cardData, number: '157' } }
+assert.equal(await discoverSlabGuide(unmapped), null)
+assert.equal(await discoverSlabGuide(unmapped), null)
+assert.equal(fetched.length, beforeMiss + 1, 'an unmatched slab only runs one bounded search per cooldown')
+console.log('PASS automatic Gengar for legacy unknown, exact verified EN identity, cooldown, dedupe and manual race protection')

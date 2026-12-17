@@ -183,7 +183,7 @@ import { useWorkspace } from '../composables/useWorkspace.js'
 import { loadBooths } from '../utils/booth.js'
 import { sleeveDataUri } from '../utils/offlineArt.js'
 import { attachExactEnPrices, getEnPriceAsset } from '../services/tcg/enPrices.js'
-import { getMarketPrice, getAllVariants } from '../services/pokemonApi'
+import { getMarketPrice, getAllVariants, getJapaneseCatalogCard } from '../services/pokemonApi'
 import { multiSearch } from '../services/tcg/multiSearch'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
 import { getAlertsForCard, addAlert, removeAlert, requestNotificationPermission } from '../utils/alerts'
@@ -425,7 +425,17 @@ async function selectCard(card) {
   await nextTick()
   details.value?.focus({ preventScroll: true })
   if (details.value) details.value.scrollTop = 0
-  if (kind.value !== 'card' || card.game !== 'pokemon' || card.jp || card._lang === 'ja' || card.sealed) return
+  if (kind.value !== 'card' || card.game !== 'pokemon' || card.sealed) return
+  if (card.jp || card._lang === 'ja') {
+    const raw = await getJapaneseCatalogCard(card.id)
+    if (selectedCard.value !== card || !raw) return
+    const price = getMarketPrice(raw, 'normal')
+    if (showAddModal.value && modalCard.value?.id === card.id) modalCard.value = raw
+    // The archive carries its own actual finish keys. The legacy JP quote
+    // map calls the numbered base SKU "normal" even when it is holographic.
+    selectedCard.value = { ...card, _raw: raw, price, priceStamp: price == null ? null : raw._priceStamp }
+    return
+  }
   let raw = card._raw
   if (!raw && !card.id?.startsWith('x-')) {
     // Compact offline rows hold only a display scalar. Rebuild the original

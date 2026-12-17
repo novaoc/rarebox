@@ -93,12 +93,12 @@
       <!-- Stats -->
       <div class="stats-row">
         <div class="stat-tile" :class="{ 'shimmer-active': refreshing }">
-          <div class="label">Total Value</div>
+          <div class="label">{{ stats.unpricedSealed ? 'Known Value' : 'Total Value' }}</div>
           <div class="value" :class="{ 'shimmer': refreshing }">
-            <template v-if="!refreshing"><span class="sticker sticker-green total-value-sticker">${{ stats.totalValue.toFixed(2) }}</span></template>
+            <template v-if="!refreshing"><span class="sticker sticker-green total-value-sticker">{{ allSealedUnpriced ? '—' : '$' + stats.totalValue.toFixed(2) }}</span></template>
             <template v-else>&nbsp;</template>
           </div>
-          <div class="sub">{{ stats.itemCount }} items</div>
+          <div class="sub">{{ stats.itemCount }} items<span v-if="stats.unpricedSealed"> · {{ stats.unpricedSealed }} sealed unpriced</span></div>
         </div>
         <div class="stat-tile" :class="{ 'shimmer-active': refreshing }">
           <div class="label">Cost Basis</div>
@@ -110,11 +110,11 @@
         <div class="stat-tile" :class="{ 'shimmer-active': refreshing }">
           <div class="label">Total Gain/Loss</div>
           <div class="value" :class="[stats.gain >= 0 ? 'text-success' : 'text-danger', { 'shimmer': refreshing }]">
-            <template v-if="!refreshing">{{ stats.gain >= 0 ? '+' : '' }}${{ Math.abs(stats.gain).toFixed(2) }}</template>
+            <template v-if="!refreshing">{{ allSealedUnpriced ? '—' : (stats.gain >= 0 ? '+' : '−') + '$' + Math.abs(stats.gain).toFixed(2) }}</template>
             <template v-else>&nbsp;</template>
           </div>
           <div class="sub" :class="[stats.gainPct >= 0 ? 'text-success' : 'text-danger', { 'shimmer': refreshing }]">
-            <template v-if="!refreshing">{{ stats.gainPct >= 0 ? '+' : '' }}{{ stats.gainPct.toFixed(1) }}%</template>
+            <template v-if="!refreshing && !allSealedUnpriced">{{ stats.gainPct >= 0 ? '+' : '' }}{{ stats.gainPct.toFixed(1) }}%</template>
             <template v-else>&nbsp;</template>
           </div>
         </div>
@@ -268,7 +268,7 @@
                 <td class="font-mono">${{ ((item.purchasePrice || 0) * (item.quantity || 1)).toFixed(2) }}</td>
                 <td class="font-mono"><span class="text-accent">{{ displayRowValue(item) }}</span></td>
                 <td>
-                  <div v-if="!missingSlabValue(item)" class="gain-cell">
+                  <div v-if="!missingItemValue(item)" class="gain-cell">
                     <span :class="getGain(item) >= 0 ? 'text-success' : 'text-danger'">
                       {{ getGain(item) >= 0 ? '+' : '' }}${{ Math.abs(getGain(item)).toFixed(2) }}
                     </span>
@@ -306,7 +306,7 @@
                 <div class="mobile-item-stats mt-1">
                   <span class="text-accent font-bold">{{ displayRowValue(item) }}</span>
                   <span class="text-muted">· {{ item.quantity || 1 }} qty</span>
-                  <span v-if="!missingSlabValue(item)" :class="getGain(item) >= 0 ? 'gain-pos' : 'gain-neg'" class="mobile-item-gain">
+                  <span v-if="!missingItemValue(item)" :class="getGain(item) >= 0 ? 'gain-pos' : 'gain-neg'" class="mobile-item-gain">
                     {{ getGainPct(item) >= 0 ? '+' : '' }}{{ getGainPct(item).toFixed(1) }}%
                   </span>
                 </div>
@@ -405,7 +405,7 @@
                 <span class="info-label">{{ guideIsStored(selectedItem) ? 'PriceCharting guide' : 'Manual value' }}</span>
                 <span class="text-accent font-bold">{{ missingSlabValue(selectedItem) ? 'Not available' : '$' + selectedItem.currentValue.toFixed(2) }}</span>
               </div>
-              <div v-else class="info-row"><span class="info-label">Current Value</span><span class="text-accent font-bold">${{ getCurrentValue(selectedItem).toFixed(2) }}</span></div>
+              <div v-else class="info-row"><span class="info-label">Current Value</span><span class="text-accent font-bold">{{ missingItemValue(selectedItem) ? 'Not priced' : '$' + getCurrentValue(selectedItem).toFixed(2) }}</span></div>
               <div class="info-row"><span class="info-label">Purchased</span><span>{{ selectedItem.purchaseDate || '—' }}</span></div>
             </div>
 
@@ -434,7 +434,7 @@
                 <label for="detail-manual-value" class="form-label">{{ selectedItem.type === 'graded' ? 'Set a manual value ($)' : 'Update Current Value ($)' }}</label>
                 <div class="flex gap-2">
                   <input id="detail-manual-value" v-model.number="editCurrentValue" class="input input-sm" type="number"
-                    min="0" step="0.01" :placeholder="selectedItem.type === 'graded' ? 'Leave blank if unknown' : getCurrentValue(selectedItem).toFixed(2)" />
+                    min="0" step="0.01" :placeholder="missingItemValue(selectedItem) || selectedItem.type === 'graded' ? 'Leave blank if unknown' : getCurrentValue(selectedItem).toFixed(2)" />
                   <button class="btn btn-primary btn-sm" :disabled="savingSlab" @click="saveCurrentValue">{{ selectedItem.type === 'graded' ? 'Save manual value' : 'Save' }}</button>
                 </div>
                 <p v-if="slabSaveError" class="text-danger" role="alert">{{ slabSaveError }}</p>
@@ -442,10 +442,10 @@
 
               <!-- The sealed path remains separate from the slab quote flow. -->
               <div v-if="selectedItem.type === 'sealed'" class="pc-fetch-section mt-4">
-                <div class="pc-fetch-label">Fetch from PriceCharting</div>
+                <div class="pc-fetch-label">{{ selectedItem.tcgplayerId ? 'Refresh exact sealed product' : 'Find a PriceCharting guide' }}</div>
                 <div class="flex gap-2 pc-fetch-row">
-                  <input v-model="pcQuery" class="input input-sm" placeholder="Search query…" @keyup.enter="searchPC" aria-label="PriceCharting search query" />
-                  <button class="btn btn-secondary pc-fetch-btn" :disabled="pcSearching || !pcQuery.trim()" @click="searchPC">
+                  <input v-if="!selectedItem.tcgplayerId" v-model="pcQuery" class="input input-sm" placeholder="Search query…" @keyup.enter="searchPC" aria-label="PriceCharting search query" />
+                  <button class="btn btn-secondary pc-fetch-btn" :disabled="pcSearching || (!selectedItem.tcgplayerId && !pcQuery.trim())" @click="searchPC">
                     <span v-if="pcSearching" class="spinner spinner-sm"></span>
                     <span v-else>Fetch</span>
                   </button>
@@ -453,7 +453,7 @@
                 <div v-if="pcError" class="text-danger mt-2" style="font-size:12px">{{ pcError }}</div>
                 <div v-if="pcResult" class="pc-result-box mt-3">
                   <div class="pc-result-price-main">${{ pcResult.price.toFixed(2) }}</div>
-                  <div class="pc-result-meta">{{ pcResult.product_name }} · PriceCharting</div>
+                  <div class="pc-result-meta">{{ pcResult.product_name }} · {{ selectedItem.tcgplayerId ? 'TCGplayer' : 'PriceCharting' }}</div>
                   <button class="btn btn-primary pc-apply-btn w-full mt-3" @click="applyPCPrice">Apply Price</button>
                 </div>
               </div>
@@ -614,14 +614,14 @@ import { tokenMatch } from '../utils/search.js'
 import { useRoute, useRouter } from 'vue-router'
 import { usePortfolioStore } from '../stores/portfolio'
 import { exportPortfolioToExcel } from '../utils/excel'
-import { getCard, getMarketPrice, getRefreshMarketPrice, formatVariantLabel } from '../services/pokemonApi'
+import { getCard, getRefreshMarketPrice, formatVariantLabel } from '../services/pokemonApi'
 // (master-set helpers from pokemonApi/providers/cardCache imported below)
 import { fetchPrice, refreshSlabGuide } from '../services/priceServer'
 import { sealedQuote } from '../services/sealedIndex'
 import { itemHistoryRef } from '../services/priceHistory'
-import { getPrice as getTcgPrice } from '../services/priceFeedService'
 import { createRawCardRefresh } from '../services/rawCardQuotes'
-import { guideIsStored, guidePriceUpdate, manualSlabValue } from '../utils/gradedGuide.js'
+import { canFindAutomaticSlabGuide, guideIsStored, guidePriceUpdate, manualSlabValue } from '../utils/gradedGuide.js'
+import { connectAutomaticSlabGuide } from '../utils/autoSlabTracking.js'
 import SlabGuidePicker from '../components/SlabGuidePicker.vue'
 import { checkAlerts, notifyTriggered } from '../utils/alerts'
 import { refreshUpdates } from '../utils/refreshHeal'
@@ -996,6 +996,7 @@ import { buildShelfLink } from '../utils/shelfLink'
 // portfolio/stats resolve from instance-captured id (see setup block above)
 const portfolio = computed(() => store.portfolios.find(p => p.id === instanceShelfId))
 const stats = computed(() => store.getPortfolioStats(instanceShelfId) || { totalValue: 0, totalCost: 0, gain: 0, gainPct: 0, itemCount: 0 })
+const allSealedUnpriced = computed(() => stats.value.itemCount > 0 && stats.value.unpricedSealed === stats.value.itemCount)
 
 const activeFilter = ref('all')
 const itemSearch = ref('')
@@ -1139,6 +1140,12 @@ const slabSaveError = ref('')
 const savingSlab = ref(false)
 const slabRefreshFailures = reactive(new Set())
 
+// Store edits replace the item object; an auto-quote can finish while this
+// panel is already open (even if it started in the add dialog).
+watch(() => selectedItem.value && portfolio.value?.items.find(row => row.id === selectedItem.value?.id), row => {
+  if (selectedItem.value && row !== selectedItem.value) selectedItem.value = row || null
+})
+
 watch(() => selectedItem.value?.id, () => {
   pcResult.value = null
   pcError.value = ''
@@ -1148,10 +1155,10 @@ watch(() => selectedItem.value?.id, () => {
 
 async function searchPC() {
   const item = selectedItem.value
-  if (item?.type !== 'sealed' || !pcQuery.value.trim()) return
+  if (item?.type !== 'sealed' || (!item.tcgplayerId && !pcQuery.value.trim())) return
   pcSearching.value = true; pcError.value = ''; pcResult.value = null
   try {
-    const result = await sealedInventoryQuote(item, pcQuery.value)
+    const result = item.tcgplayerId ? await sealedQuote(item) : await fetchPrice(pcQuery.value, 'ungraded')
     if (selectedItem.value !== item) return
     if (!result) throw new Error('no_results')
     pcResult.value = result
@@ -1167,6 +1174,7 @@ function applyPCPrice() {
   store.updateItem(portfolio.value.id, item.id, {
     currentValue: price,
     lastPriceUpdate: pcResult.value.priceStamp || new Date().toISOString(),
+    ...(item.tcgplayerId || !pcResult.value.product_url ? {} : { pcUrl: pcResult.value.product_url }),
   })
   syncSelected()
   editCurrentValue.value = price
@@ -1245,7 +1253,8 @@ function getCurrentValue(item) {
   return finiteMoney(item.currentValue) ?? finiteMoney(item.purchasePrice) ?? 0
 }
 function missingSlabValue(item) { return item?.type === 'graded' && finiteMoney(item.currentValue) == null }
-function displayRowValue(item) { return missingSlabValue(item) ? 'Not priced' : '$' + (getCurrentValue(item) * (item.quantity || 1)).toFixed(2) }
+function missingItemValue(item) { return missingSlabValue(item) || (item?.type === 'sealed' && finiteMoney(item.currentValue) == null) }
+function displayRowValue(item) { return missingItemValue(item) ? 'Not priced' : '$' + (getCurrentValue(item) * (item.quantity || 1)).toFixed(2) }
 function getGain(item) { return (getCurrentValue(item) - (item.purchasePrice || 0)) * (item.quantity || 1) }
 function getGainPct(item) { return item.purchasePrice ? ((getCurrentValue(item) - item.purchasePrice) / item.purchasePrice) * 100 : 0 }
 function typeBadgeClass(type) { return { card: 'badge-info', graded: 'badge-accent', sealed: 'badge-success' }[type] || 'badge-info' }
@@ -1255,7 +1264,7 @@ function startEditName() { editName.value = portfolio.value.name; editingName.va
 function saveName() { if (editName.value.trim()) store.updatePortfolio(portfolio.value.id, { name: editName.value.trim() }); editingName.value = false }
 function selectItem(item) {
   selectedItem.value = selectedItem.value?.id === item.id ? null : item
-  editCurrentValue.value = item.type === 'graded' ? (guideIsStored(item) ? null : finiteMoney(item.currentValue)) : getCurrentValue(item)
+  editCurrentValue.value = item.type === 'graded' ? (guideIsStored(item) ? null : finiteMoney(item.currentValue)) : item.type === 'sealed' ? finiteMoney(item.currentValue) : getCurrentValue(item)
 }
 
 // ── Detail-panel quick edits (6.5): stepper + grade key-caps ───────────
@@ -1352,8 +1361,14 @@ function moveEditingItem() {
 }
 
 // Stock and exact card guides never substitute a different SKU or printing.
-function sealedInventoryQuote(item, query) {
-  return item.tcgplayerId ? sealedQuote(item) : fetchPrice(query, 'ungraded')
+async function sealedInventoryQuote(item) {
+  if (item.tcgplayerId) return sealedQuote(item)
+  const query = [item.name, item.setName].filter(Boolean).join(' ')
+  // Legacy PriceCharting links are allowed; never replace a box with a case
+  // (or vice versa) when name search happens to return the wrong product.
+  if (!item.pcUrl || !query) return null
+  const quote = await fetchPrice(query, 'ungraded')
+  return quote?.product_url === item.pcUrl ? quote : null
 }
 
 /** Bounded concurrency pool for price refresh workers. */
@@ -1384,14 +1399,17 @@ async function refreshPrices() {
   const isPokemonItem = i => !i.game || i.game === 'pokemon'
   const cardItems = itemsSnapshot.filter(i => i.type === 'card' && i.cardId && isPokemonItem(i))
   const pokemonSealedItems = itemsSnapshot.filter(i => i.type === 'sealed' && isPokemonItem(i))
-  // Non-Pokémon raw cards + sealed only — graded never goes through getTcgPrice.
+  // Non-Pokémon raw cards and sealed only; slabs take the grade-aware path.
   const otherTcgRawItems = itemsSnapshot.filter(
     i => i.game && i.game !== 'pokemon' && i.type !== 'graded'
   )
-  // Manual and unknown values don't trigger network requests. Once a guide
-  // is linked, refresh only that printing, never search or use raw prices.
+  // Previously unpriced, exact slabs may acquire a guide. No network for
+  // deliberate manual values. A linked slab only refreshes its pinned guide.
   const trackedSlabs = itemsSnapshot.filter(i => i.type === 'graded' && guideIsStored(i))
+  const unpricedSlabs = itemsSnapshot.filter(canFindAutomaticSlabGuide)
+  const eligibleSlabs = [...trackedSlabs, ...unpricedSlabs]
   let updated = 0
+  let discoveredSlabGuides = 0
   const REFRESH_CONCURRENCY = 4
   const rawCardRefresh = createRawCardRefresh()
 
@@ -1415,10 +1433,12 @@ async function refreshPrices() {
       mapPool(cardItems.filter(i => store.isJPCard(i)), 2, async (item, idx) => {
         await new Promise(r => setTimeout(r, idx * 500))
         try {
-          const card = await getCard(item.cardId, item._lang)
-          const priceResult = getMarketPrice(card, item.priceVariant)
-          const price = priceResult?.price ?? priceResult
+          // The discriminator also recognizes nested language on legacy lots.
+          const card = await getCard(item.cardId, 'ja')
+          if (card?._lang !== 'ja') return
+          const price = getRefreshMarketPrice(card, item.priceVariant)
           const updates = refreshUpdates(item, card, price)
+          if (updates && price != null) updates.lastPriceUpdate = new Date(Date.parse(card._priceStamp)).toISOString()
           if (updates) {
             store.updateItem(shelfId, item.id, updates)
             updated++
@@ -1426,10 +1446,8 @@ async function refreshPrices() {
         } catch {}
       }),
       mapPool(pokemonSealedItems, REFRESH_CONCURRENCY, async item => {
-        const query = [item.setName, item.name].filter(Boolean).join(' ')
-        if (!query && !item.tcgplayerId) return
         try {
-          const result = await sealedInventoryQuote(item, query)
+          const result = await sealedInventoryQuote(item)
           if (portfolio.value?.items.find(i => i.id === item.id) !== item) return
           if (finiteMoney(result?.price) == null) return
           const updates = { currentValue: result.price, lastPriceUpdate: result.priceStamp || new Date().toISOString() }
@@ -1438,8 +1456,15 @@ async function refreshPrices() {
           updated++
         } catch {}
       }),
-      mapPool(trackedSlabs, REFRESH_CONCURRENCY, async item => {
+      mapPool(eligibleSlabs, REFRESH_CONCURRENCY, async item => {
         try {
+          if (!guideIsStored(item)) {
+            if (await connectAutomaticSlabGuide(store, shelfId, item)) {
+              updated++
+              discoveredSlabGuides++
+            }
+            return
+          }
           const result = await refreshSlabGuide(item)
           if (!result || portfolio.value?.items.find(i => i.id === item.id) !== item) return
           store.updateItem(shelfId, item.id, guidePriceUpdate(result))
@@ -1461,26 +1486,10 @@ async function refreshPrices() {
           return
         }
         if (item.type !== 'sealed') return
-        if (item.tcgplayerId) {
-          const quote = await sealedQuote(item)
-          if (quote && portfolio.value?.items.find(i => i.id === item.id) === item) {
-            store.updateItem(shelfId, item.id, { currentValue: quote.price, lastPriceUpdate: quote.priceStamp || new Date().toISOString() })
-            updated++
-          }
-          return
-        }
-        const name = item.name || item.cardData?.name
-        if (!name) return
-        // Sealed names are often just the SKU ("Collector Booster Box") —
-        // the set lives in setName. Without it the query matches EVERY
-        // set's box and the first hit wins ($380 box → $1800 wrong-set box).
-        const query = item.type === 'sealed'
-          ? [name, item.setName].filter(Boolean).join(' ')
-          : name
         try {
-          const price = await getTcgPrice(query, item.game)
-          if (typeof price === 'number' && Number.isFinite(price)) {
-            store.updateItem(shelfId, item.id, { currentValue: price, lastPriceUpdate: new Date().toISOString() })
+          const quote = await sealedInventoryQuote(item)
+          if (finiteMoney(quote?.price) != null && portfolio.value?.items.find(i => i.id === item.id) === item) {
+            store.updateItem(shelfId, item.id, { currentValue: quote.price, lastPriceUpdate: quote.priceStamp || new Date().toISOString() })
             updated++
           }
         } catch {}
@@ -1490,6 +1499,9 @@ async function refreshPrices() {
     if (updated > 0) {
       syncSelected()
       store.recordSnapshot(shelfId)
+      // Linking a previously empty guide is a durable local change; don't
+      // leave it waiting for a debounce if the user closes this tab.
+      if (discoveredSlabGuides) await store.persistNow()
     }
 
     // Check price alerts against the shelf we refreshed (captured id; $0 is valid)

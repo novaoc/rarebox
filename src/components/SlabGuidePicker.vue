@@ -2,7 +2,8 @@
   <div class="pc-fetch-section slab-guide-picker mt-2">
     <label class="pc-fetch-label" :for="uid">Slab price guide</label>
     <p class="guide-help text-muted">
-      {{ linked ? 'Tracking this PriceCharting printing.' : 'Not tracking a price guide.' }}
+      {{ linked ? 'Tracking this PriceCharting printing.' : eligibleForLookup
+        ? 'Rarebox looks for an exact guide automatically. No guide linked yet.' : 'Not tracking a price guide.' }}
       Paste its PriceCharting product link or ID if search is unavailable.
     </p>
     <div class="flex gap-2 pc-fetch-row">
@@ -24,9 +25,9 @@
 </template>
 
 <script setup>
-import { nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { lookupSlabGuide, refreshSlabGuide } from '../services/priceServer.js'
-import { findSlabGuideQuery, slabIdentityKey, trackedSlabRef } from '../utils/gradedGuide.js'
+import { canFindAutomaticSlabGuide, findSlabGuideQuery, slabIdentityKey, trackedSlabRef } from '../utils/gradedGuide.js'
 
 const props = defineProps({
   slab: { type: Object, required: true },
@@ -34,6 +35,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['apply'])
 const uid = useId()
+const eligibleForLookup = computed(() => canFindAutomaticSlabGuide(props.slab))
 const source = ref(findSlabGuideQuery(props.slab))
 const sourceInput = ref(null)
 const quote = ref(null)

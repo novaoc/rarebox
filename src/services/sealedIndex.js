@@ -24,13 +24,19 @@ const GAME_FILES = {
 
 export const SEALED_GAMES = Object.keys(GAME_FILES)
 
-const cache = new Map() // file → Promise<rows>
+const cache = new Map() // file → { expires, promise }
+const SEALED_CACHE_MS = 5 * 60 * 1000
 const stamps = new Map()
+const normalizedGame = game => game === 'magic' ? 'mtg' : game
+const validMarket = price => typeof price === 'number' && Number.isFinite(price) && price > 0
 
 function loadFile(file) {
-  if (!cache.has(file)) {
+  if ((cache.get(file)?.expires || 0) <= Date.now()) {
     const p = fetch(`/sealed-index/${file}.json`, { signal: AbortSignal.timeout(10000) })
-      .then(r => (r.ok ? r.json() : { rows: [] }))
+      .then(r => {
+        if (!r.ok) throw new Error('sealed_index_unavailable')
+        return r.json()
+      })
       .then(d => {
         if (d.stamp) stamps.set(file, d.stamp)
         return Array.isArray(d.rows) ? d.rows : []
@@ -39,9 +45,9 @@ function loadFile(file) {
         cache.delete(file) // transient failure — retry on next search
         return []
       })
-    cache.set(file, p)
+    cache.set(file, { expires: Date.now() + SEALED_CACHE_MS, promise: p })
   }
-  return cache.get(file)
+  return cache.get(file).promise
 }
 
 export function sealedImageUrl(productId) {
@@ -56,11 +62,13 @@ export async function searchSealed(query, { games = SEALED_GAMES, limit = 24 } =
   const q = String(query || '').trim()
   if (q.length < 2) return []
   const out = []
-  for (const game of games) {
+  for (const key of games) {
+    const game = normalizedGame(key)
     for (const file of GAME_FILES[game] || []) {
       const rows = await loadFile(file)
       for (const [pid, name, group, upc, price] of rows) {
-        if (!tokenMatch(q, name, group)) continue
+        const japanese = file === 'pokemon-jp' || (file === 'one-piece' && /\bJapanese\b|\(JP\)/i.test(name))
+        if (!tokenMatch(q, name, group, japanese ? 'Japanese JP' : '')) continue
         out.push({
           game,
           id: String(pid),
@@ -68,9 +76,9 @@ export async function searchSealed(query, { games = SEALED_GAMES, limit = 24 } =
           set: group,
           number: '',
           // The generated index uses 0 as an explicit missing-price sentinel.
-          price: price > 0 ? price : null,
+          price: validMarket(price) ? price : null,
           priceStamp: stamps.get(file),
-          _lang: file === 'pokemon-jp' ? 'ja' : undefined,
+          _lang: japanese ? 'ja' : undefined,
           image: sealedImageUrl(pid),
           sealed: true,
           upc: upc || '',
@@ -86,10 +94,10 @@ export async function searchSealed(query, { games = SEALED_GAMES, limit = 24 } =
 
 // Never refresh a selected box, case or pack by a similar product name.
 export async function sealedQuote(item) {
-  const game = item.game === 'magic' ? 'mtg' : item.game || 'pokemon'
+  const game = normalizedGame(item.game || 'pokemon')
   const file = game === 'pokemon' && item._lang === 'ja' ? 'pokemon-jp' : game
   if (!GAME_FILES[game]?.includes(file) || !/^\d+$/.test(item.tcgplayerId)) return null
   const rows = await loadFile(file)
   const row = rows.find(r => String(r[0]) === String(item.tcgplayerId))
-  return row?.[4] > 0 ? { price: row[4], priceStamp: stamps.get(file), product_name: row[1] } : null
+  return validMarket(row?.[4]) ? { price: row[4], priceStamp: stamps.get(file), product_name: row[1], image: sealedImageUrl(row[0]) } : null
 }

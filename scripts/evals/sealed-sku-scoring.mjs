@@ -5,7 +5,7 @@ import { pickBestPriced } from '../../src/services/priceMatch.js'
 // booster box magic" returns other sets' collector boxes FIRST — taking
 // [0] priced a $380 Spider-Man box at $1800 (Final Fantasy) on refresh.
 // Same lesson as fetchPrice's 1113af2 fix, now on the priceFeedService
-// path that sealed non-Pokémon refresh actually uses.
+// fallback search path for legacy PriceCharting-linked sealed items.
 const LIVE_RESULTS = [
   { name: 'Booster Box [Collector]', set: 'Magic Final Fantasy', price: 1800.0 },
   { name: 'Booster Box [Collector]', set: 'Magic Lord of the Rings', price: 1219.0 },
@@ -42,8 +42,10 @@ await runEval('sealed SKU scoring — set-qualified queries pick the right box',
   // The refresh call site actually sends the set-qualified query for sealed.
   const src = read('src/views/PortfolioView.vue')
   assert(
-    /item\.type === 'sealed'\s*\n?\s*\?\s*\[name, item\.setName\]/.test(src),
+    src.includes("[item.name, item.setName].filter(Boolean).join(' ')"),
     'PortfolioView sealed refresh must join name + setName into the query'
   )
-  ok('sealed refresh query includes setName')
+  assert(src.includes('if (item.tcgplayerId) return sealedQuote(item)'), 'Catalog refresh must resolve the exact SKU')
+  assert(src.includes('quote?.product_url === item.pcUrl'), 'Legacy refresh must verify the original PriceCharting product')
+  ok('exact catalog SKU first; legacy lookup checks the original product and includes setName')
 })
