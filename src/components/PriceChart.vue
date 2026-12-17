@@ -5,7 +5,9 @@
     </div>
     <div v-else-if="noData" class="chart-nodata flex-center flex-col">
       <span style="opacity:0.45"><RbIcon name="chart" :size="36" /></span>
-      <span class="text-muted mt-2" style="font-size:12px">No price history available for this card</span>
+      <span class="text-muted mt-2" style="font-size:12px">
+        {{ sealedItem ? 'No dated guide available for this sealed product' : 'No price history available for this card' }}
+      </span>
       <span v-if="currentPrice != null" class="mt-2" style="font-size:14px;font-weight:700">
         Price reference: <span class="text-accent">${{ currentPrice?.toFixed(2) }}</span>
       </span>
@@ -13,7 +15,7 @@
     </div>
     <div v-else>
       <div class="chart-header">
-        <div class="chart-controls">
+        <div class="chart-controls" role="group" aria-label="Price history time period">
           <button
             v-for="r in ranges"
             :key="r.value"
@@ -23,9 +25,10 @@
             @click="setRange(r.value)"
           >{{ r.label }}</button>
         </div>
-        <div v-if="availableVariants.length > 1" class="variant-select-wrapper">
-          <select v-model="selectedVariant" class="select select-sm" aria-label="Printing finish" @change="buildSeries">
-            <option v-if="!selectedVariant" :value="null" disabled>Select a finish</option>
+        <div v-if="!sealedItem && (availableVariants.length > 1 || !selectedVariant || missingSavedVariant)" class="variant-select-wrapper">
+          <select v-model="selectedVariant" class="select select-sm" aria-label="History series" @change="buildSeries">
+            <option v-if="!selectedVariant" :value="null" disabled>Select a history series</option>
+            <option v-if="missingSavedVariant" :value="missingSavedVariant">{{ getVariantLabel(missingSavedVariant) }} (no records)</option>
             <option v-for="v in availableVariants" :key="v" :value="v">
               {{ getVariantLabel(v) }}
             </option>
@@ -34,7 +37,8 @@
       </div>
 
       <p v-if="priceStats" class="text-muted mt-2" style="font-size:12px" aria-live="polite">
-        {{ getVariantLabel(selectedVariant) }} · {{ priceStats.count }} recorded {{ priceStats.count === 1 ? 'date' : 'dates' }} · Range ends {{ priceStats.date }}.
+        {{ getVariantLabel(selectedVariant) }} · {{ priceStats.count }} recorded {{ priceStats.count === 1 ? 'date' : 'dates' }} ·
+        {{ priceStats.count > 1 ? priceStats.firstDate + ' to ' + priceStats.date : priceStats.date }} (UTC).
       </p>
       <apexchart v-if="priceStats?.count > 1"
         type="area"
@@ -46,8 +50,10 @@
         One observation in this range. A trend needs two dates. Try a longer period.
       </p>
       <p v-else class="text-muted mt-2" style="font-size:12px" role="status">
-        {{ selectedVariant ? 'No recorded observations for this finish. Choose another finish if shown.' : "Choose a finish to see that printing’s history." }}
+        {{ !selectedVariant ? 'Choose a history series.' : unavailableSelection ? 'No recorded observations for this printing. You can view the other labeled series separately.' : 'No recorded observations in this period.' }}
       </p>
+      <button v-if="!priceStats && selectedVariant && !unavailableSelection && activeRange !== 'all'"
+        type="button" class="range-btn" @click="setRange('all')">View all dates</button>
 
       <div class="price-stats" v-if="priceStats">
         <div class="price-stat">
@@ -70,7 +76,7 @@
           </span>
         </div>
       </div>
-      <p v-if="selectedVariant" class="text-muted mt-2" style="font-size:11px">
+      <p v-if="selectedVariant && !unavailableSelection" class="text-muted mt-2" style="font-size:11px">
         {{ historySource }}. Historical references, not individual sales.
         <template v-if="priceStats?.count > 1"> The line connects recorded dates. It does not fill in missing values.</template>
         <template v-if="conflictDays"> Dates with conflicting prices are omitted.</template>
@@ -82,13 +88,15 @@
 <script setup>
 import RbIcon from './icons/RbIcon.vue'
 import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
-import { observedWindow } from '../utils/portfolioHistory.js'
-import { fetchPriceHistory, buildRecordedChartSeries, getVariantLabel } from '../services/priceHistory'
+import { shelfWindow } from '../utils/portfolioHistory.js'
+import { fetchPriceHistory, buildRecordedChartSeries, defaultHistorySeries, getVariantLabel } from '../services/priceHistory'
+import { fetchSealedHistory } from '../services/sealedHistory.js'
 
 const props = defineProps({
   cardId: { type: String, default: '' },
   // Full card reference for non-Pokémon games / JP: { game, setId, setName, number, cardId, lang, tcgplayerId }
   cardRef: { type: Object, default: null },
+  sealedItem: { type: Object, default: null },
   priceVariant: { type: String, default: null },
   currentPrice: { type: Number, default: null },
   height: { type: Number, default: 280 },
@@ -102,12 +110,14 @@ const chartSeries = ref([])
 const conflictDays = ref(0)
 const availableVariants = ref([])
 const selectedVariant = ref(null)
-const activeRange = ref('7d')
+const activeRange = ref('all')
+const missingSavedVariant = computed(() => props.priceVariant && !availableVariants.value.includes(props.priceVariant) ? props.priceVariant : null)
+const unavailableSelection = computed(() => !!selectedVariant.value && !availableVariants.value.includes(selectedVariant.value))
 
 const historySource = computed(() => {
   const source = rawHistory.value?.sources?.[selectedVariant.value]
-  if (source === 'tcgdex') return 'TCGdex archive'
-  if (source === 'mixed') return 'Rarebox and TCGdex archives. Rarebox uses TCGplayer via TCGCSV, with median listings where Market Price is missing'
+  if (source === 'tcgdex') return 'Frozen TCGdex condition averages. This series is separate from the market guide'
+  if (source === 'sealed') return 'Exact sealed TCGplayer guide via TCGCSV and the Rarebox archive'
   return 'TCGplayer via TCGCSV. Median listings where Market Price is missing'
 })
 
@@ -122,6 +132,7 @@ const ranges = [
   { label: '6M', value: '6m' },
   { label: '1Y', value: '1y' },
   { label: '3Y', value: '3y' },
+  { label: 'All', value: 'all' },
 ]
 
 const dark = () => document.documentElement.dataset.theme === 'dark'
@@ -220,8 +231,9 @@ const priceStats = computed(() => {
   const change = current - first
   const changePct = first > 0 ? (change / first) * 100 : null
 
-  const date = new Date(data[data.length - 1].x).toISOString().slice(0, 10)
-  return { current, high, low, change, changePct, date, count: prices.length, hasChange: prices.length > 1 }
+  const date = new Date(data.at(-1).x).toISOString().slice(0, 10)
+  const firstDate = new Date(data[0].x).toISOString().slice(0, 10)
+  return { current, high, low, change, changePct, firstDate, date, count: prices.length, hasChange: prices.length > 1 }
 })
 
 let requestId = 0
@@ -232,17 +244,22 @@ async function load() {
   rawHistory.value = null
   chartSeries.value = []
   availableVariants.value = []
+  activeRange.value = 'all'
   selectedVariant.value = props.priceVariant || null
   try {
-    const history = await fetchPriceHistory(props.cardRef || props.cardId)
+    let history
+    if (props.sealedItem) {
+      const sealed = await fetchSealedHistory(props.sealedItem)
+      if (sealed.length) history = {
+        variants: { sealedGuide: sealed.map(({ x, y }) => ({ date: new Date(x).toISOString().slice(0, 10), price: y })) },
+        sources: { sealedGuide: 'sealed' },
+      }
+    } else history = await fetchPriceHistory(props.cardRef || props.cardId)
     if (id !== requestId) return
     rawHistory.value = history
     availableVariants.value = Object.keys(history?.variants || {})
-    // Never substitute another finish when the saved printing is absent.
-    if (selectedVariant.value && !availableVariants.value.includes(selectedVariant.value)) {
-      noData.value = true
-      return
-    }
+    noData.value = !availableVariants.value.length
+    if (!selectedVariant.value) selectedVariant.value = defaultHistorySeries(history)
     buildSeries()
   } catch {
     if (id === requestId) noData.value = true
@@ -252,10 +269,9 @@ async function load() {
 }
 
 function buildSeries() {
-  if (!selectedVariant.value && availableVariants.value.length > 1) {
+  if (!selectedVariant.value || unavailableSelection.value) {
     conflictDays.value = 0
     chartSeries.value = []
-    noData.value = false
     return
   }
   const result = buildRecordedChartSeries(rawHistory.value, selectedVariant.value)
@@ -271,10 +287,9 @@ function setRange(range) {
 }
 
 function applyRange(allSeries) {
-  const display = observedWindow(allSeries || [], activeRange.value)
-  // A selected finish with no valid observations must not hide the finish
-  // picker when another finish is available. Never substitute it silently.
-  noData.value = !display.length && availableVariants.value.length <= 1
+  // Clip to the real calendar period, not a week before the last known quote.
+  // Keep the independent range and series controls usable for empty ranges.
+  const display = shelfWindow(allSeries || [], activeRange.value)
   chartSeries.value = [{ name: 'Price reference', data: display }]
   if (!display.length) return
 
@@ -302,7 +317,7 @@ function applyRange(allSeries) {
 }
 
 // Shelf detail builds a fresh ref object on every render.
-watch(() => JSON.stringify([props.cardId, props.cardRef, props.priceVariant]), load)
+watch(() => JSON.stringify([props.cardId, props.cardRef, props.priceVariant, props.sealedItem]), load)
 onMounted(() => {
   load()
   window.addEventListener('rarebox-theme', applyTheme)
@@ -344,7 +359,8 @@ onBeforeUnmount(() => {
 .range-btn:hover { color: var(--text-primary); background: var(--bg-secondary); }
 .range-btn.active { background: var(--rail); color: var(--rail-text); box-shadow: var(--shadow-pressed); }
 
-.select-sm { width: auto; padding: 4px 8px; font-size: 11px; }
+.variant-select-wrapper { min-width: 0; max-width: 100%; }
+.select-sm { width: auto; max-width: 100%; min-height: 44px; padding: 4px 8px; font-size: 11px; }
 
 .price-stats {
   display: flex;
@@ -371,7 +387,7 @@ onBeforeUnmount(() => {
 /* Mobile */
 @media (max-width: 640px) {
   .chart-header { flex-direction: column; align-items: flex-start; }
-  .chart-controls { flex-wrap: wrap; overflow-x: auto; width: 100%; }
+  .chart-controls { flex-wrap: wrap; width: 100%; }
   .price-stats { flex-wrap: wrap; }
   .price-stat { min-width: 25%; }
   .stat-val { font-size: 12px; }

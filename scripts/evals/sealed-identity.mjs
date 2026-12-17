@@ -56,6 +56,7 @@ const calls = []
 let interrupted = true
 globalThis.fetch = async resource => {
   calls.push(resource)
+  if (resource === '/sealed-history-recovered/manifest.json') return new Response(null, { status: 404 })
   assert(/^\/sealed-(?:index|history)\/(?:pokemon|pokemon-jp)\.json$/.test(resource),
     'only known public same-origin game URLs, no item names or IDs')
   if (resource === '/sealed-index/pokemon-jp.json' && interrupted) throw new Error('offline')

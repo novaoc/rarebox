@@ -436,6 +436,10 @@
           <div class="section-title mb-3 px-mobile">Price History</div>
           <PriceChart :cardId="selectedItem.cardId || ''" :cardRef="itemHistoryRef(selectedItem)" :priceVariant="selectedItem.priceVariant || null" :currentPrice="selectedItem.currentMarketPrice" :height="220" />
         </div>
+        <div v-else-if="selectedSealedHistoryItem" class="panel-chart-section">
+          <div class="section-title mb-3 px-mobile">Price History</div>
+          <PriceChart :sealedItem="selectedSealedHistoryItem" :currentPrice="selectedItem.currentValue" :height="220" />
+        </div>
       </div>
     </transition>
 
@@ -591,6 +595,7 @@ import { getCard, getRefreshMarketPrice, formatVariantLabel } from '../services/
 import { fetchPrice, refreshSlabGuide } from '../services/priceServer'
 import { sealedQuote } from '../services/sealedIndex'
 import { itemHistoryRef } from '../services/priceHistory'
+import { sealedDetailHistoryItem } from '../utils/searchHistory.js'
 import { createRawCardRefresh } from '../services/rawCardQuotes'
 import { canFindAutomaticSlabGuide, guideIsStored, guidePriceUpdate, manualSlabValue } from '../utils/gradedGuide.js'
 import { connectAutomaticSlabGuide } from '../utils/autoSlabTracking.js'
@@ -977,6 +982,7 @@ const editingName = ref(false)
 const editName = ref('')
 const nameInputRef = ref(null)
 const selectedItem = ref(null)
+const selectedSealedHistoryItem = computed(() => sealedDetailHistoryItem(selectedItem.value))
 const sheetTouchY = ref(0) // grab-handle swipe-down start
 // ?add=sealed (the tab-bar Add fan's "Sealed" action) opens the sealed add
 // flow directly; the query is cleared so back/refresh don't reopen it.

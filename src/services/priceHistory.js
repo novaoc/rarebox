@@ -3,8 +3,8 @@
 // Primary source: the rarebox-price-history repo (per-set JSON built daily in
 // CI from tcgcsv's TCGplayer archives, data since 2024-02-08), fetched per set
 // over raw.githubusercontent (CORS *) and cached in IndexedDB so a set you've
-// charted once works offline. EN Pokémon additionally splices the older
-// tcgdex/price-history dataset (Nov 2022 → Sep 2024, now frozen) in front.
+// charted once works offline. EN Pokémon also has the separately selectable,
+// condition-specific TCGdex archive (Nov 2022 → Sep 2024, now frozen).
 //
 // fetchPriceHistory() accepts either a Pokémon card id string ("sv8-1",
 // legacy callers) or a ref object:
@@ -160,8 +160,8 @@ async function fetchLegacyPokemon(setId, number) {
   for (const [vk, vd] of Object.entries(file.data)) {
     if (!vd?.history) continue
     const pts = Object.entries(vd.history)
-      .map(([date, vals]) => ({ date, price: (vals.avg || 0) / 100 }))
-      .filter(p => p.price > 0)
+      .filter(([, vals]) => Number.isSafeInteger(vals?.avg) && vals.avg > 0)
+      .map(([date, vals]) => ({ date, price: vals.avg / 100 }))
       .sort((a, b) => a.date.localeCompare(b.date))
     if (pts.length) variants[vk] = pts
   }
@@ -205,25 +205,16 @@ export async function fetchPriceHistory(ref) {
     }
   }
 
-  // EN Pokémon: splice the frozen 2022→2024 dataset in front
+  // Do not combine the legacy condition averages with conditionless
+  // market guides. Even an identically spelled key is a separate source.
   if (k.game === 'pokemon') {
     const legacy = await fetchLegacyPokemon(k.setKey, k.cardKey)
     if (legacy) {
       for (const [vk, pts] of Object.entries(legacy)) {
-        const cur = variants[vk]
-        if (!cur || !cur.length) {
-          if (pts.length) {
-            variants[vk] = pts
-            sources[vk] = 'tcgdex'
-          }
-          continue
-        }
-        const firstNew = cur[0].date
-        const older = pts.filter(p => p.date < firstNew)
-        if (older.length) {
-          variants[vk] = [...older, ...cur]
-          sources[vk] = 'mixed'
-        }
+        if (!pts.length) continue
+        const key = 'tcgdex:' + vk
+        variants[key] = pts
+        sources[key] = 'tcgdex'
       }
     }
   }
@@ -312,12 +303,40 @@ const VARIANT_LABELS = {
   unlimited: 'Unlimited',
   unlimitedNormal: 'Unlimited (non-holo)',
   unlimitedHolofoil: 'Unlimited Holo',
+  sealedGuide: 'Sealed market guide',
 }
+
+export const isLegacyHistorySeries = key => typeof key === 'string' && key.startsWith('tcgdex:')
+
+// An explicitly saved finish always stays selected, even when it has no
+// records. When browsing without a finish, only a unique market series (or
+// a sole available historical series) is unambiguous enough to preselect.
+export function defaultHistorySeries(history, requested = null) {
+  if (requested) return requested
+  const options = Object.keys(history?.variants || {})
+  if (options.length === 1) return options[0]
+  const market = options.filter(key => !isLegacyHistorySeries(key))
+  return market.length === 1 ? market[0] : null
+}
+
+const LEGACY_CONDITIONS = {
+  nearmint: 'Near Mint', good: 'Good', excellent: 'Excellent',
+  lightplayed: 'Lightly Played', lightlyplayed: 'Lightly Played',
+  moderateplayed: 'Moderately Played', moderatelyplayed: 'Moderately Played',
+  heavyplayed: 'Heavily Played', heavilyplayed: 'Heavily Played',
+  played: 'Played', poor: 'Poor', damaged: 'Damaged',
+}
+const historyLabel = key => VARIANT_LABELS[key]
+  || key.replace(/([A-Z])/g, ' $1').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim()
 
 export function getVariantLabel(key) {
   if (!key) return 'Market'
-  return VARIANT_LABELS[key]
-    || key.replace(/([A-Z])/g, ' $1').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).trim()
+  if (!isLegacyHistorySeries(key)) return historyLabel(key)
+  const parts = key.slice('tcgdex:'.length).split('-')
+  const condition = LEGACY_CONDITIONS[parts.at(-1)]
+  if (condition) parts.pop()
+  const finish = parts.join('-') === 'holo' ? 'Holofoil' : historyLabel(parts.join('-'))
+  return [finish, condition].filter(Boolean).join(' · ') + ' (TCGdex archive)'
 }
 
 /** Build a history ref from a shelf item (PortfolioChart, item detail). */
