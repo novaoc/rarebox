@@ -80,8 +80,12 @@ export async function exportBackup() {
   const date = new Date().toISOString().split('T')[0]
   a.href = url
   a.download = `rarebox-backup-${date}.json`
-  a.click()
-  URL.revokeObjectURL(url)
+  document.body.appendChild(a)
+  try { a.click() } finally {
+    a.remove()
+    // Safari may start saving the file after the click handler returns.
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 }
 
 export function validateBackup(data) {

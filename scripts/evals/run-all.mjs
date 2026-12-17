@@ -28,6 +28,7 @@ const evals = [
   'scripts/evals/shelf-link.mjs',
   'scripts/evals/master-set-compact-mode.mjs',
   'scripts/evals/backup-roundtrip.mjs',
+  'scripts/evals/device-transfer.mjs',
   'scripts/evals/storage-startup.mjs',
   'scripts/evals/riftbound-graded.mjs',
   'scripts/evals/pricecharting-full-grades.mjs',

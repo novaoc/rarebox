@@ -8,9 +8,17 @@
           <p class="rail-kicker">Collector · Binder</p>
           <h1>My collection</h1>
         </div>
-        <router-link v-if="heroItems" to="/search" class="btn btn-primary">Search cards</router-link>
+        <div v-if="heroItems" class="rail-actions">
+          <router-link to="/search" class="btn btn-primary">Search cards</router-link>
+          <button type="button" class="btn btn-secondary binder-export" :disabled="exportingExcel"
+            :aria-label="selectedShelf ? 'Export this shelf to Excel' : 'Export all shelves to Excel'"
+            @click="exportBinderExcel">
+            {{ selectedShelf ? 'Export shelf (.xlsx)' : 'Export all (.xlsx)' }}
+          </button>
+        </div>
         <router-link v-else to="/guide/shelves" class="btn btn-secondary">Shelf guide</router-link>
       </section>
+      <p v-if="excelExportError" class="text-danger mb-4" role="alert">Could not download the Excel file. Try exporting again.</p>
 
       <!-- ── Shelf chips: scope the hero, chart, movers + binder ───── -->
       <div v-if="store.portfolios.length > 1" class="shelf-picker mb-4" role="group" aria-label="Filter by shelf">
@@ -319,6 +327,25 @@ const selectedShelf = computed(() =>
 // Hero figures follow the chip selection: one shelf's holdings when picked.
 const visibleItems = computed(() => visiblePortfolios.value.flatMap(p => p.items))
 const heroItems = computed(() => visibleItems.value.length)
+
+const exportingExcel = ref(false)
+const excelExportError = ref(false)
+async function exportBinderExcel() {
+  if (exportingExcel.value) return
+  const shelf = selectedShelf.value
+  exportingExcel.value = true
+  excelExportError.value = false
+  try {
+    const { exportPortfolioToExcel, exportAllPortfolios } = await import('../utils/excel.js')
+    if (shelf) exportPortfolioToExcel(shelf)
+    else exportAllPortfolios(store.portfolios)
+  } catch {
+    excelExportError.value = true
+  } finally {
+    exportingExcel.value = false
+  }
+}
+
 
 // The most recent snapshot strictly before today, per shelf — the baseline
 // for "what moved today". Snapshots store per-unit values keyed by item id.

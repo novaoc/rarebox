@@ -158,7 +158,7 @@
       <div class="settings-item">
         <div>
           <div class="settings-item-label">Transfer to Device</div>
-          <div class="settings-item-sub">Copy your collection to another device via QR code or clipboard</div>
+          <div class="settings-item-sub">Send your collection to another device by QR or copied text</div>
         </div>
         <button class="btn btn-secondary btn-sm" @click="showLocalSync = true">↑↓ Transfer</button>
       </div>
@@ -562,8 +562,14 @@ const collectrResolved = ref(0)
 const collectrTotal = ref(0)
 const collectrImportDone = ref(false)
 
-function doExportBackup() {
-  exportBackup()
+async function doExportBackup() {
+  importResult.value = null
+  try {
+    if (await store.persistNow() === false) throw new Error('collection save unavailable')
+    await exportBackup()
+  } catch {
+    importResult.value = { error: 'Couldn’t download your backup. Check device storage and try again.' }
+  }
 }
 
 async function handleImport(e) {
@@ -578,6 +584,7 @@ async function handleImport(e) {
         importResult.value = { error }
         return
       }
+      if (!confirm("Replace this device’s collection and apply the other data included in this backup? Save a backup first if you want to keep the current data.")) return
       importResult.value = await importBackup(data)
     } catch {
       importResult.value = { error: 'Invalid JSON file' }

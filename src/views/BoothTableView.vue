@@ -28,7 +28,9 @@
       <input ref="filterInput" v-model="filter" class="input bt-filter" placeholder="🔍 Find a listing…" />
       <button class="btn btn-secondary" :disabled="atCap" @click="openSearch">+ Add</button>
       <router-link class="btn btn-secondary" :to="{ name: 'TradeAnalyzer', query: { from: 'booth', boothId: booth.id } }">Compare a trade</router-link>
+      <button class="btn btn-secondary" type="button" @click="exportLedger">Export Excel</button>
     </div>
+    <p v-if="exportError" class="text-danger" role="alert">{{ exportError }}</p>
     <p class="bt-cap-note">Set the agreed price before tapping Sold. One copy per sale.</p>
     <p v-if="inventoryError" class="text-danger" role="alert">{{ inventoryError }}</p>
     <p v-if="atCap" class="bt-cap-note">Booth is full ({{ MAX_BOOTH_ITEMS }}) — remove something or split into a second booth.</p>
@@ -59,7 +61,7 @@
             🎯 ISO — {{ demandFlags.get(i)[0] }}<template v-if="demandFlags.get(i).length > 1"> +{{ demandFlags.get(i).length - 1 }}</template>
           </div>
           <div class="bt-item-meta">
-            <span class="bt-price">$<input type="number" min="0" step="0.01" class="bt-price-input" :aria-label="'Sale price for ' + it.name" v-model.number="it.price" @change="it.price = Math.max(0, +it.price || 0); persist()" /></span>
+            <span class="bt-price">$<input type="number" min="0" step="0.01" class="bt-price-input" :aria-label="'Sale price for ' + it.name" v-model.number="it.price" @change="saveListingAsk(it); persist()" /></span>
             <span v-if="(it.qty || 1) > 1" class="badge badge-info">×{{ it.qty }}</span>
             <button class="btn btn-ghost btn-icon" aria-label="Remove listing (not a sale)" @click="removeQuiet(i)">✕</button>
           </div>
@@ -80,7 +82,6 @@
         <button class="bt-log-toggle" @click="logOpen = !logOpen">
           {{ logOpen ? '▾' : '▸' }} Today's log ({{ today.length }})
         </button>
-        <button class="btn btn-secondary btn-sm" @click="exportLedger"><RbIcon name="chart" :size="15" /> Export Excel</button>
       </div>
       <p class="bt-log-summary">
         Sales {{ fmtMoney(totals.sales.cash) }} ({{ totals.sales.count }})
@@ -315,7 +316,7 @@ import BoothSlabPicker from '../components/BoothSlabPicker.vue'
 import { tokenMatch } from '../utils/search'
 import { generateSecret, displayUrl, deriveChannel, deriveSigChannel, publishState, subscribeSig } from '../utils/remoteQr'
 import { phonePeer } from '../utils/remoteP2p'
-import { lotLabel, catalogListing, moneyOrNull } from '../utils/boothInventory'
+import { ensureBoothReportLotIds, lotLabel, catalogListing, moneyOrNull, saveListingAsk } from '../utils/boothInventory'
 import { canMoveListing, linkedLot, restoreLot, shelfAdd, shelfRemove, returnToSource, reclaimFromSource } from '../utils/boothShelf'
 
 import { usePortfolioStore } from '../stores/portfolio'
@@ -445,6 +446,7 @@ function sell(i) {
   const entry = addEntry(journal.value, {
     boothId: booth.value.id, boothName: booth.value.name, kind: 'sale',
     listing: it, purchasePrice: linkedLot(booth.value, it)?.purchasePrice,
+    stockAfter: Math.max(0, (it.qty || 1) - 1),
     name: it.name, setName: it.setName, price: paid, cash: paid,
     game: it.game, type: it.type, cardId: it.cardId,
   })
@@ -532,6 +534,7 @@ function logTrade() {
   ids.push(addEntry(journal.value, {
     boothId: booth.value.id, boothName: booth.value.name, kind: 'trade-out',
     listing: it, purchasePrice: linkedLot(booth.value, it)?.purchasePrice,
+    stockAfter: Math.max(0, (it.qty || 1) - 1),
     name: it.name, setName: it.setName, price: it.price, cash,
     game: it.game, type: it.type, cardId: it.cardId, tradeId,
   }).id)
@@ -543,11 +546,12 @@ function logTrade() {
     ids.push(addEntry(journal.value, {
       boothId: booth.value.id, boothName: booth.value.name, kind: 'trade-in',
       listing: inc, purchasePrice: moneyOrNull(inc.value),
+      stockAfter: inc.list ? 1 : 0,
       name: inc.name, setName: inc.setName, price: moneyOrNull(inc.value), cash: 0,
       game: inc.game, type: inc.type, cardId: inc.cardId, tradeId,
     }).id)
     const { value, list, ...lotFields } = inc
-    const incomingItem = { ...lotFields, price: moneyOrNull(value) }
+    const incomingItem = { ...lotFields, price: moneyOrNull(value), askingPriceRecorded: true }
     shelfAdd(booth.value, incomingItem, { qty: 1, purchasePrice: incomingItem.price })
     received.push(incomingItem)
     if (list && !atCap.value) {
@@ -712,7 +716,7 @@ function addFromSearch(c, asBuy = false) {
   if (asBuy) {
     addEntry(journal.value, {
       boothId: booth.value.id, boothName: booth.value.name, kind: 'buy',
-      listing, purchasePrice: cost, name: listing.name, setName: listing.setName, price: cost, cash: -cost,
+      listing, purchasePrice: cost, stockAfter: 1, name: listing.name, setName: listing.setName, price: cost, cash: -cost,
       game: listing.game, type: listing.type, cardId: listing.cardId,
     })
   }
@@ -721,8 +725,15 @@ function addFromSearch(c, asBuy = false) {
   setTimeout(() => { addedFlash.value = false }, 1500)
 }
 
+const exportError = ref('')
 function exportLedger() {
-  exportBoothLedger(booth.value, allBoothEntries.value)
+  exportError.value = ''
+  try {
+    if (ensureBoothReportLotIds(booth.value)) persist()
+    exportBoothLedger(booth.value, allBoothEntries.value)
+  } catch {
+    exportError.value = 'Couldn’t download the booth workbook. Try Export Excel again.'
+  }
 }
 
 // ── Kiosk QR (rendering lives in BoothLiveQr — it watches the booth) ──

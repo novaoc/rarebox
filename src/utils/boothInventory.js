@@ -4,6 +4,34 @@ export function moneyOrNull(n) {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null
 }
 
+// A report-only ID distinguishes physically separate copies of the same SKU.
+// The share format is a public allow-list and does not contain this field.
+const reportIdPattern = /^lot-[a-z0-9-]+$/i
+export function ensureReportLotId(listing, used = null) {
+  if (!listing) return null
+  if (!reportIdPattern.test(listing.reportLotId || '') || used?.has(listing.reportLotId)) {
+    const token = globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)
+    listing.reportLotId = 'lot-' + token
+  }
+  used?.add(listing.reportLotId)
+  return listing.reportLotId
+}
+export function ensureBoothReportLotIds(booth) {
+  const used = new Set()
+  let changed = false
+  for (const item of booth.items || []) {
+    const prior = item.reportLotId
+    if (ensureReportLotId(item, used) !== prior) changed = true
+  }
+  return changed
+}
+
+export function saveListingAsk(item) {
+  const amount = moneyOrNull(item.price)
+  item.askingPriceRecorded = amount != null
+  item.price = amount ?? 0
+}
+
 export function lotIdentity(item) {
   // These fields stay local by default. The QR has its own public allow-list.
   const out = {}

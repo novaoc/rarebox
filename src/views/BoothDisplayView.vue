@@ -9,12 +9,12 @@
     </template>
 
     <template v-else>
-      <BoothLiveQr :booth="booth" :shareBytes="bytes" :status="displayStatus" />
+      <BoothLiveQr :booth="booth" :shareBytes="bytes" :status="displayStatus" remote />
       <p v-if="!booth" class="bd-wait">Paired — waiting for the first update from your phone.</p>
       <div class="bd-actions">
         <button class="btn btn-secondary btn-sm" @click="goFullscreen">⛶ Fullscreen — always-on stand mode</button>
       </div>
-      <p class="bd-note">DIRECT = device-to-device (WebRTC, works on a hotspot with no internet). RELAY = end-to-end encrypted via ntfy.sh, which only ever sees scrambled bytes; the key stayed inside the pairing code. Screen is kept awake while this page is visible.</p>
+      <p class="bd-note">Pairing and relay updates need internet. An already-connected direct link can keep updating over a shared local network. If the connection drops, this screen still shares the last snapshot it received. Relay updates are encrypted.</p>
     </template>
   </div>
 </template>

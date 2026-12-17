@@ -1,4 +1,4 @@
-import { lotIdentity } from './boothInventory.js'
+import { ensureReportLotId, lotIdentity, moneyOrNull } from './boothInventory.js'
 /**
  * Booth day journal — the table's ledger.
  *
@@ -37,7 +37,7 @@ export function loadJournal() {
     for (const e of entries) {
       if (e.kind) continue
       e.kind = e.mode === 'trade' ? 'trade-out' : 'sale'
-      e.cash = e.kind === 'sale' ? (e.price || 0) : 0
+      e.cash = e.kind === 'sale' ? moneyOrNull(e.price) : null
       delete e.mode
     }
     return entries
@@ -53,15 +53,19 @@ export function generateJournalId() {
 }
 
 /** Newest first. One entry = one movement (a single unit or incoming item). */
-export function addEntry(entries, { boothId, boothName, kind, name, setName, price, cash, game, type, cardId, tradeId, listing, purchasePrice }) {
+export function addEntry(entries, { boothId, boothName, kind, name, setName, price, cash, game, type, cardId, tradeId, listing, purchasePrice, stockAfter }) {
   entries.unshift({
     id: generateJournalId(),
     ts: Date.now(),
     boothId, boothName: boothName || '',
     kind: KINDS[kind] ? kind : 'sale',
     name: name || '', setName: setName || '',
-    price: price || 0,
-    cash: cash || 0,
+    price: moneyOrNull(price),
+    cash: Number.isFinite(cash) ? (cash < 0 ? -moneyOrNull(-cash) : moneyOrNull(cash)) : null,
+    quantity: 1,
+    explicitAmounts: true,
+    ...(Number.isSafeInteger(stockAfter) && stockAfter >= 0 ? { stockAfter } : {}),
+    ...(listing ? { reportLotId: ensureReportLotId(listing), number: listing.number || '' } : {}),
     game: game || '', type: type || 'card', cardId: cardId || '',
     ...(tradeId ? { tradeId } : {}),
     ...lotIdentity(listing || {}),
@@ -80,10 +84,10 @@ export function boothEntries(entries, boothId) {
   return entries.filter(e => e.boothId === boothId)
 }
 
-export function todayEntries(entries, boothId = null) {
-  const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0)
-  const t0 = dayStart.getTime()
-  return entries.filter(e => e.ts >= t0 && (!boothId || e.boothId === boothId))
+export function todayEntries(entries, boothId = null, now = new Date()) {
+  const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0)
+  const dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1)
+  return entries.filter(e => e.ts >= dayStart.getTime() && e.ts < dayEnd.getTime() && (!boothId || e.boothId === boothId))
 }
 
 export function journalTotals(entries) {

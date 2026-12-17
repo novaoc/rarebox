@@ -16,26 +16,33 @@
         <!-- SEND mode -->
         <template v-if="mode === 'send'">
           <p class="sync-desc">
+            Both devices must have opened Rarebox first. No internet is needed for the transfer.
             On the other device, open <strong>Settings → Device Transfer → Receive</strong> and point its camera here.
             {{ frameCount > 1 ? 'The code animates — hold steady until the other side completes.' : '' }}
           </p>
 
+          <label class="sync-history"><input v-model="includeHistory" type="checkbox"> Include saved price history</label>
+          <p class="sync-desc sync-privacy">This QR contains private collection data, not a public booth listing. Show it only to the receiving device.</p>
+          <div v-if="sendError" class="sync-error" role="alert">{{ sendError }}</div>
           <div v-if="building" class="sync-building">
             <div class="spinner"></div>
             <p class="text-muted" style="font-size: 13px">Packing your shelves…</p>
           </div>
 
           <template v-else>
-            <div class="qr-container">
-              <canvas ref="qrCanvas" class="qr-canvas"></canvas>
+            <div v-if="frameCount" class="qr-container">
+              <canvas ref="qrCanvas" class="qr-canvas" aria-label="Device transfer QR"></canvas>
             </div>
+            <p v-else-if="!sendError" class="sync-desc" role="status">
+              This transfer is too large for a practical QR. Try without price history, copy the text if available, or download the full JSON backup.
+            </p>
             <div v-if="frameCount > 1" class="sync-frame-info">
               <span class="badge badge-accent">{{ currentFrame + 1 }} / {{ frameCount }}</span>
               <span class="text-muted" style="font-size: 12px">full cycle ≈ {{ cycleSeconds }}s</span>
             </div>
 
             <!-- Copyable text fallback -->
-            <div class="sync-text-area">
+            <div v-if="compressedBase64" class="sync-text-area">
               <textarea
                 ref="sendTextarea"
                 :value="compressedBase64"
@@ -49,12 +56,15 @@
               </button>
             </div>
 
-            <div class="sync-info">
+            <div v-if="dataSize" class="sync-info">
               <span class="text-muted" style="font-size: 12px">
                 {{ itemCount }} item{{ itemCount !== 1 ? 's' : '' }}{{ deckCount ? ` · ${deckCount} deck${deckCount !== 1 ? 's' : ''}` : '' }} · {{ dataSize }}
               </span>
             </div>
           </template>
+          <button class="btn btn-secondary btn-sm sync-full-backup" type="button" :disabled="exportingFile" @click="downloadBackup">
+            {{ exportingFile ? 'Saving backup…' : 'Download full JSON backup' }}
+          </button>
         </template>
 
         <!-- RECEIVE mode -->
@@ -96,6 +106,7 @@
             <div class="sync-preview-detail" v-if="parsedBackup.exportedAt">
               Exported: {{ formatDate(parsedBackup.exportedAt) }}
             </div>
+            <p class="sync-replace-note">Import replaces this device’s collection and applies any other data included in the transfer. Export a backup first if you want to keep the current data.</p>
           </div>
         </template>
       </div>
@@ -109,7 +120,7 @@
           @click="doImport"
         >
           <span v-if="importing" class="spinner spinner-sm"></span>
-          <span v-else>Import</span>
+          <span v-else>Replace data on this device</span>
         </button>
       </div>
     </div>
@@ -121,10 +132,13 @@ import RbIcon from './icons/RbIcon.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import QRCode from 'qrcode'
 import jsQR from 'jsqr'
-import { buildBackupPayload, importBackup, validateBackup } from '../utils/backup'
-import { buildFrames, FrameCollector, isFrame, gzip, gunzip, bytesToBase64, base64ToBytes } from '../utils/qrTransfer'
+import { buildBackupPayload, exportBackup, importBackup, validateBackup } from '../utils/backup'
+import { usePortfolioStore } from '../stores/portfolio'
+import { prepareDeviceTransfer } from '../utils/deviceTransfer'
+import { FrameCollector, isFrame, gunzip, base64ToBytes } from '../utils/qrTransfer'
 
 const emit = defineEmits(['close'])
+const store = usePortfolioStore()
 
 const mode = ref('send')
 const copied = ref(false)
@@ -139,6 +153,10 @@ const deckCount = ref(0)
 const dataSize = ref('')
 const frameCount = ref(0)
 const currentFrame = ref(0)
+const includeHistory = ref(true)
+const sendError = ref('')
+const exportingFile = ref(false)
+let sendGeneration = 0
 
 const FRAME_MS = 400
 const cycleSeconds = computed(() => Math.ceil((frameCount.value * FRAME_MS) / 1000))
@@ -146,60 +164,49 @@ const cycleSeconds = computed(() => Math.ceil((frameCount.value * FRAME_MS) / 10
 let frames = []
 let frameTimer = null
 
-// Strip bulky fields from card data for compact transfer.
-// Keeps: name, set, number, prices, quantity — everything needed to restore.
-// Drops: images, price history arrays, raw API blobs, price cache.
-function slimItems(items) {
-  if (!Array.isArray(items)) return
-  for (const item of items) {
-    if (!item.cardData) continue
-    const cd = item.cardData
-    item.cardData = {
-      id: cd.id,
-      name: cd.name,
-      number: cd.number,
-      set: cd.set ? { id: cd.set.id, name: cd.set.name, series: cd.set.series } : undefined,
-      tcgplayer: cd.tcgplayer ? { prices: cd.tcgplayer.prices } : undefined,
-    }
-    Object.keys(item.cardData).forEach(k => item.cardData[k] === undefined && delete item.cardData[k])
-  }
-}
-
-function compactForTransfer(payload) {
-  const compact = JSON.parse(JSON.stringify(payload))
-  delete compact.data.priceCache // re-fetches on the other device
-  delete compact.data.snapshots // history charts rebuild over time
-  for (const p of compact.data.portfolios?.portfolios || []) slimItems(p.items)
-  if (compact.data.trade) {
-    slimItems(compact.data.trade.sideA)
-    slimItems(compact.data.trade.sideB)
-  }
-  return compact
-}
-
 async function prepareSend() {
+  const request = ++sendGeneration
+  stopFrameLoop()
   building.value = true
+  sendError.value = ''
+  compressedBase64.value = ''
+  frames = []
+  frameCount.value = 0
+  dataSize.value = ''
   try {
+    if (await store.persistNow() === false) throw new Error('save unavailable')
     const payload = await buildBackupPayload({ includePriceCache: false })
     const portfolios = payload.data?.portfolios?.portfolios || []
+    const transfer = await prepareDeviceTransfer(payload, { includeHistory: includeHistory.value })
+    if (request !== sendGeneration || mode.value !== 'send') return
     itemCount.value = portfolios.reduce((s, p) => s + (p.items?.length || 0), 0)
     deckCount.value = Array.isArray(payload.data?.decks) ? payload.data.decks.length : 0
-
-    const json = JSON.stringify(compactForTransfer(payload))
-    const bytes = await gzip(json)
-    compressedBase64.value = bytesToBase64(bytes)
-    const kb = bytes.length / 1024
-    dataSize.value = kb < 1 ? `${bytes.length} B` : `${kb.toFixed(1)} KB compressed`
-
-    frames = buildFrames(bytes)
+    compressedBase64.value = transfer.clipboard
+    const kb = transfer.bytes / 1024
+    dataSize.value = kb < 1 ? `${transfer.bytes} B` : `${kb.toFixed(1)} KB compressed`
+    frames = transfer.frames
     frameCount.value = frames.length
     currentFrame.value = 0
     building.value = false
     await nextTick()
-    startFrameLoop()
-  } catch (e) {
-    console.error('Sync prepare failed:', e)
+    if (request === sendGeneration && frames.length) startFrameLoop()
+  } catch {
+    if (request !== sendGeneration) return
+    sendError.value = 'Couldn’t prepare the QR. Try downloading the full backup instead.'
     building.value = false
+  }
+}
+
+async function downloadBackup() {
+  exportingFile.value = true
+  sendError.value = ''
+  try {
+    if (await store.persistNow() === false) throw new Error('save unavailable')
+    await exportBackup()
+  } catch {
+    sendError.value = 'Couldn’t download your backup. Check device storage and try again.'
+  } finally {
+    exportingFile.value = false
   }
 }
 
@@ -261,6 +268,7 @@ let mediaStream = null
 let scanTimer = null
 let collector = null
 let scanCanvas = null
+let scanGeneration = 0
 
 async function acceptPayload(bytes) {
   const json = await gunzip(bytes)
@@ -274,22 +282,39 @@ async function acceptPayload(bytes) {
 async function startScan() {
   parseError.value = ''
   parsedBackup.value = null
+  const attempt = ++scanGeneration
   collector = new FrameCollector()
   collectorGot.value = 0
   collectorTotal.value = 0
+  let stream
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment', width: { ideal: 1280 } },
       audio: false,
     })
   } catch {
-    parseError.value = 'Camera unavailable — paste the copied text instead.'
+    if (attempt === scanGeneration) parseError.value = 'Camera unavailable. Paste the copied text or use a JSON backup instead.'
     return
   }
+  if (attempt !== scanGeneration || mode.value !== 'receive') {
+    stream.getTracks().forEach(track => track.stop())
+    return
+  }
+  mediaStream = stream
   scanning.value = true
   await nextTick()
-  videoEl.value.srcObject = mediaStream
-  await videoEl.value.play()
+  if (attempt !== scanGeneration || !videoEl.value) return
+  try {
+    videoEl.value.srcObject = mediaStream
+    await videoEl.value.play()
+  } catch {
+    if (attempt === scanGeneration) {
+      stopScan()
+      parseError.value = 'Camera preview unavailable. Paste the copied text or use a JSON backup instead.'
+    }
+    return
+  }
+  if (attempt !== scanGeneration) return
   scanCanvas = scanCanvas || document.createElement('canvas')
   scanTimer = setInterval(scanTick, 120)
 }
@@ -327,6 +352,7 @@ async function scanTick() {
 }
 
 function stopScan() {
+  scanGeneration++
   if (scanTimer) { clearInterval(scanTimer); scanTimer = null }
   if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null }
   scanning.value = false
@@ -377,18 +403,20 @@ function formatDate(iso) {
 }
 
 function close() {
+  sendGeneration++
   stopScan()
   stopFrameLoop()
   emit('close')
 }
 
 watch(mode, (m) => {
-  if (m === 'send') nextTick(() => { frames.length ? startFrameLoop() : prepareSend() })
-  else stopFrameLoop()
+  if (m === 'send') prepareSend()
+  else { sendGeneration++; stopFrameLoop() }
   if (m !== 'receive') stopScan()
 })
+watch(includeHistory, () => { if (mode.value === 'send') prepareSend() })
 onMounted(() => { prepareSend() })
-onBeforeUnmount(() => { stopScan(); stopFrameLoop() })
+onBeforeUnmount(() => { sendGeneration++; stopScan(); stopFrameLoop() })
 </script>
 
 <style scoped>
@@ -426,6 +454,10 @@ onBeforeUnmount(() => { stopScan(); stopFrameLoop() })
   margin-bottom: 16px;
 }
 
+.sync-history { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; }
+.sync-privacy, .sync-replace-note { color: var(--text-secondary); font-size: 12px; }
+.sync-replace-note { margin-top: 8px; }
+.sync-full-backup { margin-top: 10px; }
 .sync-building {
   display: flex;
   flex-direction: column;
@@ -440,6 +472,7 @@ onBeforeUnmount(() => { stopScan(); stopFrameLoop() })
   margin-bottom: 10px;
 }
 .qr-canvas {
+  max-width: 100%; height: auto;
   border: var(--bw) solid var(--ink);
   border-radius: var(--radius);
   box-shadow: var(--shadow-xs);

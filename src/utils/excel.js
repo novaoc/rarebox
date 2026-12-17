@@ -1,166 +1,145 @@
 import * as XLSX from 'xlsx'
 import { compareShelfCosts, estimatedTotal, estimatedUnit, lotGain, lotGainPct, lotQuantity, paidTotal, paidUnit } from './shelfValuation.js'
 
-export function exportPortfolioToExcel(portfolio, filename = null) {
-  const wb = XLSX.utils.book_new()
+const moneyFormat = '"$"#,##0.00;[Red]("$"#,##0.00)'
+const unitFormat = '"$"#,##0.00##'
+const percentFormat = '0.00%'
+const itemsOf = shelf => Array.isArray(shelf?.items) ? shelf.items : []
+const text = value => value == null || value === '' ? null : String(value)
+const first = (...values) => values.find(value => value != null && value !== '')
+const percent = value => value == null ? null : value / 100
+const totalQuantity = items => items.reduce((sum, item) => sum + lotQuantity(item), 0)
+const games = { pokemon: 'Pokémon', mtg: 'Magic: The Gathering', magic: 'Magic: The Gathering',
+  yugioh: 'Yu-Gi-Oh!', lorcana: 'Lorcana', 'one-piece': 'One Piece', riftbound: 'Riftbound' }
+const types = { card: 'Card', sealed: 'Sealed', graded: 'Graded Slab' }
 
-  // Summary sheet
-  const summaryData = buildSummarySheet(portfolio)
-  const summaryWs = XLSX.utils.aoa_to_sheet(summaryData)
-  styleSheet(summaryWs, summaryData)
-  XLSX.utils.book_append_sheet(wb, summaryWs, 'Summary')
-
-  // Items sheet
-  const itemsData = buildItemsSheet(portfolio.items)
-  const itemsWs = XLSX.utils.aoa_to_sheet(itemsData)
-  styleSheet(itemsWs, itemsData)
-  XLSX.utils.book_append_sheet(wb, itemsWs, 'Items')
-
-  // Cards only sheet (if mixed)
-  const cards = portfolio.items.filter(i => i.type === 'card')
-  if (cards.length > 0 && cards.length < portfolio.items.length) {
-    const cardsData = buildItemsSheet(cards, 'Cards')
-    const cardsWs = XLSX.utils.aoa_to_sheet(cardsData)
-    XLSX.utils.book_append_sheet(wb, cardsWs, 'Cards')
+function uniqueSheetName(name, used) {
+  // Excel treats sheet titles case-insensitively, also after truncation.
+  // Preserve the full original labels in the workbook rows, not in tab titles.
+  const base = String(name || '').normalize('NFC')
+    .replace(/[\\/:?*\[\]\x00-\x1f]/g, ' ').trim().replace(/^'+|'+$/g, '').trim() || 'Shelf'
+  const clip = (length) => base.slice(0, length).replace(/[\uD800-\uDBFF]$/, '').replace(/[ '\s]+$/, '') || 'Shelf'
+  let candidate = clip(31)
+  for (let n = 2; used.has(candidate.toLowerCase()); n++) {
+    const suffix = ' (' + n + ')'
+    candidate = clip(31 - suffix.length) + suffix
   }
-
-  const name = filename || `${portfolio.name.replace(/[^a-z0-9]/gi, '_')}_shelf.xlsx`
-  XLSX.writeFile(wb, name)
+  used.add(candidate.toLowerCase())
+  return candidate
 }
 
-export function exportAllPortfolios(portfolios, filename = 'all_shelves.xlsx') {
-  const wb = XLSX.utils.book_new()
-
-  // Combined overview
-  const overviewData = buildCombinedSheet(portfolios)
-  const overviewWs = XLSX.utils.aoa_to_sheet(overviewData)
-  XLSX.utils.book_append_sheet(wb, overviewWs, 'Overview')
-
-  // Per-portfolio sheets
-  for (const portfolio of portfolios) {
-    const data = buildItemsSheet(portfolio.items)
-    const ws = XLSX.utils.aoa_to_sheet(data)
-    const sheetName = portfolio.name.substring(0, 31) // Excel sheet name limit
-    XLSX.utils.book_append_sheet(wb, ws, sheetName)
+function append(wb, name, rows, widths, formats = {}, filter = false) {
+  // AOA strings remain string cells (including user notes starting with "=").
+  // Missing values are blank cells; numeric 0 remains a real number.
+  const sheet = XLSX.utils.aoa_to_sheet(rows)
+  sheet['!cols'] = widths.map(wch => ({ wch }))
+  if (filter) sheet['!autofilter'] = { ref: sheet['!ref'] }
+  for (const [column, format] of Object.entries(formats)) {
+    for (let row = 1; row < rows.length; row++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r: row, c: Number(column) })]
+      if (cell?.t === 'n') cell.z = format
+    }
   }
+  XLSX.utils.book_append_sheet(wb, sheet, name)
+}
 
-  XLSX.writeFile(wb, filename)
+function appendItems(wb, tab, portfolios, predicate = () => true) {
+  const headers = ['Shelf', 'Type', 'Name', 'Game', 'Language', 'Set', 'Set ID', 'Card #', 'Finish / Variant',
+    'Condition', 'Grader', 'Grade', 'Card ID', 'TCGplayer Product ID', 'PriceCharting Product ID',
+    'PriceCharting guide', 'UPC', 'Quantity', 'Purchase Price (each)', 'Current Estimate (each)', 'Total Cost',
+    'Total Estimate', 'Estimated Gain/Loss', 'Return %', 'Purchase Date', 'Added At', 'Estimate Updated At', 'Notes', 'Shelf ID']
+  const rows = portfolios.flatMap(shelf => itemsOf(shelf).filter(predicate).map(item => {
+    const card = item.cardData || {}
+    const game = item.game || card.game || 'pokemon'
+    const unit = estimatedUnit(item)
+    const language = first(item._lang, card._lang, item.lang, card.lang)
+    return [
+      text(shelf.name), types[item.type] || text(item.type),
+      text(item.type === 'sealed' ? first(item.name, card.name) : first(card.name, item.name)),
+      games[game] || text(game), text(language)?.toUpperCase() ?? null,
+      text(first(card.set?.name, item.setName)), text(first(card.set?.id, item.setId)),
+      text(first(card.number, item.number)), text(first(item.priceVariant, item.variant)),
+      text(item.condition), text(item.gradingCompany), text(item.grade), text(first(item.cardId, card.id)),
+      text(first(item.tcgplayerId, card.tcgplayerId, card.tcgplayer_id)), text(item.pcProductId),
+      text(first(item.pcGuidePath, item.pcUrl)), text(item.upc), lotQuantity(item),
+      paidUnit(item), unit, paidTotal(item), estimatedTotal(item), lotGain(item), percent(lotGainPct(item)),
+      text(item.purchaseDate), text(item.addedAt), unit == null ? null : text(item.lastPriceUpdate), text(item.notes),
+      text(shelf.id),
+    ]
+  }))
+  append(wb, tab, [headers, ...rows],
+    [24, 15, 34, 22, 12, 24, 16, 11, 20, 16, 14, 9, 22, 22, 24, 28, 16,
+      10, 20, 23, 16, 17, 23, 14, 16, 25, 25, 34, 24],
+    { 18: unitFormat, 19: unitFormat, 20: moneyFormat, 21: moneyFormat, 22: moneyFormat, 23: percentFormat }, true)
 }
 
 export function buildSummarySheet(portfolio) {
-  const stats = compareShelfCosts(portfolio.items)
-
+  const items = itemsOf(portfolio)
+  const stats = compareShelfCosts(items)
   return [
     ['Shelf Summary', ''],
-    ['', ''],
     ['Shelf Name', portfolio.name],
-    ['Total Items', portfolio.items.length],
-    ['Total Quantity', portfolio.items.reduce((s, i) => s + lotQuantity(i), 0)],
-    ['', ''],
+    ['Total Items', items.length],
+    ['Total Quantity', totalQuantity(items)],
+    ['Holdings with an Estimate', stats.priced],
+    ['Holdings with Recorded Cost', stats.costed],
     ['Recorded Purchase Cost', stats.recordedPaid],
     ['Estimated Value', stats.estimated],
     ['Holdings with Cost and Estimate', stats.comparable],
     ['Recorded Cost (Comparable Holdings)', stats.paid],
     ['Estimated Value (Comparable Holdings)', stats.compareEstimated],
     ['Estimated Gain/Loss', stats.gain],
-    ['Return % (Comparable Holdings)', stats.gainPct == null ? null : stats.gainPct.toFixed(2) + '%'],
-    ['', ''],
-    ['Export Date', new Date().toLocaleDateString()],
+    ['Return % (Comparable Holdings)', percent(stats.gainPct)],
+    ['Currency', 'USD'],
+    ['Export Date (UTC)', new Date().toISOString().slice(0, 10)],
   ]
 }
 
-function buildItemsSheet(items, title = 'Items') {
-  const headers = [
-    'Type', 'Name', 'Set', 'Card #', 'Variant / Grade',
-    'Condition', 'Quantity', 'Purchase Price (each)', 'Current Value (each)',
-    'Total Cost', 'Total Value', 'Gain/Loss', 'Return %',
-    'Purchase Date', 'Notes'
-  ]
-
-  const rows = items.map(item => {
-    const qty = lotQuantity(item)
-    const cost = paidTotal(item)
-    const current = estimatedTotal(item)
-    const gain = lotGain(item)
-    const percent = lotGainPct(item)
-
-    return [
-      formatType(item.type),
-      getItemName(item),
-      item.cardData?.set?.name || item.setName || '',
-      item.cardData?.number || '',
-      getVariantOrGrade(item),
-      item.condition || '',
-      qty,
-      paidUnit(item),
-      estimatedUnit(item),
-      cost,
-      current,
-      gain,
-      percent == null ? null : percent.toFixed(2) + '%',
-      item.purchaseDate || '',
-      item.notes || ''
-    ]
-  })
-
-  return [headers, ...rows]
-}
-
-function buildCombinedSheet(portfolios) {
-  const headers = [
-    'Shelf', 'Type', 'Name', 'Set', 'Quantity',
-    'Purchase Price', 'Current Value', 'Gain/Loss', 'Return %'
-  ]
-
-  const rows = []
-  for (const portfolio of portfolios) {
-    const stats = compareShelfCosts(portfolio.items)
-    for (const item of portfolio.items) {
-      const percent = lotGainPct(item)
-      rows.push([
-        portfolio.name,
-        formatType(item.type),
-        getItemName(item),
-        item.cardData?.set?.name || item.setName || '',
-        lotQuantity(item),
-        paidTotal(item),
-        estimatedTotal(item),
-        lotGain(item),
-        percent == null ? null : percent.toFixed(2) + '%'
-      ])
-    }
-    rows.push([`${portfolio.name} Total`, '', '', '', '', stats.recordedPaid, stats.estimated, stats.gain, ''])
-    rows.push([])
+export function buildPortfolioWorkbook(portfolio) {
+  const wb = XLSX.utils.book_new()
+  const rows = buildSummarySheet(portfolio)
+  const ws = XLSX.utils.aoa_to_sheet(rows)
+  ws['!cols'] = [{ wch: 41 }, { wch: 26 }]
+  for (const index of [6, 7, 9, 10, 11, 12]) {
+    const cell = ws[XLSX.utils.encode_cell({ r: index, c: 1 })]
+    if (cell?.t === 'n') cell.z = index === 12 ? percentFormat : moneyFormat
   }
-
-  return [headers, ...rows]
-}
-
-function getItemName(item) {
-  if (item.type === 'card' || item.type === 'graded') {
-    return item.cardData?.name || item.name || ''
+  XLSX.utils.book_append_sheet(wb, ws, 'Summary')
+  appendItems(wb, 'Items', [portfolio])
+  const items = itemsOf(portfolio)
+  if (items.some(i => i.type === 'card') && items.some(i => i.type !== 'card')) {
+    appendItems(wb, 'Cards', [portfolio], item => item.type === 'card')
   }
-  return item.name || ''
+  return wb
 }
 
-function getVariantOrGrade(item) {
-  if (item.type === 'graded') {
-    return `${item.gradingCompany || 'PSA'} ${item.grade || '10'}`
+export function buildAllPortfoliosWorkbook(portfolios) {
+  const wb = XLSX.utils.book_new()
+  const used = new Set(['overview', 'items', 'history'])
+  const tabs = portfolios.map(shelf => uniqueSheetName(shelf.name, used))
+  const overviewRow = (name, tab, id, items) => {
+    const s = compareShelfCosts(items)
+    return [name, tab, id, s.count, totalQuantity(items), s.priced, s.costed, s.recordedPaid, s.estimated,
+      s.comparable, s.paid, s.compareEstimated, s.gain, percent(s.gainPct)]
   }
-  return item.variant || item.priceVariant || ''
+  const headers = ['Shelf', 'Sheet', 'Shelf ID', 'Holdings', 'Quantity', 'Priced Holdings', 'Holdings with Recorded Cost',
+    'Recorded Purchase Cost (USD)', 'Estimated Value (USD)', 'Comparable Holdings', 'Comparable Cost (USD)',
+    'Comparable Estimate (USD)', 'Estimated Gain/Loss (USD)', 'Return %']
+  append(wb, 'Overview', [headers, overviewRow('All shelves', 'Items', null, portfolios.flatMap(itemsOf)),
+    ...portfolios.map((shelf, i) => overviewRow(text(shelf.name), tabs[i], text(shelf.id), itemsOf(shelf)))],
+    [28, 28, 24, 12, 12, 18, 27, 29, 24, 23, 24, 27, 26, 13],
+    { 7: moneyFormat, 8: moneyFormat, 10: moneyFormat, 11: moneyFormat, 12: moneyFormat, 13: percentFormat })
+  appendItems(wb, 'Items', portfolios)
+  portfolios.forEach((shelf, i) => appendItems(wb, tabs[i], [shelf]))
+  return wb
 }
 
-function formatType(type) {
-  const map = { card: 'Card', sealed: 'Sealed', graded: 'Graded Slab' }
-  return map[type] || type
+export function exportPortfolioToExcel(portfolio, filename = null) {
+  const stem = (portfolio.name || '').normalize('NFC').replace(/[^\p{L}\p{N}_-]+/gu, '_')
+    .slice(0, 80).replace(/^_+|_+$/g, '') || 'collection'
+  XLSX.writeFile(buildPortfolioWorkbook(portfolio), filename || stem + '_shelf.xlsx')
 }
 
-function styleSheet(ws, data) {
-  // Set column widths
-  ws['!cols'] = [
-    { wch: 20 }, { wch: 25 }, { wch: 20 }, { wch: 10 },
-    { wch: 20 }, { wch: 12 }, { wch: 10 }, { wch: 18 },
-    { wch: 18 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
-    { wch: 10 }, { wch: 15 }, { wch: 30 }
-  ]
+export function exportAllPortfolios(portfolios, filename = 'all_shelves.xlsx') {
+  XLSX.writeFile(buildAllPortfoliosWorkbook(portfolios), filename)
 }

@@ -135,7 +135,7 @@
           <label class="be-mini-label" :for="`be-qty-${i}`">Qty</label>
           <input type="number" min="1" class="input be-qty" :id="`be-qty-${i}`" :aria-label="`Qty for ${it.name}, ${lotLabel(it)}`" :disabled="!!it.certNumber || (syncOn(booth) && !!it.srcShelfId)" v-model.number="it.qty" @change="it.qty = Math.max(1, Math.floor(+it.qty) || 1); onQtyChange(it)" />
           <label class="be-mini-label" :for="`be-ask-${i}`">Asking $</label>
-          <input type="number" min="0" step="0.01" class="input be-price" :id="`be-ask-${i}`" :aria-label="`Asking $ for ${it.name}, ${lotLabel(it)}`" v-model.number="it.price" @change="it.price = Math.max(0, +it.price || 0); persist()" />
+          <input type="number" min="0" step="0.01" class="input be-price" :id="`be-ask-${i}`" :aria-label="`Asking $ for ${it.name}, ${lotLabel(it)}`" v-model.number="it.price" @change="saveListingAsk(it); persist()" />
           <button class="btn btn-ghost btn-icon" :aria-label="`Remove listing for ${it.name}, ${lotLabel(it)}`" @click="removeItem(i)">✕</button>
         </div>
       </div>
@@ -270,7 +270,7 @@ import { usePortfolioStore } from '../stores/portfolio'
 import BoothShareModal from '../components/BoothShareModal.vue'
 import { loadBooths, saveBooths, boothTotal, MAX_BOOTH_ITEMS, binderItems, suggestBinders, MAX_BINDERS } from '../utils/booth'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
-import { lotLabel, catalogListing, shelfListing } from '../utils/boothInventory'
+import { lotLabel, catalogListing, shelfListing, saveListingAsk } from '../utils/boothInventory'
 import { canMoveListing, syncOn, ensureBoothShelf, shelfAdd, shelfSetQty, returnToSource, moveFromCurated, syncAll } from '../utils/boothShelf'
 import { searchGradedProducts } from '../services/priceServer'
 import BoothSlabPicker from '../components/BoothSlabPicker.vue'
