@@ -8,7 +8,7 @@
       <form class="search-input-row" role="search" @submit.prevent="doSearch()">
         <div class="search-input-wrap">
           <RbIcon class="search-icon" name="magnifier" :size="18" aria-hidden="true" />
-          <input ref="input" v-model="query" class="input search-input" maxlength="120"
+          <input ref="input" v-model="query" class="input search-input" :maxlength="maxQueryLength"
             autocomplete="off" autocapitalize="off" enterkeyhint="search" spellcheck="false"
             :aria-label="kind === 'sealed' ? 'Search sealed products' : kind === 'graded' ? 'Search slab printings' : 'Search cards'"
             :placeholder="kind === 'sealed' ? 'Set, box or product' : 'Name, nickname, set or #'"
@@ -205,6 +205,9 @@ import PriceChart from '../components/PriceChart.vue'
 import AddItemModal from '../components/AddItemModal.vue'
 
 const query = ref('')
+// Match the engine's bounded query size; some official sealed product
+// titles exceed the previous UI-only limit of 120 characters.
+const maxQueryLength = 240
 const results = ref([])
 const loading = ref(false)
 const searched = ref(false)
@@ -308,7 +311,7 @@ const variants = computed(() => getAllVariants(selectedCard.value?._raw || selec
   .filter(v => Number.isFinite(v.market ?? v.mid)))
 
 function resultPrintingKey(card) {
-  return JSON.stringify([card.game, card.id, card.setId || card.set, card.number, card.rarity, card.priceVariant])
+  return JSON.stringify([card.game, card.id, card.setId || card.set, card.number, card.rarity, card.priceVariant, card.tcgplayerId])
 }
 function printing(card) {
   if (card.sealed) return 'Sealed · #' + card.id
@@ -479,7 +482,7 @@ watch(() => [route.query.q, route.query.add], ([q, add]) => {
   activeFilter.value = 'all'
   pinnedType = ['sealed', 'graded', 'card'].includes(add) ? add : null
   kind.value = pinnedType || 'card'
-  query.value = typeof q === 'string' ? q.slice(0, 120).trim() : ''
+  query.value = typeof q === 'string' ? q.slice(0, maxQueryLength).trim() : ''
   if (query.value) doSearch()
 }, { immediate: true })
 onBeforeUnmount(resetResults)

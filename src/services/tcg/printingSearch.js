@@ -13,6 +13,10 @@ const scopes = [
 
 export function scopeCardQuery(query) {
   const q = query.trim()
+  // An explicit language tag scopes "Pokémon JP …". An unqualified
+  // Pokémon prefix can instead be the actual card name (Pokémon Catcher).
+  const pokemonLocale = /^(?:pok[eé]mon|pkmn|pkm)\s+(?=(?:jp|ja|jpn|japanese|en|eng|english)\b)/i
+  if (pokemonLocale.test(q)) return { game: 'pokemon', text: q.replace(pokemonLocale, '') }
   for (const [game, prefix, suffix] of scopes) {
     if (prefix.test(q)) return { game, text: q.replace(prefix, '').replace(suffix, '') }
   }
@@ -20,6 +24,36 @@ export function scopeCardQuery(query) {
     if (suffix.test(q)) return { game, text: q.replace(suffix, '') }
   }
   return { game: null, text: q }
+}
+
+// Check URL-safe collector characters found in Scryfall's paper prints.
+// Keep the full spelling; stars, daggers, leading zeros and internal
+// series separators can distinguish different printings.
+export function isMagicCollectorNumber(value) {
+  return /^[a-z0-9][a-z0-9_★†Φ-]{0,31}$/iu.test(String(value ?? ''))
+}
+
+function qualifierWords(text) {
+  return [...String(text || '').matchAll(/[\p{L}\p{N}]+/gu)]
+}
+
+export function exactYgoRaritySuffix(text, exactPrintings) {
+  const tokens = qualifierWords(text)
+  const vocabulary = Array.from(new Set(exactPrintings.map(row => row.rarity).filter(Boolean)))
+    .map(rarity => ({ rarity, words: qualifierWords(rarity).map(m => m[0].toLowerCase()) }))
+    .filter(entry => entry.words.length)
+    .sort((a, b) => b.words.length - a.words.length)
+  // A rarity word can be part of a real card name. Keep exact names as
+  // entered (e.g. a card ending in "Rare"), and use only labels from the
+  // already-identified set and collector number.
+  const normalizeName = value => qualifierWords(value).map(m => m[0].toLowerCase()).join(' ')
+  if (exactPrintings.some(row => normalizeName(row.name) === normalizeName(text))) return { name: text, rarity: null }
+  for (const { rarity, words } of vocabulary) {
+    const start = tokens.length - words.length
+    if (start < 0 || !words.every((word, i) => word === tokens[start + i]?.[0].toLowerCase())) continue
+    return { rarity, name: text.slice(0, tokens[start].index).trim() }
+  }
+  return null
 }
 
 // A collector number with a hyphen is not an unknown set code. Only
@@ -30,14 +64,19 @@ export function splitPrintingCode(index, token, nextToken) {
   const head = token.replace(/[\u2010-\u2015\u2212]/g, '-')
   const consumeNext = /^[A-Z0-9]{2,6}$/i.test(head) && /^[A-Z]{1,3}\d{1,4}$/i.test(nextToken || '')
   const code = (consumeNext ? head + '-' + nextToken : head).toUpperCase()
-  const match = /^([A-Z0-9]{2,6})-([A-Z]{0,3}\d{1,4})$/.exec(code)
-  if (!match || index?.has(code.replace('-', ''))) return null
+  const match = /^([A-Z0-9]{2,8})-(.+)$/u.exec(code)
+  if (!match || index?.has(code.replaceAll('-', ''))) return null
   const [, prefix, collector] = match
-  const numeric = /^\d+$/.test(collector)
-  const sets = (index?.get(prefix) || []).filter(s =>
-    s.game === 'yugioh' || (!consumeNext && numeric && (s.game === 'mtg' || s.game === 'riftbound')))
+  const numeric = /^\d{1,4}$/.test(collector)
+  const prefixSets = index?.get(prefix) || []
+  const ygo = /^[A-Z]{0,3}\d{1,4}$/.test(collector)
+    ? prefixSets.filter(s => s.game === 'yugioh') : []
+  const sets = [...ygo, ...(!consumeNext && (!ygo.length || numeric) ? prefixSets.filter(s =>
+    (s.game === 'mtg' && /\d/.test(collector) && isMagicCollectorNumber(collector))
+    || (numeric && s.game === 'riftbound')) : [])]
   if (!sets.length) return null
-  return { sets, number: collector.replace(/^\D+/, ''), code, consumeNext }
+  const number = ygo.length ? collector.replace(/^\D+/, '') : collector
+  return { sets, number, code, consumeNext }
 }
 
 const amount = x => (typeof x === 'string' || typeof x === 'number') &&

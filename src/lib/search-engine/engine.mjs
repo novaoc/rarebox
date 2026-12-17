@@ -112,16 +112,30 @@ function numberKey(value) {
 }
 const fractionKey = frac => String(frac ?? '').split('/').map(numberKey).join('/')
 const codeDashes = text => text.replace(/[\u2010-\u2015\u2212]/g, '-')
+const literalIdKey = value => codeDashes(String(value ?? '').trim().normalize('NFKC').toLowerCase())
+const basicDashId = /^[a-z0-9]{2,12}(?:-[a-z0-9]{1,8}\*?){1,2}$/
+function literalIdFamily(code) {
+  const dash = code.lastIndexOf('-')
+  if (dash < 0) return ''
+  const left = code.slice(0, dash), right = code.slice(dash + 1)
+  const marker = /^[!?]+$/.test(right) ? '!?'
+    : right.includes('_') ? '_' : right.includes('/') ? '/'
+      : left.endsWith('+') ? '+' : ''
+  return marker ? left + ':' + marker : ''
+}
 const printedCodeKey = value => codeDashes(String(value ?? '').trim().toLowerCase())
   .replace(/^([a-z][a-z0-9]{1,8}-\d{1,4}[a-z]{0,2}\*?)\/(\d{1,4})$/, '$1-$2')
 function identifiers(record) {
   const id = String(record.id ?? '').toLowerCase().trim()
   const num = String(record.number ?? record.collectorNumber ?? '').toLowerCase().trim().replace(/^#/, '')
-  const setCodes = unique([...array(record.setId), ...array(record.setCode), ...array(record.setCodes)]
+  const setNames = [...array(record.setId), ...array(record.setCode), ...array(record.setCodes)]
     .flatMap(s => {
       const prefix = String(s ?? '').match(/^([A-Z]{1,5}-?\d{1,4}[A-Z]?)\s*:/i)?.[1]
-      return [compact(s), compact(prefix)]
-    }).filter(s => s && s.length < 40))
+      return prefix ? [s, prefix] : [s]
+    })
+  const setAliases = setNames.map(value => ({ code: compact(value), literal: literalIdKey(value) }))
+  const setCodes = unique(setAliases.map(({ code }) => code).filter(s => s && s.length < 40))
+  const literalSets = unique(setAliases.map(({ literal }) => literal).filter(s => /^[a-z0-9]+(?:-[a-z0-9]+)+$/.test(s)))
   const number = num ? numberKey(num.split('/')[0]) : ''
   const printedNumber = numberKey(record.printedNumber)
   const starredNumber = /^\d+[a-z]*\*$/.test(printedNumber) &&
@@ -142,7 +156,11 @@ function identifiers(record) {
   if (/^\d+[a-z]*\*?$/.test(number) && /^\d{1,5}$/.test(String(printedTotal ?? ''))) exact.push(fractionKey(number + '/' + printedTotal))
   if (number) exact.push(number)
   if (num) {
-    for (const code of setCodes) {
+    // A plus is part of a Japanese set identity (SM5+ is not SM5).
+    // Never create a stripped set-number alias for those printings.
+    const exactSetCodes = unique(setAliases.map(({ code, literal }) => /^[a-z0-9]+\+$/.test(literal) ? literal : code)
+      .filter(s => s && s.length < 40))
+    for (const code of exactSetCodes) {
       exact.push(code + '-' + number)
       exact.push(code + '-' + num)
       if (/^\d+\*$/.test(number)) exact.push(code + '-' + numberKey(number.slice(0, -1)))
@@ -151,7 +169,7 @@ function identifiers(record) {
   const fullPrinting = /^([a-z][a-z0-9]{1,8})-(\d{1,4}[a-z]{1,2}\*?)-\d{1,4}$/.exec(printed)
   const numberedVariant = fullPrinting && setCodes.includes(fullPrinting[1]) &&
     numberKey(fullPrinting[2].replace(/[a-z]+\*?$/, '')) === number ? numberKey(fullPrinting[2]) : ''
-  return { setCodes, number, numberedVariant, starredNumber, exact: unique(exact) }
+  return { setCodes, literalSets, number, numberedVariant, starredNumber, exact: unique(exact) }
 }
 
 function readGrade(raw) {
@@ -185,7 +203,8 @@ export function parseQuery(raw, options = {}, catalog) {
   if (['all', 'any'].includes(type)) type = ''
   if (['all', 'any'].includes(lang)) lang = ''
   if (type && !TYPE_NAMES[type]) issue ||= 'Unknown product type'
-  const setCodes = [], codes = [], numbers = [], fractions = []
+  const setCodes = [], codes = [], literalCodes = [], numbers = [], fractions = []
+  const competingSetCodes = [], nativeLiterals = []
   // A whole identifier pasted with barcode grouping is still exact. Never
   // squash arbitrary digits mixed with name, grade or collector terms.
   const barcodeText = rawText.replace(/^(?:upc|ean|gtin|barcode)\s*:?\s+/i, '')
@@ -194,12 +213,21 @@ export function parseQuery(raw, options = {}, catalog) {
   if (groupedBarcode) codes.push(grouped)
   // Keep canonical product/passcode IDs exact if pasted. Prevent punctuation
   // normalization and human-name fuzz from corrupting collector identity.
-  let input = (groupedBarcode ? '' : graded.text).replace(/(?:^|\s)(#\d+[a-z]*\*?(?:\/\d+[a-z]*)?|\d+[a-z]*\*?\/\d+[a-z]*|\d+[a-z]*\*|[a-z]{1,6}\d{1,4}\.\d{1,3}[a-z]?|[a-z0-9]{2,12}(?:-[a-z0-9]{1,8}\*?){1,2}(?:\/\d{1,4})?)(?=\s|$|[,;)])/gi,
+  let input = (groupedBarcode ? '' : graded.text).replace(/(?:^|\s)([a-z0-9][a-z0-9_*+!?.\/-]*-[a-z0-9_*+!?.\/-]+)(?=\s|$|[,;)])/gi,
+    (all, token) => {
+      const id = literalIdKey(token)
+      if (basicDashId.test(id) ||
+        (!catalog?.literalIds.has(id) && !catalog?.literalFamilies.has(literalIdFamily(id)))) return all
+      // In a known punctuated ID family, a mistyped suffix is still an
+      // identity query, not a request to browse the entire stripped set.
+      nativeLiterals.push(id)
+      return ' '
+    }).replace(/(?:^|\s)(#\d+[a-z]*\*?(?:\/\d+[a-z]*)?|\d+[a-z]*\*?\/\d+[a-z]*|\d+[a-z]*\*|[a-z]{1,6}\d{1,4}\.\d{1,3}[a-z]?|[a-z0-9]{2,12}(?:-[a-z0-9]{1,8}\*?){1,2}(?:\/\d{1,4})?)(?=\s|$|[,;)])/gi,
     (m, token) => {
       const id = printedCodeKey(token.replace(/^#/, ''))
       if (id.includes('.')) { setCodes.push(compact(id)); return ' ' }
       if (id.includes('-') && !/\d/.test(id) && !catalog?.exact.has(id)) return m
-      if (id.includes('-') && catalog?.sets.has(compact(id))) { setCodes.push(compact(id)); return ' ' }
+      if (id.includes('-') && catalog?.sets.has(compact(id))) { competingSetCodes.push(id); return ' ' }
       if ((token.startsWith('#') && !id.includes('/')) || /^\d+[a-z]*\*$/.test(id)) {
         numbers.push(numberKey(id))
         return ' '
@@ -303,6 +331,32 @@ export function parseQuery(raw, options = {}, catalog) {
     }
     text = stripPhrase(text, name)
   }
+  function idsFitScope(ids, productType = type) {
+    if (!ids) return false
+    for (const id of ids) if (
+      (!productType || catalog.facets.get('type:' + productType)?.has(id)) &&
+      (!game || catalog.facets.get('game:' + game)?.has(id)) &&
+      (!lang || catalog.facets.get('lang:' + lang)?.has(id))
+    ) return true
+    return false
+  }
+  // Resolve ambiguity only after game/language/category are known. A real
+  // app ID like "me5-5" is not set "me55"; the literal set spelling
+  // "ST-28" remains a set in its own game. Other printed-code lookups
+  // still use the existing index, including alternate releases/finishes.
+  for (const id of competingSetCodes) {
+    const literal = catalog.literalIds.get(id)
+    const literalFits = idsFitScope(literal) ||
+      (type === 'slab' && graded.grader && idsFitScope(literal, 'card'))
+    if (literalFits && !idsFitScope(catalog.literalSets.get(id))) {
+      literalCodes.push(id)
+      codes.push(id)
+    } else setCodes.push(compact(id))
+  }
+  for (const id of nativeLiterals) {
+    literalCodes.push(id)
+    codes.push(id)
+  }
   let printing = ''
   // Riftbound's T1 Signature is also a named sealed edition, not every
   // product/card with the word Signature and not the T1 Player Bundle.
@@ -329,13 +383,6 @@ export function parseQuery(raw, options = {}, catalog) {
   const terms = []
   const remaining = words(text)
   const hasLetteredSet = setCodes.length || remaining.some(t => /[a-z]/.test(t) && catalog?.sets.has(t))
-  function setFitsScope(t) {
-    const ids = catalog?.sets.get(t)
-    return ids && [...ids].some(id =>
-      (!type || catalog.facets.get('type:' + type)?.has(id)) &&
-      (!game || catalog.facets.get('game:' + game)?.has(id)) &&
-      (!lang || catalog.facets.get('lang:' + lang)?.has(id)))
-  }
   for (const t of remaining) {
     const numeric = /^\d+$/.test(t)
     // Numeric aliases are scoped to compatible card/slab rows. Textual
@@ -344,7 +391,7 @@ export function parseQuery(raw, options = {}, catalog) {
     // set codes stay hard even when the requested scope has no such rows.
     const codeShaped = /^[a-z]{2,4}$/.test(t) ||
       (/^[a-z0-9]{2,18}$/.test(t) && /[a-z]/.test(t) && /\d/.test(t))
-    const asSet = numeric ? type !== 'sealed' && !hasLetteredSet && setFitsScope(t) :
+    const asSet = numeric ? type !== 'sealed' && !hasLetteredSet && idsFitScope(catalog?.sets.get(t)) :
       codeShaped && catalog?.sets.has(t)
     if (asSet) { setCodes.push(t); continue }
     if (/^\d{5,14}$/.test(t)) { codes.push(t); continue }
@@ -357,6 +404,7 @@ export function parseQuery(raw, options = {}, catalog) {
   // The confirmed dialect mapping is intentionally explicit and narrow.
   const suggestion = terms.length === 1 && terms[0] === 'sb01' && catalog?.sets.has('sv01') ? 'SV01' : null
   return { query, game, type, lang, printing, format, innerFormat, edition, setCodes: unique(setCodes), codes: unique(codes),
+    literalCodes: unique(literalCodes),
     numbers: unique(numbers), fractions: unique(fractions), grader: graded.grader, grade: graded.grade,
     gradeKind: graded.gradeKind, clean: terms.join(' '), terms: unique(terms), issue, suggestion }
 }
@@ -427,7 +475,8 @@ function distance(a, b, cap) {
 }
 
 export function createSearchEngine(records = []) {
-  const index = { words: new Map(), names: new Map(), sets: new Map(), numbers: new Map(), exact: new Map(), prefixedEditions: new Set(), facets: new Map(), vocab: new Map() }
+  const index = { words: new Map(), names: new Map(), sets: new Map(), numbers: new Map(), exact: new Map(),
+    literalSets: new Map(), literalIds: new Map(), literalFamilies: new Set(), prefixedEditions: new Set(), facets: new Map(), vocab: new Map() }
   const documents = []
   const facet = (field, value, id) => { if (value) add(index.facets, field + ':' + value, id) }
   for (const record of records) {
@@ -445,7 +494,7 @@ export function createSearchEngine(records = []) {
     const label = namesFor(record, title, game)
     const termSet = new Set([...words(title), ...label.flatMap(words)])
     const metadata = [...array(record.set), ...array(record.setName), ...array(record.setId), ...array(record.setAliases), ...array(record.keywords), ...array(record.productLine)]
-    const { setCodes, number, numberedVariant, starredNumber, exact } = identifiers(record)
+    const { setCodes, literalSets, number, numberedVariant, starredNumber, exact } = identifiers(record)
     const printings = recordPrintings(record, title)
     const { formats, inside, edition } = recordFormats(record, title, type)
     const doc = { record, title, label, nameWords: termSet, id, lang, grade, grader, type,
@@ -454,6 +503,7 @@ export function createSearchEngine(records = []) {
     for (const token of termSet) { add(index.words, token, id); add(index.names, token, id); add(index.vocab, token.length, token) }
     for (const token of metadata.flatMap(words)) add(index.words, token, id)
     for (const token of setCodes) add(index.sets, token, id)
+    for (const token of literalSets) add(index.literalSets, token, id)
     if (numberedVariant) add(index.numbers, numberedVariant, id)
     if (starredNumber) add(index.numbers, starredNumber, id)
     if (number) {
@@ -477,6 +527,16 @@ export function createSearchEngine(records = []) {
     for (const v of formats) facet('format', v, id)
     for (const v of inside) facet('innerFormat', v, id)
     facet('edition', edition, id)
+  }
+  // No duplicated full exact index: retain only native IDs that either
+  // collide with a compacted set code or need literal punctuation.
+  for (const { id, sortId } of documents) {
+    const code = literalIdKey(sortId)
+    if (code.includes('-') && (!basicDashId.test(code) || index.sets.has(compact(code)))) {
+      add(index.literalIds, code, id)
+      const family = literalIdFamily(code)
+      if (family) index.literalFamilies.add(family)
+    }
   }
 
   const fuzzyCache = new Map()
@@ -516,7 +576,11 @@ export function createSearchEngine(records = []) {
       // or Black Label grades. Never show a labeled specialty as the quote.
       if (criteria.grader && criteria.grade && !criteria.gradeKind) strict.push(index.facets.get('gradeKind:standard') || new Set())
       for (const code of criteria.setCodes) strict.push(index.sets.get(code) || new Set())
-      for (const code of [...criteria.codes, ...criteria.fractions]) strict.push(index.exact.get(code) || new Set())
+      for (const code of criteria.codes) {
+        const refs = criteria.literalCodes.includes(code) ? index.literalIds : index.exact
+        strict.push(refs.get(code) || new Set())
+      }
+      for (const code of criteria.fractions) strict.push(index.exact.get(code) || new Set())
       for (const number of criteria.numbers) strict.push(index.numbers.get(number) || new Set())
       strict.sort((a, b) => a.size - b.size)
       return strict.length ? strict.slice(1).reduce(intersects, strict[0]) : allIds

@@ -30,7 +30,7 @@ import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from '../services/tcg
 import { getProvider } from '../services/tcg/providers'
 import { findNamedOpPrintings, opIntent, searchOpPrintings } from '../services/tcg/onePieceSearch.js'
 import { findMagicPrinting, findYgoSetPrintings } from '../services/tcg/providers.js'
-import { scopeCardQuery, splitPrintingCode } from '../services/tcg/printingSearch.js'
+import { scopeCardQuery, splitPrintingCode, isMagicCollectorNumber, exactYgoRaritySuffix } from '../services/tcg/printingSearch.js'
 import { tokenMatch } from './search.js'
 import { rankProviderCards } from '../services/searchRollout/rank.js'
 
@@ -216,7 +216,7 @@ function rarityLabel(r) {
     : r.replace(/\b[a-z]/g, ch => ch.toUpperCase()) // "alt art" → "Alt Art"
 }
 
-export async function parseQuery(q) {
+export async function parseQuery(q, { game } = {}) {
   const tokens = String(q || '').trim().split(/\s+/)
   let lang = null
   let number = null
@@ -228,6 +228,8 @@ export async function parseQuery(q) {
   const rest = []
   const index = await codeIndexFast()
   const names = index?.NAMES || null
+  const magicScope = game === 'mtg' || (!game && tokens.some(t =>
+    index?.get(t.toUpperCase())?.some(set => set.game === 'mtg')))
   const sealedish = tokens.some(t => SEALED_WORDS.has(t.toLowerCase()))
 
   // multiword set NAMES first: "surging sparks", "metal raiders" — consume
@@ -247,10 +249,21 @@ export async function parseQuery(q) {
     }
   }
 
+  // A real compound printing code outranks digits in a name, e.g.
+  // M-Warrior #1 LOB-EN076. Resolve before considering bare/# numbers.
+  const explicitCodes = new Map()
+  for (let i = 0; i < tokens.length; i++) {
+    if (consumed.has(i)) continue
+    const hit = splitPrintingCode(index, tokens[i], consumed.has(i + 1) ? null : tokens[i + 1])
+    if (hit && (!game || hit.sets.some(set => set.game === game))) {
+      explicitCodes.set(i, hit)
+      if (hit.consumeNext) i++
+    }
+  }
   for (let i = 0; i < tokens.length; i++) {
     if (consumed.has(i)) continue
     const t = tokens[i]
-    const compound = !number && splitPrintingCode(index, t, consumed.has(i + 1) ? null : tokens[i + 1])
+    const compound = !printingCode && explicitCodes.get(i)
     if (compound) {
       sets.push(...compound.sets)
       number = compound.number
@@ -267,7 +280,12 @@ export async function parseQuery(q) {
       i++
       continue
     }
-    if (!number) {
+    if (!number && !explicitCodes.size) {
+      const explicit = t.startsWith('#') && t.slice(1)
+      if (magicScope && explicit && isMagicCollectorNumber(explicit)) {
+        number = explicit
+        continue
+      }
       const m = NUMBER_TOKEN.exec(t)
       if (m) {
         // bare numbers can BE a set ("151") or part of a product name
@@ -496,7 +514,16 @@ export async function smartSearch(q, options = {}) {
   } catch { /* partial catalog or unavailable worker: keep the old path */ }
   finally { clearTimeout(timer) }
   if (signal?.aborted) return {cards: [], sealed: [], total: 0, understood: []}
-  return exact || start()
+  if (exact) return exact
+  const previous = await start()
+  if (!scope.strictPokemonId) return previous
+  // A literal card identifier must never display unrelated fuzzy cards
+  // if the more precise catalogue path timed out or was unavailable.
+  const cards = previous.cards.filter(card => card.game === 'pokemon' && !card.jp && card._lang !== 'ja'
+    && String(card.id).toLowerCase() === scope.strictPokemonId)
+  // Japanese set/number combinations can belong to different marketplace
+  // SKUs. Only the indexed identity path above may certify those rows.
+  return { ...previous, cards, sealed: [], total: cards.length, unified: true }
 }
 
 async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = null, confirmCodes = false, sealedOnly = null, signal } = {}) {
@@ -537,7 +564,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // the game is explicit and a separate collector number follows it.
   const lorcanaSet = requestedGame === 'lorcana' && /^(?:set\s*)?(\d{1,2})[\s-]+#?(\d{1,3})(?:\s|$)/i.exec(scope.text)
   const parseText = lorcanaSet ? scope.text.replace(lorcanaSet[0], '#' + lorcanaSet[2] + ' ') : scope.text
-  const parsed = await parseQuery(nick ? nick.q : parseText)
+  const parsed = await parseQuery(nick ? nick.q : parseText, { game: requestedGame })
   if (lorcanaSet) {
     const setId = String(Number(lorcanaSet[1]))
     const name = printedSets.lorcana[setId]
@@ -681,8 +708,14 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     for (const s of (text ? exactSets : browseSets).slice(0, 3)) {
       jobs.push(leg((async () => {
         const { getProvider } = await import('../services/tcg/providers.js')
-        const finishToken = s.game === 'mtg' && parsed.number && /\b(nonfoil|foil|etched)\b/i.exec(text)
-        const finish = finishToken ? finishToken[1].toLowerCase().replace('nonfoil', 'normal') : null
+        const finishToken = s.game === 'mtg' && parsed.number && /\b(non[ -]?foil|normal|foil|etched)\b/i.exec(text)
+        const finish = finishToken ? finishToken[1].toLowerCase().replace(/non[ -]?foil/, 'normal') : null
+        const all = s.game === 'mtg' && parsed.number ? await findMagicPrinting(s.setId, parsed.number, finish)
+          : s.game === 'yugioh' ? await findYgoSetPrintings(s.name)
+            : await getProvider(s.game)?.getSetCards(s.setId) || []
+        const ygoExact = s.game === 'yugioh' && parsed.number ? exactYgoRaritySuffix(text, all.filter(c =>
+          matchesNumber(c, parsed.number) &&
+          (!parsed.printingCode || c.number.toUpperCase() === parsed.printingCode))) : null
         // Rarity belongs to the printing, not the card name. Match the full
         // label exactly: ordinary Secret Rare is not Quarter Century Secret Rare.
         const ygoLabel = s.game === 'yugioh' && /\b(?:(?:quarter century|prismatic|platinum|gold) secret|starlight|secret|ultra|super|ghost|ultimate|collector['’]s|gold|parallel|starfoil|mosaic) rare\b/i.exec(text)
@@ -690,17 +723,14 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
         // words from titles such as Starlight Road on an ordinary name search.
         const shortLabel = s.game === 'yugioh' && !ygoLabel && parsed.number &&
           /\d\s+(starlight|secret|ultra|super|ghost|ultimate|collector['’]s)\s*$/i.exec(scope.text)
-        const rarityName = ygoLabel ? ygoLabel[0] : shortLabel ? shortLabel[1] + ' rare' : null
+        const rarityName = ygoExact ? ygoExact.rarity : ygoLabel ? ygoLabel[0] : shortLabel ? shortLabel[1] + ' rare' : null
         const label = finishToken || ygoLabel
-        const title = shortLabel ? text.slice(0, -shortLabel[1].length).trim() :
-          label ? text.replace(label[0], '').trim() : text
+        const title = ygoExact?.name ?? (shortLabel ? text.slice(0, -shortLabel[1].length).trim() :
+          label ? text.replace(label[0], '').trim() : text)
         // Once exact set/number/rarity tokens have been removed, a name
         // like BEWD can stand alone. Apply only aliases for this same game.
         const alias = title && (await import('./nicknames.js')).resolveNickname(title)
         const name = alias?.game === s.game ? alias.q : title
-        const all = s.game === 'mtg' && parsed.number ? await findMagicPrinting(s.setId, parsed.number, finish)
-          : s.game === 'yugioh' ? await findYgoSetPrintings(s.name)
-            : await getProvider(s.game)?.getSetCards(s.setId) || []
         // Filter before pagination, including exact numbers on later pages.
         const matches = all.filter(c => (!name || tokenMatch(name, c.name)) &&
           (!rarityName || norm(c.rarity) === norm(rarityName)) &&
@@ -798,8 +828,10 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   cards = cards.filter((c) => {
     const k = c.game === 'yugioh' ? [c.game, c.id, c.set, c.number, c.rarity].join(':')
       : c.game === 'one-piece' ? [c.game, c.setId, c.id].join(':') : `${c.game}:${c.id}`
-    if (seen.has(k)) return false
-    seen.add(k)
+    const exact = c.game === 'pokemon' && (c.jp || c._lang === 'ja') && c.tcgplayerId
+      ? k + ':jp:' + c.tcgplayerId : k
+    if (seen.has(exact)) return false
+    seen.add(exact)
     return true
   })
   // Number/rarity understanding narrows SOFTLY — a filter that strands the

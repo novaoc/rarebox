@@ -13,6 +13,7 @@ const MARKET_TTL = 3600_000
 const SET_TTL = 600_000
 const MARKET_WAIT_MS = 900
 const CACHE_QUOTE_WAIT_MS = 145
+const LORCANA_ALIAS_WAIT_MS = 850
 const SUPPORTS = new Set(['riftbound', 'lorcana'])
 const RIFT_PROMO_SETS = new Set(['PR', 'OPP', 'JDG'])
 const SET_CODE = /^[a-z0-9_-]{1,24}$/i
@@ -199,6 +200,38 @@ function lorcanaNative(row, setId, cachedNow = null) {
     ...(row._raw ? { _raw: row._raw } : {}),
   }
 }
+function withLorcanaTitleAliases(rows, setId, index) {
+  if (!Array.isArray(index) || !index.length) return rows
+  const identityNumber = value => text(value).toLowerCase().replace(/^0+(?=\d)/, '')
+  const identityTitle = value => text(value).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ')
+  const nativeCount = new Map()
+  for (const row of rows) if (row) {
+    const number = identityNumber(row.number)
+    nativeCount.set(number, (nativeCount.get(number) || 0) + 1)
+  }
+  const labels = new Map()
+  for (const row of index) {
+    if (!Array.isArray(row) || row[0] !== 'lorcana' || text(row[1]) !== setId || typeof row[3] !== 'string') continue
+    const number = identityNumber(row[2])
+    if (nativeCount.get(number) !== 1) continue
+    const name = safe(row[3], 200)
+    const choices = labels.get(number) || new Set()
+    choices.add(name)
+    labels.set(number, choices)
+  }
+  // The pinned normalized mirror omits Lorcast's version subtitle. The
+  // name index from the same provider can fill search text, but cannot be
+  // used to assign a native ID, artwork, grade, language or price. Require
+  // one printing on BOTH sides with an exact number and exact base title.
+  return rows.map(row => {
+    const choices = row && labels.get(identityNumber(row.number))
+    if (choices?.size !== 1) return row
+    const [alias] = choices
+    const match = /^(.+?)\s+—\s+(\S.*)$/u.exec(alias)
+    if (!match || identityTitle(row.name) !== identityTitle(match[1])) return row
+    return { ...row, searchAliases: [alias] }
+  })
+}
 function printingRecord(native) {
   const record = {
     id: native.id, name: native.name, number: native.number, game: native.game, type: 'card',
@@ -206,6 +239,7 @@ function printingRecord(native) {
     setAliases: setAliases(native.game, native.setId),
   }
   if (native.priceVariant) record.priceVariant = native.priceVariant
+  if (native.searchAliases?.length) record.aliases = native.searchAliases
   if (native.finish) record.finish = native.finish
   if (native.printedCode) {
     record.printedCode = native.printedCode
@@ -260,6 +294,7 @@ function blockConflictingProducts(rows) {
 
 const loadCached = async game => (await import('../tcg/cardCache.js')).getGameCards(game)
 const loadLorSet = async setId => (await import('../tcg/providers.js')).getProvider('lorcana').getSetCards(setId)
+const loadNames = async () => (await import('../nameSearch.js')).loadIndex()
 const getJson = async url => {
   const identity = url === PRINTINGS_URL
   const response = await fetch(url, {
@@ -272,7 +307,7 @@ const getJson = async url => {
 }
 
 export function createPrintedAdapter({
-  readCached = loadCached, readLorcanaSet = loadLorSet, readJson = getJson, now = Date.now,
+  readCached = loadCached, readLorcanaSet = loadLorSet, readNames = loadNames, readJson = getJson, now = Date.now,
   marketWaitMs = MARKET_WAIT_MS,
 } = {}) {
   const setMemo = new Map()
@@ -357,9 +392,15 @@ export function createPrintedAdapter({
         rows = blockConflictingProducts(rows)
         source = local ? 'rarebox-riftcodex-static' : 'rarebox-riftcodex'
       } else {
+        const names = Promise.resolve().then(() => readNames()).catch(() => null)
+        const aliasBudget = optionalWithin(names, LORCANA_ALIAS_WAIT_MS)
         rows = await readLorcanaSet(setId)
         if (!Array.isArray(rows) || !rows.length || rows.length > MAX_SET_ROWS) throw new Error('printing_set_unavailable')
-        rows = rows.map(row => lorcanaNative(row, setId))
+        const aliases = await aliasBudget
+        rows = withLorcanaTitleAliases(rows.map(row => lorcanaNative(row, setId)), setId, aliases)
+        if (!aliases) names.then(late => {
+          if (late?.length && setMemo.get(cacheKey)?.promise === pending) setMemo.delete(cacheKey)
+        })
         source = 'lorcast-browse'
       }
       const result = bundle(rows, source)

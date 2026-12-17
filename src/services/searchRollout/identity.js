@@ -4,35 +4,154 @@ import { createCatalogSearchClient } from '../../lib/search-engine/client.js'
 import { unifiedSearchEnabled } from './rank.js'
 import { loadPokemonSearchCatalog, hydratePokemonSearchHit, splitPokemonFinishQuery } from './pokemon.js'
 import { loadPrintedSet } from './printed.js'
+import { printedSets } from '../tcg/printedCatalog.js'
+import { scopeCardQuery } from '../tcg/printingSearch.js'
 
-const hints = [
-  ['riftbound', 'OGN', /\b(?:ogn|origins)\b/i],
-  ['riftbound', 'SFD', /\b(?:sfd|spirit\s*forged)\b/i],
-  ['lorcana', '1', /\b(?:tfc|(?:the\s+)?first\s+chapter)\b/i],
-  ['lorcana', '2', /\b(?:rise of the floodborn|floodborn)\b/i],
-]
+// Scope only to published set keys, not provider requests constructed from
+// arbitrary text. Codes and labels refer to the same native set, not a
+// different language/version. Some collector-number suffixes are literal.
+const aliases = {
+  riftbound: { SFD: ['Spirit Forged'] },
+  lorcana: { 1: ['First Chapter', 'TFC'], 2: ['Floodborn'] },
+}
+const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const normalize = value => value.normalize('NFKC').replace(/[’‘ʻ]/g, "'").replace(/[–—−‑]/g, '-').replace(/[★⋆]/g, '*')
+const wordPieces = value => normalize(value).match(/[\p{L}\p{N}’']+/gu) || []
+const patternFor = value => new RegExp(
+  '(?<![\\p{L}\\p{N}])' + wordPieces(value).map(escape).join('[\\s:–—-]+') +
+  '(?![\\p{L}\\p{N}])', 'iu')
+const setPhrases = Object.fromEntries(Object.entries(printedSets).map(([game, sets]) => [
+  game,
+  Object.entries(sets).flatMap(([code, name]) => [...new Set([
+    name, name.replace(new RegExp('^' + game + ' ', 'i'), ''), ...(aliases[game]?.[code] || []),
+  ])].filter(label => label && label !== code).map(label => ({ code, label, pattern: patternFor(label) })))
+    .sort((a,b) => b.label.length - a.label.length),
+]))
+const riftCodes = Object.keys(printedSets.riftbound).join('|')
+const lorCodes = Object.keys(printedSets.lorcana).join('|')
+const exactRiftCode = new RegExp('(?:^|[\\s(])(' + riftCodes +
+  ')-(?:[a-z]{0,3}\\d{1,4}[a-z]{0,2}\\*?)(?:[-/]\\d{1,4})?(?=\\s|$|[,;)])', 'gi')
+const riftNamedCode = new RegExp('(?:^|[\\s(])(' + riftCodes + ')(?=\\s|$|[,;)])', 'gi')
+const lorNamedCode = new RegExp('(?:^|[\\s(])(' + lorCodes + ')(?=\\s|$|[,;)])', 'gi')
+const numbered = /(?:^|[\s(])#\d+[a-z]*\*?(?=\s|\/|$|[,;)])/i
+const riftSpecial = /\b(?:showcase|signature|overnumbered)\b|\d+\*/i
+const anotherGame = /\b(?:mtg|magic|lorcana|pok[eé]mon|one piece|yu[ -]?gi[ -]?oh|ygo)\b/i
+const exactCode = (game, token) => Object.keys(printedSets[game]).find(code => code.toLowerCase() === token.toLowerCase())
+const oneCode = tokens => [...new Set(tokens)].length === 1 ? tokens[0] : null
+
+function findSetPhrase(game, input, predicate = () => true) {
+  const marker = numbered.exec(input)
+  const choices = []
+  for (const target of setPhrases[game]) {
+    if (!predicate(target.code)) continue
+    const match = target.pattern.exec(input)
+    if (match) choices.push({ target, match, end: match.index + match[0].length })
+  }
+  // With a collector marker, prefer the verified set phrase immediately
+  // before it, rather than words in the card title (Kayn, Unleashed).
+  const before = marker && choices.filter(found => found.end <= marker.index)
+  const choice = before?.length ? before.sort((a,b) => b.end - a.end || a.match.index - b.match.index)[0] : choices[0]
+  return choice ? { code: choice.target.code, workerQuery: input.slice(0, choice.match.index) +
+    ' ' + choice.target.code + ' ' + input.slice(choice.end) } : null
+}
+
+function exactLorcanaLiteral(scope, query, records) {
+  const workerText = scope.workerQuery ?? scopeCardQuery(normalize(query)).text
+  const numbers = [...workerText.matchAll(/(?:^|\s)#(\d+[a-z]*)(?=\s|$)/gi)]
+  if (numbers.length !== 1) return null
+  const match = numbers[0]
+  const numberKey = value => String(value).toLowerCase().replace(/^0+(?=\d)/, '')
+  const withoutNumber = workerText.slice(0, match.index) + ' ' + workerText.slice(match.index + match[0].length)
+  const rawName = withoutNumber.replace(new RegExp('(?:^|\\s)' + escape(scope.code) + '(?=\\s|$)', 'i'), ' ')
+  const title = value => wordPieces(value).join(' ').toLowerCase()
+  const name = title(rawName)
+  if (!name) return null
+  // Exact public set + collector number + unique literal title. Do not
+  // interpret numbers and control words in published card titles as filters
+  // (Experiment 626, Vision Slab, So Be It!). No fuzzy identity or quote.
+  const exact = records.filter(record => record.setId === scope.code &&
+    numberKey(record.number) === numberKey(match[1]) &&
+    [record.name, ...record.aliases || []].some(candidate => title(candidate) === name))
+  return exact.length === 1 ? exact[0] : null
+}
+
 const pokemonHint = /\b(?:moon\s*breon|pokemon|pokémon|pkmn|sv\d+(?:(?:pt|\.)\d+)?[a-z]?|swsh\d+[a-z]?|me\d+|s\d{1,2}[a-z]|m\d{1,2}[a-z]?)\b/i
 const precise = /[#\d]|moon\s*breon|\b(?:signature|showcase|overnumbered)\b/i
+// Recognizable Pokémon native ID families, including verified printed
+// promo/deck IDs without numbers and punctuation on older printings.
+const pokemonLiteral = /(?:^|\s)(?:(?:ex|dp|bw|xy|sm|sv|swsh|cel|me)\d[a-z0-9]{0,10}-(?:[a-z0-9_]+|[!?])|sv-p-sv-p|sc-\d{1,4}|(?:mf|svk)-(?:dar|fir|gra|lig|psy|wat|met|fgt|fai))(?=\s|$)/i
 const cacheMs = 5 * 60_000
 let pokemonPromise, pokemonTime = 0, worker
+const blockedNative = new WeakMap()
 
 export function scopedCatalog(query, providers) {
-  if (!precise.test(query)) return null
+  if (!precise.test(query) && !pokemonLiteral.test(query)) return null
+  const q = normalize(query)
   const eligible = game => !providers?.length || providers.includes(game)
-  for (const [game, code, pattern] of hints) {
-    if (!eligible(game) || !pattern.test(query)) continue
-    // "Origins" is also a Magic release. With no chosen game, only
-    // Riftbound-style collectors/finishes or identified cards resolve OGN.
-    if (game === 'riftbound' && code === 'OGN' && !(
-      providers?.length === 1 && providers[0] === 'riftbound' ||
-      /\b(?:rift\s*bound|ogn|showcase|signature|overnumbered)\b|\d+[★*]/i.test(query)
-    )) continue
-    return {game, code}
+  const scope = scopeCardQuery(q)
+  const focused = providers?.length === 1 ? providers[0] : scope.game
+  if (scope.game && focused && focused !== scope.game) return null
+  const can = game => eligible(game) && (!focused || focused === game)
+  // A published print identifier may be used without a game filter. Pass
+  // it to the worker unchanged; an absent printing must still fall through.
+  if (can('riftbound') && (focused || !anotherGame.test(scope.text))) {
+    const compounds = [...scope.text.matchAll(exactRiftCode)].map(hit => exactCode('riftbound', hit[1]))
+    const code = oneCode(compounds)
+    if (code) return { game: 'riftbound', code }
+    if (compounds.length) return null
+    const strong = focused === 'riftbound' || !focused && riftSpecial.test(scope.text)
+    const phrase = findSetPhrase('riftbound', scope.text, code => strong || code === 'SFD')
+    if (phrase) return { game: 'riftbound', ...phrase }
+    const candidates = [...scope.text.matchAll(riftNamedCode)]
+      .map(hit => exactCode('riftbound', hit[1]))
+      .filter(code => strong || code === 'OGN' || code === 'SFD')
+    const setCode = oneCode(candidates)
+    if (setCode) return { game: 'riftbound', code: setCode }
+    if (candidates.length) return null
   }
-  if (eligible('pokemon') && (pokemonHint.test(query) || providers?.length === 1 && providers[0] === 'pokemon')) {
-    return {game: 'pokemon'}
+  if (can('lorcana')) {
+    // "Fabled", "Origins" and small numeric codes can mean unrelated
+    // things. Use natural set labels for explicit Lorcana, or preserve the
+    // preexisting unambiguous First Chapter and Floodborn shortcuts.
+    const phrase = findSetPhrase('lorcana', scope.text, code => focused === 'lorcana' || code === '1' || code === '2')
+    if (phrase) return { game: 'lorcana', ...phrase }
+    if (focused === 'lorcana') {
+      const candidates = [...scope.text.matchAll(lorNamedCode)]
+        .filter(hit => !/^\d+$/.test(hit[1]) || numbered.test(scope.text))
+        .map(hit => exactCode('lorcana', hit[1]))
+      const code = oneCode(candidates)
+      if (code) return { game: 'lorcana', code }
+      if (candidates.length) return null
+    }
+  }
+  if (can('pokemon') && (pokemonHint.test(query) || pokemonLiteral.test(query) || focused === 'pokemon')) {
+    const literal = q.replace(/^(?:pok[eé]mon|pkmn|pkm)\s+/i, '')
+      .replace(/\b(?:jp|jpn|japanese|en|eng|english)\b/gi, ' ').trim()
+    return {game: 'pokemon', ...(pokemonLiteral.test(literal) && !/\s/.test(literal)
+      ? {strictPokemonId: literal.toLowerCase()} : {})}
   }
   return null
+}
+
+function unresolvedPokemonIdentity(payload, literal) {
+  if (!literal) return null
+  let blocked = blockedNative.get(payload)
+  if (!blocked) {
+    blocked = new Map()
+    for (const source of payload.byId?.values() || []) {
+      if (!source.identityBlocked || !source.appId) continue
+      const key = source.appId.toLowerCase()
+      blocked.set(key, (blocked.get(key) || 0) + 1)
+    }
+    blockedNative.set(payload, blocked)
+  }
+  const count = blocked.get(literal)
+  if (!count) return null
+  return {cards: [], sealed: [], total: 0, unified: true, understood: [
+    count > 1
+      ? 'More than one catalog printing uses that set and number. No exact printing or price was selected.'
+      : 'That identifier does not identify a verified single-card printing.',
+  ]}
 }
 
 function getPokemon() {
@@ -72,14 +191,23 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
     const payload = game === 'pokemon' ? await getPokemon() : await loadPrintedSet(game, code)
     const good = payload?.records
     if (signal?.aborted || !good?.length) return null
+    if (game === 'pokemon') {
+      const ambiguous = unresolvedPokemonIdentity(payload, scope.strictPokemonId)
+      if (ambiguous) return ambiguous
+    }
     const records = game === 'pokemon' ? good.filter(row => !row.identityBlocked) : good
+    if (game === 'lorcana') {
+      const literal = exactLorcanaLiteral(scope, query, records)
+      const native = literal && payload.payloads?.get(literal.id)
+      if (native) return {cards: [native], sealed: [], understood: [], total: 1, unified: true}
+    }
     const key = [game, code].filter(Boolean).join(':')
     const api = (worker ||= createCatalogSearchClient({maxCatalogs: 4, initTimeoutMs: 3300, searchTimeoutMs: 1400}))
     // Pokemon projections are stable within one snapshot window. Printed
     // adapter caches each set result; avoid assuming a stale revision.
     await api.initialize(records, {key, revision: game === 'pokemon' ? pokemonTime : undefined})
     const finish = game === 'pokemon' ? splitPokemonFinishQuery(query) : null
-    const out = await api.search(finish?.query ?? query, {type: 'card', game, lang: finish?.lang, limit: pageSize}, {key, signal})
+    const out = await api.search(finish?.query ?? scope.workerQuery ?? query, {type: 'card', game, lang: finish?.lang, limit: pageSize}, {key, signal})
     const intent = out.intent
     if (!intent || intent.issue || !out.results?.length || out.total > pageSize) return null
     // Preserve existing broad search coverage, source ranking and pagination.

@@ -92,7 +92,11 @@ function normalizedSnapshot(part) {
     records = snapshot.rows.flatMap(raw => {
       const archiveLang = sealedCatalogLanguage(file, raw?.[1])
       const record = projectSealedSearchRecord({ game, file, raw, archiveLang })
-      return record ? [{ record, raw, archiveLang, file, stamp: snapshot.stamp }] : []
+      return record ? [{
+        record, raw, archiveLang, file, stamp: snapshot.stamp,
+        literal: literalTitleKey(record.name),
+        alternateLiteral: file === 'pokemon-jp' ? literalTitleKey(record.name + ' (JP)') : '',
+      }] : []
     })
     projections.set(snapshot, records)
   }
@@ -130,6 +134,26 @@ const singlePackage = q => /\b(?:one|single|individual|loose)\s+(?:booster\s+)?(
 const showCaseSibling = (text, intent) => !singlePackage(text) &&
   (/\b(?:boxes|displays)\b/i.test(text) || /^origins booster (?:box|display)$/.test(intent.query))
 
+// A canonical printed title is stronger evidence than a format guessed
+// from its words. Only compare the whole literal label (including packs,
+// cases, languages and edition suffixes), not a loose title substring.
+const literalTitleKey = value => String(value).normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
+const leadingScope = [
+  ['pokemon', /^(?:pok[eé]mon|pkmn|pkm)\s+/i], ['mtg', /^(?:mtg|magic\s*:?\s+the\s+gathering)\s+/i],
+  ['yugioh', /^(?:ygo|yu[ -]?gi[ -]?oh!?)\s+/i], ['one-piece', /^(?:one[ -]?piece|optcg)\s+/i],
+  ['lorcana', /^(?:disney\s+)?lorcana\s+/i], ['riftbound', /^rift\s*bound\s+/i],
+]
+const weakMagicLabel = /\bmagic\b(?!\s*:?\s+the\s+gathering)/i
+
+function uniqueCandidates(parts) {
+  const all = parts.flatMap(normalizedSnapshot)
+  const counts = new Map()
+  for (const { record } of all) counts.set(record.id, (counts.get(record.id) || 0) + 1)
+  // A TCGplayer SKU is globally one product. A conflicting duplicate is
+  // not safe to hydrate; distinct SKUs sharing a trade barcode are valid.
+  return all.filter(({ record }) => counts.get(record.id) === 1)
+}
+
 function workerQuery(query) {
   // These display names already route to the same game in the legacy
   // picker. Supply the canonical alias to the more general worker grammar.
@@ -156,38 +180,74 @@ export async function searchSealed(query, { games = SEALED_GAMES, limit = 24, th
   signal?.throwIfAborted()
   const text = String(query || '').trim()
   if (scopeConflicts(text)) return []
-  const intent = prepareSealedQuery(text, [...new Set(games.map(normalizedGame))])
+  const allowedGames = [...new Set(games.map(normalizedGame))]
+  const intent = prepareSealedQuery(text, allowedGames)
   if (!intent.browse && intent.query.length < 2) return []
-  const files = intent.games.flatMap(game => (GAME_FILES[game] || [])
-    .filter(file => intent.language !== 'en' || file !== 'pokemon-jp')
-    .map(file => ({ game, file })))
-  const parts = await Promise.all(files.map(async part => ({ ...part, snapshot: await loadSnapshot(part.file) })))
-  signal?.throwIfAborted()
-  if (throwIfUnavailable && parts.length && parts.every(p => !p.snapshot.available)) throw new Error('sealed_catalog_unavailable')
-  const all = parts.flatMap(normalizedSnapshot)
-  // A TCGplayer SKU is globally one product. A conflicting duplicate is
-  // not safe to hydrate; distinct SKUs sharing a trade barcode are valid.
-  const counts = new Map()
-  for (const { record } of all) counts.set(record.id, (counts.get(record.id) || 0) + 1)
-  const candidates = all.filter(({ record }) => counts.get(record.id) === 1)
-  if (!candidates.length) return []
   const take = Number.isFinite(limit) ? Math.max(0, Math.trunc(limit)) : Infinity
   if (!take) return []
+  const gameFiles = ids => ids.flatMap(game => (GAME_FILES[game] || [])
+    .filter(file => intent.language !== 'en' || file !== 'pokemon-jp')
+    .map(file => ({ game, file })))
+  const loadParts = files => Promise.all(files.map(async part => ({ ...part, snapshot: await loadSnapshot(part.file) })))
+  const files = gameFiles(intent.games)
+  const parts = await loadParts(files)
+  signal?.throwIfAborted()
+  const candidates = uniqueCandidates(parts)
+  // Exact barcode/ID lookup remains independent of title/format parsing.
+  // Keep all distinct SKUs sharing a UPC unless language is explicit.
+  const exactIdentifier = rawIdentifier(intent.query) ? intent.query.replace(/[ -]/g, '') : null
+  if (exactIdentifier) {
+    if (throwIfUnavailable && parts.length && parts.every(p => !p.snapshot.available)) throw new Error('sealed_catalog_unavailable')
+    return candidates.filter(({ record }) => (!intent.language || record.lang === intent.language)
+      && (record.id === exactIdentifier || record.upc.replace(/[ -]/g, '') === exactIdentifier))
+      .slice(0, take).map(hydrateSealed)
+  }
+  const explicitScope = leadingScope.find(([, pattern]) => pattern.test(text))
+  const labels = new Set([literalTitleKey(text)])
+  if (explicitScope) labels.add(literalTitleKey(text.replace(explicitScope[1], '')))
+  // EN/JP inside the full publisher label is part of that exact identity
+  // (e.g. a World Championship player's region), not an added filter.
+  // Unlike the fuzzy/identifier paths, this path never strips language
+  // tokens, so an external locale qualifier still can't match the label.
+  const byLiteral = rows => rows.filter(({ record, literal, alternateLiteral }) =>
+    (!explicitScope || record.game === explicitScope[0])
+    && (labels.has(literal) || (alternateLiteral && labels.has(alternateLiteral))))
+  const literalResults = (matches, available) => {
+    // A plain booster-box name also conventionally browses an Enhanced
+    // sibling, but not a case or a different set. The base SKU stays first.
+    const selected = new Set(matches.map(({ record }) => record.id))
+    const siblings = available.filter(({record}) => !selected.has(record.id) && matches.some(({ record: base }) =>
+      base.game === record.game && base.set === record.set && base.lang === record.lang
+      && /\benhanced booster (?:box|display)\b/i.test(record.name)
+      && literalTitleKey(record.name.replace(/\benhanced\s+/i, '')) === literalTitleKey(base.name)))
+    return [...matches, ...siblings].slice(0, take).map(hydrateSealed)
+  }
+  const found = byLiteral(candidates)
+  if (found.length) return literalResults(found, candidates)
+  // "Magic" can also be a literal product-line word (e.g. a Yu-Gi-Oh!
+  // set), unlike MTG or Magic: The Gathering. A selected game may correct
+  // that interpretation only for a complete literal match, never fuzzily.
+  const literalGames = explicitScope
+    ? allowedGames.filter(game => game === explicitScope[0])
+    : weakMagicLabel.test(text) ? allowedGames : intent.games
+  const literalFiles = gameFiles(literalGames)
+  if (literalFiles.some(({ file }) => !files.some(part => part.file === file))) {
+    const further = uniqueCandidates(await loadParts(literalFiles))
+    signal?.throwIfAborted()
+    const equivalent = byLiteral(further)
+    if (equivalent.length) return literalResults(equivalent, further)
+  }
+  if (throwIfUnavailable && parts.length && parts.every(p => !p.snapshot.available)) throw new Error('sealed_catalog_unavailable')
+  if (!candidates.length) return []
   const legacy = () => legacySealedRank(intent, candidates)
     .filter(({ record }) => !singlePackage(text) || !/\bcase\b/i.test(record.name))
   const finish = rows => rows.slice(0, take).map(hydrateSealed)
-  // Exact labels/identifiers can be handled without a Worker. Keep every
-  // distinct SKU sharing a UPC until the user supplies the language.
-  const exactIdentifier = rawIdentifier(intent.query) ? intent.query.replace(/[ -]/g, '') : null
-  const legacyFallback = () => finish(exactIdentifier
-    ? candidates.filter(({ record }) => (!intent.language || record.lang === intent.language)
-      && (record.id === exactIdentifier || record.upc.replace(/[ -]/g, '') === exactIdentifier))
-    : legacy())
+  const legacyFallback = () => finish(legacy())
   const key = `sealed:${files.map(p => p.file).sort().join(',')}`
   const revision = parts.map(p => p.snapshot.revision || 0).join(',')
   // Game-only browse has to return the full partition, not a top-K
   // shortlist. No fuzzy inference is needed for a catalogue partition.
-  if (exactIdentifier || intent.browse || !useUnifiedSealedSearch) return legacyFallback()
+  if (intent.browse || !useUnifiedSealedSearch) return legacyFallback()
   try {
     await retrieval.initialize(candidates.map(c => c.record), { key, revision })
     signal?.throwIfAborted()
