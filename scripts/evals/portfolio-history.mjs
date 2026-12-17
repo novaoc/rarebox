@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { DAY, exactSeries, observedWindow, sharedHistory, shelfWindow, savedShelfEstimates, selectShelfHistory } from '../../src/utils/portfolioHistory.js'
+import { DAY, exactSeries, mergeSealedObservations, observedWindow, sharedHistory, shelfWindow, savedShelfEstimates, selectShelfHistory } from '../../src/utils/portfolioHistory.js'
 
 const data = { variants: {
   normal: [{ date: '2026-01-01', price: 11 }],
@@ -182,3 +182,10 @@ assert.deepEqual(selectShelfHistory(olderOnly, '7d', shelfAsOf, 'exact').points,
 assert.equal(selectShelfHistory(sealedShelf, 'all', shelfAsOf, 'saved').covered, 23)
 assert.deepEqual(selectShelfHistory(sealedShelf, 'all', shelfAsOf, 'saved').points.map(p => p.y), [11500, 11500, 11500])
 console.log('PASS sealed history prioritizes observed guides and preserves saved estimates separately')
+
+
+assert.deepEqual(mergeSealedObservations([
+  point('2026-12-10', 400), point('2026-12-16', 510),
+], [point('2026-12-10', 350), point('2026-12-12', 450)], [point('2026-12-16', 1)]),
+[point('2026-12-10', 400), point('2026-12-12', 450), point('2026-12-16', 510)],
+'Keep published sealed dates even when an older local quote disagrees; still include independently observed unarchived days.')

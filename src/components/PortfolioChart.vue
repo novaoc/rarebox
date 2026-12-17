@@ -54,7 +54,7 @@
 
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
-import { DAY, exactSeries, mergeObservedPrices, savedShelfEstimates, selectShelfHistory } from '../utils/portfolioHistory'
+import { DAY, exactSeries, mergeObservedPrices, mergeSealedObservations, savedShelfEstimates, selectShelfHistory } from '../utils/portfolioHistory'
 import { estimatedTotal, exactCurrentObservation, lotQuantity, matchesSavedObservation, money, signedMoney } from '../utils/shelfValuation.js'
 import { fetchPriceHistory, itemHistoryRef } from '../services/priceHistory'
 import { fetchSealedHistory } from '../services/sealedHistory.js'
@@ -228,7 +228,7 @@ async function buildPortfolioHistory() {
         type: item.type,
         quantity,
         currentCents: Math.round((estimatedTotal(item) ?? 0) * 100),
-        exact: mergeObservedPrices(archive, observed, live ? [live] : []),
+        exact: (item.type === 'sealed' ? mergeSealedObservations : mergeObservedPrices)(archive, observed, live ? [live] : []),
         saved: savedShelfEstimates(local, item.id),
       }
     }))

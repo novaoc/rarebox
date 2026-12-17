@@ -87,6 +87,15 @@ export function mergeObservedPrices(...sources) {
     .filter(Boolean).sort((a, b) => a.x - b.x)
 }
 
+// Published sealed guides are the reference for dates they cover.
+// A differing local refresh must not erase an archived observation.
+export function mergeSealedObservations(published, ...local) {
+  const references = mergeObservedPrices(published)
+  const publishedDates = new Set(references.map(({ x }) => x))
+  return mergeObservedPrices(references, local.flat().filter(point =>
+    !publishedDates.has(Math.floor(point?.x / DAY) * DAY)))
+}
+
 // If every holding has different recorded dates, choose a fixed subset
 // that actually overlaps. No value is carried forward or substituted.
 export function comparableHistory(lots, now = Date.now()) {
