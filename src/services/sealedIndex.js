@@ -26,11 +26,10 @@ export const SEALED_GAMES = Object.keys(GAME_FILES)
 
 const cache = new Map() // file → { expires, promise }
 const SEALED_CACHE_MS = 5 * 60 * 1000
-const stamps = new Map()
 const normalizedGame = game => game === 'magic' ? 'mtg' : game
 const validMarket = price => typeof price === 'number' && Number.isFinite(price) && price > 0
 
-function loadFile(file) {
+function loadSnapshot(file) {
   if ((cache.get(file)?.expires || 0) <= Date.now()) {
     const p = fetch(`/sealed-index/${file}.json`, { signal: AbortSignal.timeout(10000) })
       .then(r => {
@@ -38,16 +37,25 @@ function loadFile(file) {
         return r.json()
       })
       .then(d => {
-        if (d.stamp) stamps.set(file, d.stamp)
-        return Array.isArray(d.rows) ? d.rows : []
+        if (!Array.isArray(d?.rows)) throw new Error('sealed_index_invalid')
+        // Rows and stamp move together, so a malformed new file cannot
+        // accidentally borrow the previous file's valid observation date.
+        return { rows: d.rows, stamp: typeof d.stamp === 'string' ? d.stamp : null }
       })
       .catch(() => {
-        cache.delete(file) // transient failure — retry on next search
-        return []
+        // Transient failure — retry on next chart or search.
+        if (cache.get(file)?.promise === p) cache.delete(file)
+        return { rows: [], stamp: null }
       })
     cache.set(file, { expires: Date.now() + SEALED_CACHE_MS, promise: p })
   }
   return cache.get(file).promise
+}
+
+const loadFile = file => loadSnapshot(file).then(snapshot => snapshot.rows)
+
+function sealedCatalogLanguage(file, name) {
+  return file === 'pokemon-jp' || (file === 'one-piece' && /\bJapanese\b|\(JP\)/i.test(name)) ? 'ja' : 'en'
 }
 
 // Reuse the same local catalogue cache as the picker. A failed language
@@ -59,8 +67,7 @@ export async function loadSealedIdentityCatalog(game) {
   if (groups.some(rows => !rows.length)) return null
   return groups.flatMap((rows, i) => rows.map(([id, name, set, upc]) => ({
     id: String(id), name, set, upc, game,
-    lang: files[i] === 'pokemon-jp'
-      || (game === 'one-piece' && /\bJapanese\b|\(JP\)/i.test(name)) ? 'ja' : 'en',
+    lang: sealedCatalogLanguage(files[i], name),
   })))
 }
 
@@ -79,9 +86,9 @@ export async function searchSealed(query, { games = SEALED_GAMES, limit = 24 } =
   for (const key of games) {
     const game = normalizedGame(key)
     for (const file of GAME_FILES[game] || []) {
-      const rows = await loadFile(file)
+      const { rows, stamp } = await loadSnapshot(file)
       for (const [pid, name, group, upc, price] of rows) {
-        const japanese = file === 'pokemon-jp' || (file === 'one-piece' && /\bJapanese\b|\(JP\)/i.test(name))
+        const japanese = sealedCatalogLanguage(file, name) === 'ja'
         if (!tokenMatch(q, name, group, japanese ? 'Japanese JP' : '')) continue
         out.push({
           game,
@@ -91,7 +98,7 @@ export async function searchSealed(query, { games = SEALED_GAMES, limit = 24 } =
           number: '',
           // The generated index uses 0 as an explicit missing-price sentinel.
           price: validMarket(price) ? price : null,
-          priceStamp: stamps.get(file),
+          priceStamp: stamp,
           _lang: japanese ? 'ja' : undefined,
           image: sealedImageUrl(pid),
           sealed: true,
@@ -111,7 +118,23 @@ export async function sealedQuote(item) {
   const game = normalizedGame(item.game || 'pokemon')
   const file = game === 'pokemon' && item._lang === 'ja' ? 'pokemon-jp' : game
   if (!GAME_FILES[game]?.includes(file) || !/^\d+$/.test(item.tcgplayerId)) return null
-  const rows = await loadFile(file)
+  const { rows, stamp } = await loadSnapshot(file)
   const row = rows.find(r => String(r[0]) === String(item.tcgplayerId))
-  return validMarket(row?.[4]) ? { price: row[4], priceStamp: stamps.get(file), product_name: row[1], image: sealedImageUrl(row[0]) } : null
+  return validMarket(row?.[4]) ? { price: row[4], priceStamp: stamp, product_name: row[1], image: sealedImageUrl(row[0]) } : null
+}
+
+// Historical charts can add a quote from the same public, stamped guide
+// that supplies the sealed catalogue. Check exact language even where a
+// single catalogue file holds both, and do not infer a date or a price.
+export async function exactSealedGuide(ref) {
+  const { game, lang, sku } = ref || {}
+  if (!Object.hasOwn(GAME_FILES, game) || !/^[1-9]\d{0,15}$/.test(String(sku))
+    || (lang !== 'en' && !(lang === 'ja' && (game === 'pokemon' || game === 'one-piece')))) return null
+  const file = game === 'pokemon' && lang === 'ja' ? 'pokemon-jp' : game
+  const { rows, stamp } = await loadSnapshot(file)
+  const matches = rows.filter(row => Array.isArray(row) && String(row[0]) === String(sku))
+  const row = matches[0]
+  if (matches.length !== 1 || typeof row[1] !== 'string' || !row[1].trim()
+    || sealedCatalogLanguage(file, row[1]) !== lang || !validMarket(row[4]) || !stamp) return null
+  return { price: row[4], priceStamp: stamp }
 }
