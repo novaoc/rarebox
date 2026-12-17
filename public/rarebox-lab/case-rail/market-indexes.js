@@ -57,6 +57,7 @@
     const other=$('index-plot-empty');
     const svg=$('index-chart');
     const line=$('index-line'), area=$('index-area'), base=$('index-baseline'), grid=$('index-grid'), points=$('index-points');
+    writeArray($('index-coverage-bands'),[]);$('index-gap-note').hidden=true;
     line.setAttribute('d','');area.setAttribute('d','');base.setAttribute('d','');grid.setAttribute('d','');writeArray(points,[]);writeArray($('index-y'),[]);
     if(rows.length<2){other.hidden=false;svg.setAttribute('aria-label','No comparable observations for this range');return;}
     other.hidden=true;
@@ -64,20 +65,29 @@
     const min=Math.min(...rows.map(x=>x.value)),max=Math.max(...rows.map(x=>x.value)),span=Math.max(max-min,max*0.025);
     const hi=max+span*.10, lo=Math.max(0,min-span*.10);
     const y=n=>225-(n-lo)*210/(hi-lo), x=d=>8+(time(d)-time(first.date))*624/Math.max(86400000,time(last.date)-time(first.date));
-    const segments=[]; let current=[];
-    for(const obs of rows){
-      if(current.length && time(obs.date)-time(current.at(-1).date)>9*86400000){segments.push(current);current=[]}
-      current.push(obs);
+    const contiguous=rows.map((v,i)=>(i?'L':'M')+x(v.date).toFixed(2)+' '+y(v.value).toFixed(2)).join(' ');
+    line.setAttribute('d',contiguous);
+    area.setAttribute('d',contiguous+' L'+x(last.date).toFixed(2)+' 225 L'+x(first.date).toFixed(2)+' 225 Z');
+    const omitted=[];
+    for(let i=1;i<rows.length;i++){
+      const prev=rows[i-1], next=rows[i];
+      if(time(next.date)-time(prev.date)<=9*86400000) continue;
+      omitted.push([prev,next]);
     }
-    if(current.length)segments.push(current);
-    const draw=s=>s.map((v,i)=>(i?'L':'M')+x(v.date).toFixed(2)+' '+y(v.value).toFixed(2)).join(' ');
-    line.setAttribute('d',segments.map(draw).join(' '));
-    area.setAttribute('d',segments.filter(s=>s.length>1).map(s=>draw(s)+' L'+x(s.at(-1).date).toFixed(2)+' 225 L'+x(s[0].date).toFixed(2)+' 225 Z').join(' '));
+    writeArray($('index-coverage-bands'),omitted.map(([a,b])=>{
+      const start=x(a.date),end=x(b.date), node=document.createElementNS(space,'rect');
+      node.setAttribute('x',start.toFixed(2));node.setAttribute('width',(end-start).toFixed(2));
+      node.setAttribute('y','15');node.setAttribute('height','210');
+      node.setAttribute('fill','currentColor');node.setAttribute('opacity','.11');
+      return node;
+    }));
+    $('index-gap-note').hidden=omitted.length===0;
+    set('index-gap-note','Shaded spans have no published weekly value. The line connects the last and next observed points.');
     grid.setAttribute('d','M0 15H640 M0 120H640 M0 225H640');
     if(lo<=baseVal&&hi>=baseVal)base.setAttribute('d','M0 '+y(baseVal)+'H640');
     writeArray(points,rows.map(v=>{const node=document.createElementNS(space,'circle');node.setAttribute('cx',x(v.date).toFixed(2));node.setAttribute('cy',y(v.value).toFixed(2));node.setAttribute('r','2');node.setAttribute('fill','currentColor');return node}));
     writeArray($('index-y'),[hi,(hi+lo)/2,lo].map(v=>{const s=document.createElement('span');s.textContent=v.toFixed(1);return s}));
-    svg.setAttribute('aria-label',game+' index: '+fmt.format(first.value)+' on '+date(first.date)+', '+fmt.format(last.value)+' on '+date(last.date)+'. '+rows.length+' observed weeks.');
+    svg.setAttribute('aria-label',game+' index: '+fmt.format(first.value)+' on '+date(first.date)+', '+fmt.format(last.value)+' on '+date(last.date)+'. '+rows.length+' observed weeks.'+(omitted.length?' The continuous line bridges periods with no published value.':''));
   }
   function render() {
     const s=series.find(x=>x.id===id), obs=s.observations.filter(valid).slice().sort((a,b)=>a.date.localeCompare(b.date)), tail=obs.at(-1);

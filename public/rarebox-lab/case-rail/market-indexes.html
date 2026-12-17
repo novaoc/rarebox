@@ -20,7 +20,7 @@
 <main id="main" class="wrap market-wrap" tabindex="-1">
 <section class="market-lead"><p class="eyebrow">Discover · Public price archive</p>
 <h1>Market Indexes</h1>
-<p class="muted">See how a tracked basket of cards in each game has moved. These are price-guide benchmarks, not sales or the value of the whole market.</p></section>
+<p class="muted">See how a tracked basket of cards in each game has moved. These early benchmarks use fixed samples of price guides, not sales or the value of the whole market. Sets released after a basket’s start aren’t added.</p></section>
 <p id="market-status" role="status" class="caption muted"></p>
 <div id="market-games" class="market-games" role="group" aria-label="Choose a trading card game"></div>
 <section class="panel index-card" id="index-card" aria-labelledby="index-name" hidden>
@@ -29,6 +29,7 @@
 <div class="index-plot" id="index-plot">
 <div id="index-y" class="index-y" aria-hidden="true"></div>
 <svg id="index-chart" role="img" viewBox="0 0 640 240" preserveAspectRatio="none">
+<g id="index-coverage-bands" aria-hidden="true"></g>
 <path id="index-grid" fill="none" stroke="currentColor" stroke-dasharray="3 6" opacity=".2"/>
 <path id="index-baseline" fill="none" stroke="currentColor" stroke-dasharray="5 6" opacity=".4"/>
 <path id="index-area" fill="currentColor" opacity=".13"/>
@@ -39,6 +40,7 @@
 </div>
 <div class="index-x"><span id="index-start">—</span><span id="index-end">—</span></div>
 <div id="index-year-ticks" class="index-year-ticks" aria-label="Year markers" hidden></div>
+<p id="index-gap-note" class="caption muted" hidden></p>
 <div class="index-notes"><strong id="index-move"></strong><span id="index-coverage" class="caption muted"></span></div>
 <details class="index-details"><summary>View recorded dates</summary>
 <div class="index-table-wrap"><table aria-label="Published observations for selected range"><thead><tr><th>Date</th><th>Index</th><th>Coverage</th></tr></thead><tbody id="index-observations"></tbody></table></div></details>
@@ -47,7 +49,7 @@
 </section>
 <section class="panel index-method" aria-labelledby="index-method-title">
 <h2 id="index-method-title">How to read it</h2>
-<p>100 is the starting level for a game’s basket. A level of 110 is 10% above that starting point. A missing week does not mean a flat market.</p>
+<p>100 is the starting level for a game’s basket. A level of 110 is 10% above that starting point. The chart joins published points. A shaded span flags weeks without a published observation; it does not show observed prices between the endpoints.</p>
 <p id="index-method-text"></p><p class="caption muted">Archive sampling can omit repeated flat prices. Even weeks with enough matches may give extra weight to printings whose guides changed.</p>
 <details class="index-details"><summary>Method, scope and limits</summary><dl id="index-method-details" class="index-definition"></dl></details>
 <p class="caption muted" id="index-source"></p>
