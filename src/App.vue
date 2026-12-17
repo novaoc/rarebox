@@ -73,6 +73,7 @@
             <button @click="tools.close(); onShelfTab()">My shelves</button>
             <button @click="panel = 'add'">Add to shelf</button>
             <router-link to="/sets" @click="tools.close()">Explore Sets</router-link>
+            <router-link to="/market-indexes" @click="tools.close()">Market Indexes</router-link>
             <router-link to="/sets?tab=master" @click="tools.close()">Master Sets</router-link>
             <router-link to="/decks" @click="tools.close()">Deck builder</router-link>
             <router-link to="/settings#alerts" @click="tools.close()">Price alerts</router-link>
