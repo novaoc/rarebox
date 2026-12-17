@@ -37,7 +37,8 @@ for row in load(root/'name-index.json')['cards']:
  aliases=['Moonbreon','Moon Breon'] if ident=='swsh7-215' else []
  if code=='me1':aliases.append('ME01')
  if code=='sv3pt5':aliases.append('151')
- setCodes={'me1':['ME01'],'sv1':['SV01']}.get(code,[])
+ setCodes={'me1':['ME01'],'sv1':['SV01'],'sv3pt5':['SV3.5']}.get(code,[])
+ if code=='sv3pt5' and meta.get('name')=='151':meta={**meta,'name':'Scarlet & Violet—151'}
  add(game,'card',ident,name,meta.get('name',code),num,setId=code,setCodes=setCodes,printedTotal=meta.get('printedTotal'),aliases=aliases)
 jp=load(root/'jp-index.json')
 for code,num,name,price,pid,*_ in jp['cards']:
@@ -46,14 +47,39 @@ for code,num,name,price,pid,*_ in jp['cards']:
  native={'Umbreon':'ブラッキー','Umbreon ex':'ブラッキー ex','Eevee':'イーブイ','Pikachu':'ピカチュウ'}
  if name in native: aliases.append(native[name])
  add('pokemon','card',f'jp:{code}:{num}:{pid or name}',name,label,num,'ja',setId=code,aliases=aliases)
-for path in (root/'sealed-index').glob('*.json'):
+def sealed_language(source, title):
+ # The split Japanese Pokémon feed is authoritative. Other mixed catalogs
+ # mark an explicit language in the product title, independently of the set.
+ if source.endswith('-jp'):return 'ja'
+ match=re.search(r'\((Japanese|JP|English|EN|Chinese|Korean|French|German|Italian|Spanish|Portuguese)\)(?=\s*(?:\([^()]*\)\s*)*$)',title,re.I)
+ languages={'japanese':'ja','jp':'ja','english':'en','en':'en','chinese':'zh','korean':'ko','french':'fr','german':'de','italian':'it','spanish':'es','portuguese':'pt'}
+ if match:return languages[match[1].lower()]
+ if source=='one-piece' and re.search(r'\bJapanese\b',title,re.I):return 'ja'
+ return 'en'
+rift_set_codes={'origins':'OGN','origins: proving grounds':'OGS'}
+rift_set_codes.update({r['name'].casefold():r['id'] for r in collection(fixtures/'rift-lor'/'rsets.json','sets') if r.get('name') and r.get('id')})
+ygo_set_codes=collections.defaultdict(set)
+for r in collection(fixtures/'mtg-ygo'/'ygo-sets.json','sets'):
+ if r.get('set_name') and r.get('set_code'):ygo_set_codes[r['set_name'].casefold()].add(r['set_code'])
+def sealed_set_codes(game, label):
+ if game=='riftbound':
+  # Keep the actual supplement set code. The parent prefix is a discovery
+  # alias for these sealed products only, never a card printing identifier.
+  canonical=rift_set_codes.get(label.casefold())
+  parent=rift_set_codes.get(label.split(': ',1)[0].casefold())
+  return list(dict.fromkeys(c for c in (canonical,parent) if c))
+ if game=='yugioh' and len(ygo_set_codes.get(label.casefold(),()))==1:
+  return sorted(ygo_set_codes[label.casefold()])
+ match=re.match(r'^\s*(?:\[([A-Za-z]{1,6}-?\d{1,3}[A-Za-z]?)\]|([A-Za-z]{1,6}-?\d{1,3}[A-Za-z]?)\s*:)',label)
+ return [match[1] or match[2]] if match else []
+for path in sorted((root/'sealed-index').glob('*.json')):
  game=path.stem.removesuffix('-jp')
  if game not in G:continue
  doc=load(path)
  for pid,name,set,upc,price in doc['rows']:
-  lang='ja' if path.stem.endswith('-jp') or game=='one-piece' and re.search(r'\bJapanese\b|\(JP\)',name,re.I) else 'en'
+  lang=sealed_language(path.stem,name)
   aliases=['Terastal Festival'] if 'Terastal Fest ex' in name else []
-  add(game,'sealed',pid,name,set,pid,lang,aliases=aliases,upc=upc,price=price if price>0 else None,priceDate=doc['stamp'][:10] if price>0 else None)
+  add(game,'sealed',pid,name,set,pid,lang,aliases=aliases,setCodes=sealed_set_codes(game,set),upc=upc,price=price if price>0 else None,priceDate=doc['stamp'][:10] if price>0 else None)
 # Detailed fixture rows disambiguate printings that a names-only index omits.
 for row in load(root/'name-index.json')['cards']:
  game,code,num,name,*_=row
@@ -78,15 +104,19 @@ for f in ('lor1.json','ogn.json'):
  game='lorcana' if f.startswith('lor') else 'riftbound'
  d=fixture(fixtures/'rift-lor'/f,[]); d=d.get('results',d.get('cards',[])) if isinstance(d,dict) else d
  for r in d:
-  code=r.get('set',{}).get('id') or r.get('set',{}).get('code') or ('1' if game=='lorcana' else 'OGN')
+  code=r.get('set',{}).get('id') or r.get('set',{}).get('code') or r.get('set',{}).get('set_id') or ('1' if game=='lorcana' else 'OGN')
   if isinstance(code,dict):continue
   name=r.get('name');num=r.get('number') or r.get('collector_number')
   if not name or not num:continue
   subtitle=r.get('version')
   if subtitle:name+=' — '+subtitle
   columns=str(name).lower()
-  finish='signature' if 'signature' in columns else 'overnumbered' if 'overnumbered' in columns else ''
-  add(game,'card',r.get('tcgplayerId') or r.get('id') or f'{code}:{num}:{name}',name,('The First Chapter' if game=='lorcana' else 'Origins'),num,setId=str(code),finish=finish,rarity=r.get('rarity'))
+  rarity=r.get('rarity') or (r.get('classification') or {}).get('rarity')
+  finish='signature' if 'signature' in columns else 'overnumbered' if 'overnumbered' in columns else 'showcase' if str(rarity).lower()=='showcase' else ''
+  ident=r.get('tcgplayerId') or r.get('id') or f'{code}:{num}:{name}'
+  printed=r.get('riftbound_id')
+  displayed_no=re.fullmatch(r'[a-z0-9]+-(\d+[a-z]*\*?)-\d+',printed or '',re.I)
+  add(game,'card',ident,name,('The First Chapter' if game=='lorcana' else 'Origins'),num,setId=str(code),finish=finish,rarity=rarity,printedCode=printed,printedNumber=displayed_no[1] if displayed_no else None,aliases=[printed] if printed else [],tcgplayerId=r.get('tcgplayer_id'))
 for name in ('ltr246.json','bolt.json','ltr.json'):
  d=fixture(fixtures/'mtg-ygo'/name,{}); rows=d.get('data',[d])
  for r in rows:

@@ -24,7 +24,7 @@ const intersects = (a, b) => {
 
 const GAME_NAMES = {
   pokemon: ['pokemon', 'pkmn', 'pkm'],
-  riftbound: ['riftbound', 'rif'],
+  riftbound: ['riftbound', 'rift bound', 'rif'],
   'one-piece': ['one piece', 'onepiece', 'optcg'],
   mtg: ['mtg', 'magic the gathering', 'magicthegathering'],
   yugioh: ['yu gi oh', 'yugioh', 'ygo'],
@@ -67,15 +67,22 @@ const PRINTINGS = [
   ['master ball', 'master-ball'], ['poke ball', 'poke-ball'], ['pokeball', 'poke-ball'],
   ['non foil', 'normal'], ['nonfoil', 'normal'], ['non holo', 'normal'], ['nonholo', 'normal'],
   ['super alternate art', 'super-alternate-art'], ['manga alternate art', 'manga'],
-  ['overnumbered', 'overnumbered'], ['signature', 'signature'], ['manga', 'manga'],
+  ['overnumbered', 'overnumbered'], ['signature', 'signature'], ['showcase', 'showcase'], ['manga', 'manga'],
   ['holofoil', 'holo'], ['holo', 'holo'], ['etched', 'etched'], ['foil', 'foil'],
 ].map(([n, key]) => [normalize(n), key]).sort(([a], [b]) => b.length - a.length)
 
 const FORMATS = [
   ['elite trainer box', 'etb'], ['etb', 'etb'], ['half booster box', 'half-display'],
   ['half display', 'half-display'], ['booster display', 'display'], ['booster box', 'display'],
+  ['mini booster display', 'mini-display'], ['mini booster box', 'mini-display'],
+  ['mini display', 'mini-display'], ['mini box', 'mini-display'],
+  ['champion deck display', 'deck-display'], ['starter deck display', 'deck-display'],
+  ['structure deck display', 'deck-display'], ['theme deck display', 'deck-display'],
+  ['deck display', 'deck-display'], ['champion display', 'deck-display'],
+  ['starter display', 'deck-display'], ['structure display', 'deck-display'], ['champion deck', 'deck'],
   ['booster case', 'booster-case'], ['build and battle box display', 'build-battle'], ['build battle box display', 'build-battle'],
   ['starter deck', 'deck'], ['structure deck', 'deck'], ['theme deck', 'deck'],
+  ['booster bundle display', 'bundle-display'], ['bundle display', 'bundle-display'],
   ['booster bundle', 'bundle'], ['ultra premium collection', 'upc'], ['upc', 'upc'],
   ['booster pack', 'pack'], ['tin', 'tin'], ['case', 'case'], ['display', 'display'], ['box', 'box'],
 ].sort(([a], [b]) => b.length - a.length)
@@ -100,9 +107,13 @@ const gradeCompany = value => graderKey(String(value ?? '').replace(/black\s*lab
 // but a set/edition prefix or a collector-number suffix is identity.
 function numberKey(value) {
   const text = String(value ?? '').trim().toLowerCase().replace(/^#/, '')
-  return /^\d+$/.test(text) ? String(Number(text)) : text
+  const padded = /^(\d+)([a-z]*\*?)$/.exec(text)
+  return padded ? String(Number(padded[1])) + padded[2] : text
 }
 const fractionKey = frac => String(frac ?? '').split('/').map(numberKey).join('/')
+const codeDashes = text => text.replace(/[\u2010-\u2015\u2212]/g, '-')
+const printedCodeKey = value => codeDashes(String(value ?? '').trim().toLowerCase())
+  .replace(/^([a-z][a-z0-9]{1,8}-\d{1,4}[a-z]{0,2}\*?)\/(\d{1,4})$/, '$1-$2')
 function identifiers(record) {
   const id = String(record.id ?? '').toLowerCase().trim()
   const num = String(record.number ?? record.collectorNumber ?? '').toLowerCase().trim().replace(/^#/, '')
@@ -112,8 +123,13 @@ function identifiers(record) {
       return [compact(s), compact(prefix)]
     }).filter(s => s && s.length < 40))
   const number = num ? numberKey(num.split('/')[0]) : ''
+  const printedNumber = numberKey(record.printedNumber)
+  const starredNumber = /^\d+[a-z]*\*$/.test(printedNumber) &&
+    (printedNumber === number || printedNumber.slice(0, -1) === number) ? printedNumber : ''
   const exact = []
   if (id) exact.push(id)
+  const printed = printedCodeKey(record.printedCode)
+  if (printed) exact.push(printed)
   if (record.sku != null) exact.push(String(record.sku).toLowerCase().trim())
   if (record.tcgplayerId != null) exact.push(String(record.tcgplayerId).toLowerCase().trim())
   for (const gtin of [record.upc, record.ean, record.gtin, record.barcode, ...array(record.upcs), ...array(record.barcodes)]) {
@@ -132,7 +148,10 @@ function identifiers(record) {
       if (/^\d+\*$/.test(number)) exact.push(code + '-' + numberKey(number.slice(0, -1)))
     }
   }
-  return { setCodes, number, exact: unique(exact) }
+  const fullPrinting = /^([a-z][a-z0-9]{1,8})-(\d{1,4}[a-z]{1,2}\*?)-\d{1,4}$/.exec(printed)
+  const numberedVariant = fullPrinting && setCodes.includes(fullPrinting[1]) &&
+    numberKey(fullPrinting[2].replace(/[a-z]+\*?$/, '')) === number ? numberKey(fullPrinting[2]) : ''
+  return { setCodes, number, numberedVariant, starredNumber, exact: unique(exact) }
 }
 
 function readGrade(raw) {
@@ -158,7 +177,7 @@ function readGrade(raw) {
 /** Parse explicit identity facets; options accept the same game/type aliases. */
 export function parseQuery(raw, options = {}, catalog) {
   const query = String(raw ?? '').trim()
-  const rawText = query.slice(0, MAX_QUERY).normalize('NFKC')
+  const rawText = codeDashes(query.slice(0, MAX_QUERY).normalize('NFKC'))
   const graded = readGrade(rawText)
   let issue = query.length > MAX_QUERY ? 'Query is too long' : graded.issue
   let game = gameKey(options.game), type = typeKey(options.type), lang = langKey(options.lang)
@@ -167,14 +186,24 @@ export function parseQuery(raw, options = {}, catalog) {
   if (['all', 'any'].includes(lang)) lang = ''
   if (type && !TYPE_NAMES[type]) issue ||= 'Unknown product type'
   const setCodes = [], codes = [], numbers = [], fractions = []
+  // A whole identifier pasted with barcode grouping is still exact. Never
+  // squash arbitrary digits mixed with name, grade or collector terms.
+  const barcodeText = rawText.replace(/^(?:upc|ean|gtin|barcode)\s*:?\s+/i, '')
+  const grouped = barcodeText.replace(/[\s-]/g, '')
+  const groupedBarcode = /^[\d\s-]+$/.test(barcodeText) && /^(?:\d{8}|\d{12,14})$/.test(grouped)
+  if (groupedBarcode) codes.push(grouped)
   // Keep canonical product/passcode IDs exact if pasted. Prevent punctuation
   // normalization and human-name fuzz from corrupting collector identity.
-  let input = graded.text.replace(/(?:^|\s)(#\d+[a-z]*\*?(?:\/\d+[a-z]*)?|\d+[a-z]*\*?\/\d+[a-z]*|[a-z0-9]{2,12}(?:-[a-z0-9]{1,8}){1,2}\*?)(?=\s|$|[,;)])/gi,
+  let input = (groupedBarcode ? '' : graded.text).replace(/(?:^|\s)(#\d+[a-z]*\*?(?:\/\d+[a-z]*)?|\d+[a-z]*\*?\/\d+[a-z]*|\d+[a-z]*\*|[a-z]{1,6}\d{1,4}\.\d{1,3}[a-z]?|[a-z0-9]{2,12}(?:-[a-z0-9]{1,8}\*?){1,2}(?:\/\d{1,4})?)(?=\s|$|[,;)])/gi,
     (m, token) => {
-      const id = token.toLowerCase().replace(/^#/, '')
+      const id = printedCodeKey(token.replace(/^#/, ''))
+      if (id.includes('.')) { setCodes.push(compact(id)); return ' ' }
       if (id.includes('-') && !/\d/.test(id) && !catalog?.exact.has(id)) return m
       if (id.includes('-') && catalog?.sets.has(compact(id))) { setCodes.push(compact(id)); return ' ' }
-      if (token.startsWith('#') && !id.includes('/')) { numbers.push(numberKey(id)); return ' ' }
+      if ((token.startsWith('#') && !id.includes('/')) || /^\d+[a-z]*\*$/.test(id)) {
+        numbers.push(numberKey(id))
+        return ' '
+      }
       if (id.includes('/')) { fractions.push(fractionKey(id)); return ' ' }
       codes.push(id)
       return ' '
@@ -182,6 +211,7 @@ export function parseQuery(raw, options = {}, catalog) {
   let text = normalize(input)
     .replace(/\b(booster|collector|premium|trainer|half) boxes\b/g, '$1 box')
     .replace(/\b(booster|deck) displays\b/g, '$1 display')
+    .replace(/\b(champion|starter|structure|theme) decks\b/g, '$1 deck')
     .replace(/\b(booster) packs\b/g, '$1 pack')
     .replace(/\b(cases|displays|boxes|tins|bundles)\b/g, word => ({ cases: 'case', displays: 'display', boxes: 'box', tins: 'tin', bundles: 'bundle' })[word])
   for (const [name, key] of gameNames) {
@@ -214,10 +244,24 @@ export function parseQuery(raw, options = {}, catalog) {
     if (type && type !== 'slab') issue ||= 'A grader applies to slabs only'
     type ||= 'slab'
   }
+  // Some editions are commonly typed with a space instead of the printed
+  // dash (BLMM EN008). Only a catalogued printing prefix can establish
+  // such an identifier. The suffix still has to match exactly.
+  if (type !== 'sealed' && (!game || game === 'yugioh')) {
+    text = text.replace(/(?:^| )([a-z0-9]{2,12}) ([a-z]{1,3}\d{1,4})(?= |$)/g, (all, prefix, suffix) => {
+      if (!catalog?.prefixedEditions.has(prefix)) return all
+      setCodes.push(prefix)
+      codes.push(prefix + '-' + suffix)
+      return ' '
+    }).replace(/ +/g, ' ').trim()
+  }
   // Product format is separate from the product name: a sealed case may
-  // contain displays, but is not a single display.
+  // contain displays, bundles or displays of deck units; never coalesce them.
   let format = '', innerFormat = '', edition = ''
-  const mentionsCase = text === 'case' || text.endsWith(' case') || hasPhrase(text, 'case of')
+  const deckDisplay = hasPhrase(text, 'deck') && hasPhrase(text, 'display')
+  const miniDisplay = hasPhrase(text, 'mini') && (hasPhrase(text, 'box') || hasPhrase(text, 'display'))
+  const mentionsCase = text === 'case' || text.endsWith(' case') || hasPhrase(text, 'case of') ||
+    (hasPhrase(text, 'case') && (type === 'sealed' || FORMATS.some(([name]) => name.includes(' ') && hasPhrase(text, name))))
   for (const [name, key] of FORMATS) {
     if (!hasPhrase(text, name) || (['tin', 'box', 'display', 'case'].includes(name) &&
       text !== name && !text.endsWith(' ' + name) && !text.startsWith(name + ' of ') && !mentionsCase)) continue
@@ -233,7 +277,19 @@ export function parseQuery(raw, options = {}, catalog) {
     if (key === 'case' && text.startsWith('case of ')) text = text.slice(8)
     else text = stripPhrase(text, name)
   }
-  if (format) type ||= 'sealed'
+  if (format) {
+    type ||= 'sealed'
+    // Names can intervene between package words, e.g. Champion Deck
+    // (Viktor) Display. Keep the package structural on both sides.
+    if (deckDisplay) {
+      if (format === 'case') innerFormat = 'deck-display'
+      else if (['deck', 'display', 'box'].includes(format)) format = 'deck-display'
+      text = stripPhrase(text, 'display')
+    } else if (miniDisplay && ['display', 'box'].includes(format)) {
+      format = 'mini-display'
+      text = stripPhrase(text, 'mini')
+    }
+  }
   if (type === 'sealed' || !type) for (const [name, key] of EDITIONS) {
     if (!hasPhrase(text, name) || (!type && name !== 'in hands')) continue
     type ||= 'sealed'
@@ -271,8 +327,26 @@ export function parseQuery(raw, options = {}, catalog) {
     }
   }
   const terms = []
-  for (const t of words(text)) {
-    if (catalog?.sets.has(t)) { setCodes.push(t); continue }
+  const remaining = words(text)
+  const hasLetteredSet = setCodes.length || remaining.some(t => /[a-z]/.test(t) && catalog?.sets.has(t))
+  function setFitsScope(t) {
+    const ids = catalog?.sets.get(t)
+    return ids && [...ids].some(id =>
+      (!type || catalog.facets.get('type:' + type)?.has(id)) &&
+      (!game || catalog.facets.get('game:' + game)?.has(id)) &&
+      (!lang || catalog.facets.get('lang:' + lang)?.has(id)))
+  }
+  for (const t of remaining) {
+    const numeric = /^\d+$/.test(t)
+    // Numeric aliases are scoped to compatible card/slab rows. Textual
+    // set labels can be different IDs for each product type (e.g. a sealed
+    // set slug versus the human title on a card). Only identifier-shaped
+    // set codes stay hard even when the requested scope has no such rows.
+    const codeShaped = /^[a-z]{2,4}$/.test(t) ||
+      (/^[a-z0-9]{2,18}$/.test(t) && /[a-z]/.test(t) && /\d/.test(t))
+    const asSet = numeric ? type !== 'sealed' && !hasLetteredSet && setFitsScope(t) :
+      codeShaped && catalog?.sets.has(t)
+    if (asSet) { setCodes.push(t); continue }
     if (/^\d{5,14}$/.test(t)) { codes.push(t); continue }
     if (type === 'sealed' && ['of', 'from', 'for'].includes(t)) continue
     if (/^\d{1,4}[a-z]?$/.test(t) && type !== 'sealed') { numbers.push(numberKey(t)); continue }
@@ -303,8 +377,11 @@ function recordFormats(record, title, type) {
   const isCase = hits.includes('case') || hits.includes('booster-case')
   let contained = hits.filter(x => !['case', 'booster-case'].includes(x))
   if (hasPhrase(title, 'build battle') || hasPhrase(title, 'build and battle')) contained = ['build-battle']
-  else if (hasPhrase(title, 'champion deck') || (hasPhrase(title, 'deck') && contained.includes('display'))) contained = ['deck']
+  else if (hasPhrase(title, 'deck') && hasPhrase(title, 'display')) contained = ['deck-display']
+  else if (contained.includes('deck')) contained = ['deck']
+  else if (hasPhrase(title, 'bundle') && hasPhrase(title, 'display')) contained = ['bundle-display']
   else if (contained.includes('tin')) contained = ['tin']
+  else if (contained.includes('mini-display')) contained = ['mini-display']
   else if (contained.includes('half-display')) contained = ['half-display']
   else if (contained.includes('etb')) contained = ['etb']
   else if (contained.includes('bundle')) contained = ['bundle']
@@ -316,7 +393,7 @@ function recordFormats(record, title, type) {
   return { formats, inside: isCase ? contained : [], edition }
 }
 function recordPrintings(record, title) {
-  const values = [...array(record.printing), ...array(record.finish), ...array(record.variant), ...array(record.rarity), ...array(record.priceVariant)]
+  const values = [...array(record.printing), ...array(record.finish), ...array(record.variant), ...array(record.rarity), ...array(record.priceVariant), ...array(record.printingAliases)]
     .map(normalize).filter(Boolean)
   // Longest phrase wins per field (not “foil” when the record says etched
   // foil; not generic “secret rare” for Quarter Century Secret Rare).
@@ -350,7 +427,7 @@ function distance(a, b, cap) {
 }
 
 export function createSearchEngine(records = []) {
-  const index = { words: new Map(), names: new Map(), sets: new Map(), numbers: new Map(), exact: new Map(), facets: new Map(), vocab: new Map() }
+  const index = { words: new Map(), names: new Map(), sets: new Map(), numbers: new Map(), exact: new Map(), prefixedEditions: new Set(), facets: new Map(), vocab: new Map() }
   const documents = []
   const facet = (field, value, id) => { if (value) add(index.facets, field + ':' + value, id) }
   for (const record of records) {
@@ -367,8 +444,8 @@ export function createSearchEngine(records = []) {
     if (type === 'slab' && (!grader || grade === null)) continue
     const label = namesFor(record, title, game)
     const termSet = new Set([...words(title), ...label.flatMap(words)])
-    const metadata = [...array(record.set), ...array(record.setName), ...array(record.setAliases), ...array(record.keywords), ...array(record.productLine)]
-    const { setCodes, number, exact } = identifiers(record)
+    const metadata = [...array(record.set), ...array(record.setName), ...array(record.setId), ...array(record.setAliases), ...array(record.keywords), ...array(record.productLine)]
+    const { setCodes, number, numberedVariant, starredNumber, exact } = identifiers(record)
     const printings = recordPrintings(record, title)
     const { formats, inside, edition } = recordFormats(record, title, type)
     const doc = { record, title, label, nameWords: termSet, id, lang, grade, grader, type,
@@ -377,7 +454,13 @@ export function createSearchEngine(records = []) {
     for (const token of termSet) { add(index.words, token, id); add(index.names, token, id); add(index.vocab, token.length, token) }
     for (const token of metadata.flatMap(words)) add(index.words, token, id)
     for (const token of setCodes) add(index.sets, token, id)
+    if (numberedVariant) add(index.numbers, numberedVariant, id)
+    if (starredNumber) add(index.numbers, starredNumber, id)
     if (number) {
+      if (game === 'yugioh') {
+        const editionPrefix = /^([a-z0-9]{2,12})-[a-z]{1,3}\d{1,4}$/i.exec(number)?.[1]
+        if (editionPrefix) index.prefixedEditions.add(editionPrefix)
+      }
       add(index.numbers, number, id)
       const shortNumber = /^[a-z0-9]{1,10}-[a-z]{0,3}(\d{1,4})$/i.exec(number)?.[1]
       if (shortNumber) add(index.numbers, numberKey(shortNumber), id)
@@ -389,7 +472,7 @@ export function createSearchEngine(records = []) {
     facet('lang', lang, id)
     facet('grader', grader, id)
     facet('grade', grade, id)
-    facet('gradeKind', gradeQualifier(record.gradeKind ?? record.gradeLabel ?? record.grader ?? record.company), id)
+    if (type === 'slab') facet('gradeKind', gradeQualifier(record.gradeKind ?? record.gradeLabel ?? record.grader ?? record.company) || 'standard', id)
     for (const v of printings) facet('printing', v, id)
     for (const v of formats) facet('format', v, id)
     for (const v of inside) facet('innerFormat', v, id)
@@ -397,10 +480,11 @@ export function createSearchEngine(records = []) {
   }
 
   const fuzzyCache = new Map()
-  const fuzzy = token => {
+  const fuzzy = (token, nameAnchored = false) => {
     if (!/^[a-z]{4,32}$/.test(token)) return []
-    if (fuzzyCache.has(token)) return fuzzyCache.get(token)
-    const cap = token.length >= 8 ? 2 : 1
+    const cap = token.length >= (nameAnchored ? 7 : 8) ? 2 : 1
+    const key = token + ':' + cap
+    if (fuzzyCache.has(key)) return fuzzyCache.get(key)
     const hits = []
     for (let n = token.length - cap; n <= token.length + cap; n++) {
       for (const word of index.vocab.get(n) || []) {
@@ -412,7 +496,7 @@ export function createSearchEngine(records = []) {
     // Bounded cache and fuzzy fan-out; no query can trigger I/O.
     const top = hits.slice(0, 32)
     if (fuzzyCache.size >= 128) fuzzyCache.delete(fuzzyCache.keys().next().value)
-    fuzzyCache.set(token, top)
+    fuzzyCache.set(key, top)
     return top
   }
   const allIds = new Set(documents.map(d => d.id))
@@ -428,6 +512,9 @@ export function createSearchEngine(records = []) {
       for (const name of ['game', 'type', 'lang', 'printing', 'format', 'innerFormat', 'edition', 'grader', 'grade', 'gradeKind']) {
         if (criteria[name]) strict.push(index.facets.get(name + ':' + criteria[name]) || new Set())
       }
+      // Bare CGC/BGS grades are distinct from explicitly marked Pristine
+      // or Black Label grades. Never show a labeled specialty as the quote.
+      if (criteria.grader && criteria.grade && !criteria.gradeKind) strict.push(index.facets.get('gradeKind:standard') || new Set())
       for (const code of criteria.setCodes) strict.push(index.sets.get(code) || new Set())
       for (const code of [...criteria.codes, ...criteria.fractions]) strict.push(index.exact.get(code) || new Set())
       for (const number of criteria.numbers) strict.push(index.numbers.get(number) || new Set())
@@ -438,13 +525,35 @@ export function createSearchEngine(records = []) {
     if (!intent.query && pool === allIds) return outcome('empty')
     const exactIds = exactTerms.reduce(intersects, pool)
     let ids = exactIds, alternatives = new Map()
+    const joined = new Map()
+    // Separating a human word (V STAR, Spirit Forged) should not turn it
+    // into two independent requirements when the catalog spells it as one.
+    // Join only adjacent alphabetic tokens, only on exact-term miss, and
+    // still require a whole matching word inside the strict identity pool.
+    if (!ids.size && pool.size && intent.terms.length >= 2) {
+      const terms = intent.clean.split(' ')
+      for (let i = 0; i + 1 < terms.length; i++) {
+        if (!/^[a-z]+$/.test(terms[i]) || !/^[a-z]+$/.test(terms[i + 1])) continue
+        const combined = terms[i] + terms[i + 1]
+        if (combined.length < 4 || combined.length > 24 || !index.words.has(combined)) continue
+        const attempt = unique([...terms.slice(0, i), combined, ...terms.slice(i + 2)])
+        const matches = attempt.map(term => index.words.get(term) || new Set()).sort((a, b) => a.size - b.size).reduce(intersects, pool)
+        for (const id of matches) if (!joined.has(id)) joined.set(id, attempt)
+      }
+      if (joined.size) ids = new Set(joined.keys())
+    }
     const limit = options.limit == null ? 30 : Math.floor(Math.max(0, Math.min(200, Number(options.limit) || 0)))
     // Exact candidates take priority. Only retry human-name terms with typos
     // if the exact code/grade/language universe has no complete exact match.
     if (!ids.size && pool.size && intent.terms.length) {
       const options = intent.terms.map(t => {
         const keys = new Map([...index.words.get(t) || []].map(id => [id, 0]))
-        for (const [word, steps] of fuzzy(t)) {
+        // Under an exact set + package and an independent literal name
+        // token, allow two edits on a seven-letter human word. Codes,
+        // including grade, collector number and barcode, remain exact.
+        const anchor = intent.type === 'sealed' && intent.setCodes.length && intent.format &&
+          intent.terms.some(other => other !== t && intersects(index.names.get(other), pool).size)
+        for (const [word, steps] of fuzzy(t, anchor)) {
           for (const id of index.names.get(word) || []) {
             if (!pool.has(id) || (keys.has(id) && keys.get(id) <= steps)) continue
             keys.set(id, steps)
@@ -465,11 +574,13 @@ export function createSearchEngine(records = []) {
       const d = documents[id]
       const typoCount = alternatives.size
         ? intent.terms.reduce((sum, t) => sum + (alternatives.get(t)?.get(id) || 0), 0) : 0
-      const matchedNames = intent.terms.filter(t => d.nameWords.has(t)).length
-      const exactTitle = intent.clean && (d.title === intent.clean || d.label.includes(intent.clean))
-      const prefix = intent.clean && d.title.startsWith(intent.clean + ' ')
+      const terms = joined.get(id) || intent.terms
+      const clean = joined.has(id) ? terms.join(' ') : intent.clean
+      const matchedNames = terms.filter(t => d.nameWords.has(t)).length
+      const exactTitle = clean && (d.title === clean || d.label.includes(clean))
+      const prefix = clean && d.title.startsWith(clean + ' ')
       const cardBias = !intent.type && d.type === 'card' ? 4 : 0
-      const titleTightness = intent.terms.length ? Math.min(12, Math.abs(d.wordCount - intent.terms.length)) : 0
+      const titleTightness = terms.length ? Math.min(12, Math.abs(d.wordCount - terms.length)) : 0
       const row = { d, score: (exactTitle ? 200 : prefix ? 80 : 0) + matchedNames * 9 + cardBias - typoCount * 100 - titleTightness }
       if (scored.length >= limit && compare(row, scored[limit - 1]) >= 0) continue
       let lo = 0, hi = scored.length

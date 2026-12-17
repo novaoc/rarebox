@@ -79,13 +79,14 @@ if(worker){
    const h=el('h2',labels[type]);h.append(el('span',String(g.total)));section.append(h);
    for(const r of g.destinations||[]){
     const item=el('article'); item.dataset.lookupId=r.cardId;
-    const body=el('div');body.append(el('h3',r.name));body.append(el('p',[games[r.game],r.set,r.number&&'#'+r.number,r.lang==='ja'?'Japanese':null,r.printing,[r.grader,r.grade].join(' ')].filter(Boolean).join(' · ')));
+    const body=el('div');const printed=r.printedNumber??r.number;body.append(el('h3',r.name));body.append(el('p',[games[r.game],r.set,printed&&'#'+printed,r.lang==='ja'?'Japanese':null,r.printing,[r.grader,r.grade].join(' ')].filter(Boolean).join(' · ')));
     item.append(body,el('small','Exact card · no grade quote','quote'));section.append(item);
    }
    for(const r of g.rows){
     const item=el('article');item.dataset.resultId=r.id;
     const body=el('div');body.append(el('h3',r.name));
-    const parts=[games[r.game]||r.game,r.set,r.number&&r.type!=='sealed'?'#'+r.number:null,r.lang==='ja'?'Japanese':null,r.finish||r.rarity,r.grader?[r.grader,r.grade].join(' '):null,r.type==='sealed'?'SKU '+r.id:null].filter(Boolean);
+    const printed=r.printedNumber??r.number;
+    const parts=[games[r.game]||r.game,r.set,printed&&r.type!=='sealed'?'#'+printed:null,r.lang==='ja'?'Japanese':null,r.finish||r.rarity,r.grader?[r.grader,r.grade].join(' '):null,r.type==='sealed'?'SKU '+r.id:null].filter(Boolean);
     body.append(el('p',parts.join(' · ')));
     const price=el('div',undefined,'quote');
     if(r.gradeExample){price.append(el('small','Grade example · no quote'))}

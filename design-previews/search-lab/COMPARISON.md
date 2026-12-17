@@ -1,6 +1,17 @@
 # Independent Search Lab comparison
 
-**Recommendation: keep PR #94 as the app default.** The clean-sheet prototype improved exact retrieval on this holdout, but it still misses supported lookups that PR #94 finds. The prototype is a review tool, not a rollout candidate.
+**Acceptance retest: 41/41 checks passed at both 390px and 1280px.** This is an isolated prototype review, not a change to the app's default Search.
+
+| Frozen relevance suite | Initial prototype | Final prototype |
+| --- | ---: | ---: |
+| Original exact searches | 11 / 18 | 18 / 18 |
+| Original negative and coverage controls | 2 / 2 | 2 / 2 |
+| Separate transfer-suite exact searches | 10 / 18 | 18 / 18 |
+| Transfer-suite negative and coverage controls | 3 / 3 | 3 / 3 |
+
+The independent reviewer kept both answer keys and acceptance rules fixed. The fixes generalize across catalog records: explicit package forms and languages, grouped barcodes, bounded recovery of human spelling and spacing, and exact set/collector/grade identifiers. The final grade regression check confirms an exact unpriced lookup for the identified printing and grade, not an invented slab listing or a substitute raw quote.
+
+Final standalone HTML SHA-256: `c7887fc8d303816d72fc032d8ff0c2071c3efff094f45b1764e79f7bb0b825d2`. The original PR #94 comparison and timing below are retained as historical measurements; the transfer suite was not scored against PR #94, and no new live speed comparison was run.
 
 ## Result
 
