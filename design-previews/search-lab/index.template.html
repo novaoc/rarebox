@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
+<title>Rarebox Search Lab</title>
+<style>
+:root{color-scheme:light dark;--page:#f7f7ef;--panel:#fffef9;--ink:#1e2a22;--muted:#4d5b50;--line:#d8ddd3;--accent:#155441;--wash:#d9efe4;--badge:#ede8d3}
+@media(prefers-color-scheme:dark){:root{--page:#141b19;--panel:#1a2420;--ink:#e6efe9;--muted:#acbcb1;--line:#41534a;--accent:#b4e6ce;--wash:#263f33;--badge:#363927}}
+*{box-sizing:border-box} body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,sans-serif} main{width:min(100% - 36px,1040px);margin:0 auto;padding:42px 0 72px}
+h1{margin:9px 0;font-size:clamp(2.4rem,8vw,5.25rem);line-height:.98;letter-spacing:-.075em} p{margin:0;color:var(--muted)} .kicker{font:700 .75rem/1.4 ui-monospace,monospace;letter-spacing:.12em;color:var(--accent)}
+header{padding-bottom:27px;border-bottom:1px solid var(--line);margin-bottom:22px} header p{max-width:58ch}.intro{margin-top:16px}
+#search-box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,4vw,24px)} label{display:block;font-size:.82rem;font-weight:700;margin:0 0 8px}
+.form-row{display:flex;gap:8px} input,button,select{font:inherit;border-radius:9px;border:1px solid var(--line);min-height:44px;color:var(--ink);background:var(--panel)} input{flex:1;min-width:0;padding:10px 12px} button,select{padding:8px 12px} button{cursor:pointer} button:hover,button:focus-visible{background:var(--wash)} input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.submit{background:var(--wash);color:var(--accent);font-weight:700}.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.quick button{font-size:.84rem}
+#bar{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-top:18px}#bar p{font-size:.86rem}.filters{display:flex;gap:8px;flex-wrap:wrap}.filters label{margin:0}.filters select{margin-left:6px;max-width:180px}.details{margin-top:18px}
+#results{margin-top:25px;overflow-wrap:anywhere} section.group{margin:0 0 30px}.group h2{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:1.3rem}.group h2 span{font:700 .75rem ui-monospace,monospace;color:var(--accent);background:var(--wash);padding:5px 7px;border-radius:4px}
+article{display:grid;grid-template-columns:1fr auto;gap:15px;align-items:start;padding:13px 10px;border-top:1px solid var(--line)}article:first-of-type{background:var(--wash);border-radius:7px;border-top:0}article h3{margin:0 0 2px;font-size:1rem}article p{font-size:.83rem}.quote{text-align:right;font-size:.9rem;font-variant-numeric:tabular-nums}.quote strong,.quote small{display:block}.quote small{color:var(--muted)}.footer{border-top:1px solid var(--line);margin-top:28px;padding-top:16px;font-size:.85rem}
+@media(max-width:470px){main{width:min(100% - 26px,1040px);padding-top:28px}.form-row{display:grid;grid-template-columns:1fr auto}.form-row input{grid-column:1 / -1}.form-row button{justify-self:start} article{gap:8px}.quote{max-width:90px}.filters label{font-size:.78rem}}
+</style></head>
+<body><main><header><div class="kicker">RAREBOX / EXPERIMENTAL</div><h1>Search Lab</h1>
+<p class="intro">One search box for cards, sealed products, and graded examples. Start with whatever you’d type at a show. Game and type filters are optional.</p></header>
+<div id="search-box"><form id="form" role="search"><label for="q">Find a card or product</label><div class="form-row"><input id="q" type="search" placeholder="Try Origins booster box" autocomplete="off" enterkeyhint="search" spellcheck="false"><button class="submit">Search</button><button type="button" id="clear">Clear</button></div></form>
+<div class="quick" aria-label="Try an example"><button type="button">Riftbound</button><button type="button">Origins booster box</button><button type="button">Moonbreon PSA 10</button><button type="button">Terastal Festival JP</button></div>
+<div id="bar"><p id="status" role="status">Preparing the local catalog…</p><div class="filters">
+<label for="game">Game<select id="game"><option value="">All games</option><option value="pokemon">Pokémon</option><option value="mtg">Magic</option><option value="yugioh">Yu-Gi-Oh!</option><option value="lorcana">Lorcana</option><option value="one-piece">One Piece</option><option value="riftbound">Riftbound</option></select></label>
+<label for="kind">Type<select id="kind"><option value="">All types</option><option value="card">Cards</option><option value="sealed">Sealed</option><option value="slab">Slabs</option></select></label>
+</div></div></div>
+<div id="measure" class="details" aria-live="off"></div><div id="results" aria-label="Search results"></div>
+<p class="footer">This is a local prototype, not the live Rarebox app. Catalog coverage varies by game. Three slab examples test exact grade matching, not live slab prices. When a date and dollar amount appear, they are a saved public guide quote, not a completed sale.</p>
+</main>
+<script id="catalog-data" type="application/octet-stream">@@DATA@@</script>
+<script id="engine-code" type="text/plain">@@ENGINE@@</script>
+<script>
+const q=document.querySelector('#q'), status=document.querySelector('#status'), results=document.querySelector('#results'), game=document.querySelector('#game'), kind=document.querySelector('#kind'), measure=document.querySelector('#measure');
+const labels={card:'Cards',sealed:'Sealed',slab:'Slabs'}, games={pokemon:'Pokémon',mtg:'Magic: The Gathering',yugioh:'Yu-Gi-Oh!',lorcana:'Lorcana','one-piece':'One Piece',riftbound:'Riftbound'};
+const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+let seq=0,timer,ready=false,count=0,posted=0,submitted=null;
+function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n}
+const workerStart=performance.now();
+const workerSource=document.getElementById('engine-code').textContent+'\n'+`
+let engine;
+onmessage=async ({data:m})=>{
+ try{
+  if(m.data){
+   const raw=Uint8Array.from(atob(m.data),c=>c.charCodeAt(0));
+   const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
+   const records=JSON.parse(await new Response(stream).text());
+   engine=createSearchEngine(records);
+   postMessage({ready:true,count:records.length});return;
+  }
+  const t=performance.now(), intent=engine.parse(m.query,m.filters);
+  const groups={};
+  for(const type of (intent.type?[intent.type]:m.filters.type?[m.filters.type]:['card','sealed','slab'])){
+   if(intent.issue)break;
+   const g=engine.search(m.query,{...m.filters,type,limit:m.limit[type]||8});
+   groups[type]={rows:g.results.filter(r=>r.type===type),total:g.total??g.results.length};
+   if(type==='slab'&&!g.results.length&&g.destinations?.length)groups.slab.destinations=g.destinations;
+  }
+  postMessage({seq:m.seq,groups,elapsed:performance.now()-t,status:intent.issue?'invalid':'ok',intent});
+ }catch(e){postMessage({seq:m.seq,error:String(e.message||e)});}
+};
+`;
+let worker;
+try{const url=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));worker=new Worker(url);setTimeout(()=>URL.revokeObjectURL(url),30000);worker.postMessage({data:document.querySelector('#catalog-data').textContent.trim()});}catch(e){status.textContent='This browser could not start the local index.'}
+let limits={};
+const post=()=>{if(!ready||!submitted)return;posted=performance.now();worker.postMessage({seq,query:submitted.query,filters:submitted.filters,limit:limits})};
+const stop=()=>{clearTimeout(timer);seq++;results.replaceChildren();measure.replaceChildren();submitted=null;limits={};status.textContent=ready?`${count.toLocaleString()} catalog entries ready.`:'Preparing the local catalog…'};
+function submit(){clearTimeout(timer);seq++;limits={};const value=q.value.trim();if(!value){stop();return} submitted={query:value,filters:{game:game.value||undefined,type:kind.value||undefined}};status.textContent=ready?'Searching local catalog…':'Preparing the local catalog…';results.replaceChildren();measure.replaceChildren();post()}
+if(worker){
+ worker.onerror=event=>{status.textContent='The local index could not load in this browser.'; if(event.message)console.error(event.message)}
+ worker.onmessage=({data:m})=>{
+  if(m.ready){ready=true;count=m.count;document.body.dataset.indexReady='true';document.body.dataset.indexMs=String(performance.now()-workerStart);if(submitted)post();else stop();return}
+  if(m.seq!==seq)return;
+  if(m.error){status.textContent='Search could not complete.';return}
+  const frag=document.createDocumentFragment();
+  let found=0, visible=0;
+  for(const [type,g] of Object.entries(m.groups||{})){
+   if(!g.rows.length&&!g.destinations?.length)continue;
+   found+=g.total;visible+=g.rows.length;
+   const section=el('section',undefined,'group');section.dataset.resultType=type;
+   const h=el('h2',labels[type]);h.append(el('span',String(g.total)));section.append(h);
+   for(const r of g.destinations||[]){
+    const item=el('article'); item.dataset.lookupId=r.cardId;
+    const body=el('div');body.append(el('h3',r.name));body.append(el('p',[games[r.game],r.set,r.number&&'#'+r.number,r.lang==='ja'?'Japanese':null,r.printing,[r.grader,r.grade].join(' ')].filter(Boolean).join(' · ')));
+    item.append(body,el('small','Exact card · no grade quote','quote'));section.append(item);
+   }
+   for(const r of g.rows){
+    const item=el('article');item.dataset.resultId=r.id;
+    const body=el('div');body.append(el('h3',r.name));
+    const parts=[games[r.game]||r.game,r.set,r.number&&r.type!=='sealed'?'#'+r.number:null,r.lang==='ja'?'Japanese':null,r.finish||r.rarity,r.grader?[r.grader,r.grade].join(' '):null,r.type==='sealed'?'SKU '+r.id:null].filter(Boolean);
+    body.append(el('p',parts.join(' · ')));
+    const price=el('div',undefined,'quote');
+    if(r.gradeExample){price.append(el('small','Grade example · no quote'))}
+    else if(Number.isFinite(r.price)&&r.priceDate){price.append(el('strong',money.format(r.price)),el('small','Guide · '+r.priceDate))}
+    else price.append(el('small','No snapshot quote'));
+    item.append(body,price);section.append(item);
+   }
+   if(g.total>g.rows.length&&g.rows.length<80){
+    const b=el('button','Show more '+labels[type].toLowerCase());b.type='button';
+    b.addEventListener('click',()=>{limits[type]=Math.min((limits[type]||8)+12,80);seq++;post()});
+    section.append(b);
+   }else if(g.total>g.rows.length)section.append(el('p','First 80 shown. Narrow with a filter or another search term.'));
+   frag.append(section);
+  }
+  results.replaceChildren(frag);
+  const end=performance.now()-posted;
+  results.dataset.lastQuery=submitted.query;
+  results.dataset.elapsed=String(end);
+  if(m.status==='invalid')status.textContent='Check the typed grade or conflicting filters.';
+  else if(!visible)status.textContent=Object.values(m.groups||{}).some(g=>g.destinations?.length)
+     ? 'Exact card found. No verified quote for that grade.'
+     : 'No exact match in this snapshot.';
+  else status.textContent=`${found.toLocaleString()} matches · ${visible.toLocaleString()} shown`;
+  measure.replaceChildren(el('p', `Local matching and grouping: ${m.elapsed.toFixed(1)} ms. This is not a live-network comparison.`));
+ };
+}
+document.querySelector('#form').addEventListener('submit',e=>{e.preventDefault();submit()});
+q.addEventListener('input',()=>{seq++;clearTimeout(timer);if(!q.value.trim())stop();else timer=setTimeout(submit,120)});
+document.querySelector('#clear').addEventListener('click',()=>{q.value='';stop();q.focus()});
+q.addEventListener('keydown',e=>{if(e.key==='Escape'){q.value='';stop()}});
+for(const s of [game,kind])s.addEventListener('change',submit);
+for(const b of document.querySelectorAll('.quick button'))b.addEventListener('click',()=>{q.value=b.textContent;submit();q.focus()});
+</script></body></html>

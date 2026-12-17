@@ -1,0 +1,2296 @@
+{
+  "schema": "rarebox-search-lab-browser-v1",
+  "utc": "2026-12-17T05:41:22.869072+00:00",
+  "build": "6be61fffc946701bc1126086f6794b854e184378966efff700c700a05c6f2b07",
+  "querySha256": "dbcab86e25e5c608345798f204f616b20cc22ec1a83c0d9676c31886040769c9",
+  "chromiumVersion": "151.0.7922.34",
+  "assumptions": [
+    "Headless Chromium: mobile dimensions and touch; no phone CPU/network throttle.",
+    "Sequential typing (1 ms cadence) then Enter; browser clock from Enter to DOM update, not paints.",
+    "The self-contained candidate is local; wait for index readiness before each reset session.",
+    "These times are implementation lab measurements, not evidence of live end-to-end speedup.",
+    "All external HTTP blocked; rows are rendered user-visible results."
+  ],
+  "startup": [
+    {
+      "viewport": [
+        390,
+        844
+      ],
+      "indexMs": 2189.399999999907,
+      "navToReadyUpperMs": 2278.5,
+      "navTransferBytes": 1897458
+    },
+    {
+      "viewport": [
+        1280,
+        900
+      ],
+      "indexMs": 1925.5,
+      "navToReadyUpperMs": 1998.5,
+      "navTransferBytes": 1897458
+    }
+  ],
+  "cache": "warm",
+  "transport": "localhost HTTP",
+  "results": [
+    {
+      "id": "S01",
+      "mode": "auto",
+      "query": "10196214124810",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 6.899999999906868,
+        "settledMs": 6.899999999906868,
+        "stages": [
+          {
+            "ms": 6.899999999906868,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "654170",
+                "lookup": false,
+                "category": "sealed",
+                "categoryRank": 1,
+                "label": "Phantasmal Flames Elite Trainer Box Case",
+                "printing": "Pok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170",
+                "quote": "$1,508.74\nGuide \u00b7 2026-12-16",
+                "text": "Phantasmal Flames Elite Trainer Box Case\n\nPok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170\n\n$1,508.74\nGuide \u00b7 2026-12-16"
+              }
+            ]
+          }
+        ],
+        "t": 2390.600000000093,
+        "startupMs": 2285.9000000000233,
+        "expected": "10196214124810",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "654170",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Phantasmal Flames Elite Trainer Box Case",
+            "printing": "Pok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170",
+            "quote": "$1,508.74\nGuide \u00b7 2026-12-16",
+            "text": "Phantasmal Flames Elite Trainer Box Case\n\nPok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170\n\n$1,508.74\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "654170",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Phantasmal Flames Elite Trainer Box Case",
+            "printing": "Pok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170",
+            "quote": "$1,508.74\nGuide \u00b7 2026-12-16",
+            "text": "Phantasmal Flames Elite Trainer Box Case\n\nPok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170\n\n$1,508.74\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "S02",
+      "mode": "auto",
+      "query": "S10a Dark Phantasma JP booster box",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 9.899999999906868,
+        "settledMs": 9.899999999906868,
+        "stages": [
+          {
+            "ms": 9.899999999906868,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "575042",
+                "lookup": false,
+                "category": "sealed",
+                "categoryRank": 1,
+                "label": "Dark Phantasma Booster Box",
+                "printing": "Pok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042",
+                "quote": "$191.54\nGuide \u00b7 2026-12-16",
+                "text": "Dark Phantasma Booster Box\n\nPok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042\n\n$191.54\nGuide \u00b7 2026-12-16"
+              }
+            ]
+          }
+        ],
+        "t": 2570.600000000093,
+        "startupMs": 2285.9000000000233,
+        "expected": "S10a Dark Phantasma JP booster box",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "575042",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Dark Phantasma Booster Box",
+            "printing": "Pok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042",
+            "quote": "$191.54\nGuide \u00b7 2026-12-16",
+            "text": "Dark Phantasma Booster Box\n\nPok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042\n\n$191.54\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "575042",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Dark Phantasma Booster Box",
+            "printing": "Pok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042",
+            "quote": "$191.54\nGuide \u00b7 2026-12-16",
+            "text": "Dark Phantasma Booster Box\n\nPok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042\n\n$191.54\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "S03",
+      "mode": "auto",
+      "query": "one piece OP10 royalty blood booster box case",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 16.300000000046566,
+        "stages": [
+          {
+            "ms": 16.300000000046566,
+            "rows": []
+          }
+        ],
+        "t": 2743.3000000000466,
+        "startupMs": 2285.9000000000233,
+        "expected": "one piece OP10 royalty blood booster box case",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "S04",
+      "mode": "auto",
+      "query": "mtg final fantasy jp basic booster display",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 12.099999999976717,
+        "stages": [
+          {
+            "ms": 12.099999999976717,
+            "rows": []
+          }
+        ],
+        "t": 2934.70000000007,
+        "startupMs": 2285.9000000000233,
+        "expected": "mtg final fantasy jp basic booster display",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "S05",
+      "mode": "auto",
+      "query": "YGO rarity collection 5 retail mini box",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 9.599999999976717,
+        "stages": [
+          {
+            "ms": 9.599999999976717,
+            "rows": []
+          }
+        ],
+        "t": 3087.4000000000233,
+        "startupMs": 2285.9000000000233,
+        "expected": "YGO rarity collection 5 retail mini box",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "S06",
+      "mode": "auto",
+      "query": "rift bound OGN proving grounds case",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 3.699999999953434,
+        "stages": [
+          {
+            "ms": 3.699999999953434,
+            "rows": []
+          }
+        ],
+        "t": 3226.3000000000466,
+        "startupMs": 2285.9000000000233,
+        "expected": "rift bound OGN proving grounds case",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "S07",
+      "mode": "auto",
+      "query": "shimmering skies illumineers trove",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 21.5,
+        "settledMs": 21.5,
+        "stages": [
+          {
+            "ms": 21.5,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "555148",
+                "lookup": false,
+                "category": "sealed",
+                "categoryRank": 1,
+                "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove",
+                "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 555148",
+                "quote": "$66.00\nGuide \u00b7 2026-12-16",
+                "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 555148\n\n$66.00\nGuide \u00b7 2026-12-16"
+              },
+              {
+                "rank": 2,
+                "id": "690740",
+                "lookup": false,
+                "category": "sealed",
+                "categoryRank": 2,
+                "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case",
+                "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 690740",
+                "quote": "$285.99\nGuide \u00b7 2026-12-16",
+                "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 690740\n\n$285.99\nGuide \u00b7 2026-12-16"
+              }
+            ]
+          }
+        ],
+        "t": 3368.4000000000233,
+        "startupMs": 2285.9000000000233,
+        "expected": "shimmering skies illumineers trove",
+        "status": "2 matches \u00b7 2 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "555148",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove",
+            "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 555148",
+            "quote": "$66.00\nGuide \u00b7 2026-12-16",
+            "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 555148\n\n$66.00\nGuide \u00b7 2026-12-16"
+          },
+          {
+            "rank": 2,
+            "id": "690740",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 2,
+            "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case",
+            "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 690740",
+            "quote": "$285.99\nGuide \u00b7 2026-12-16",
+            "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 690740\n\n$285.99\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "555148",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove",
+            "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 555148",
+            "quote": "$66.00\nGuide \u00b7 2026-12-16",
+            "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 555148\n\n$66.00\nGuide \u00b7 2026-12-16"
+          },
+          {
+            "rank": 2,
+            "id": "690740",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 2,
+            "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case",
+            "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 690740",
+            "quote": "$285.99\nGuide \u00b7 2026-12-16",
+            "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 690740\n\n$285.99\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "S08",
+      "mode": "sealed",
+      "query": "OGN Viktor champion deck display",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 1.6999999999534339,
+        "stages": [
+          {
+            "ms": 1.6999999999534339,
+            "rows": []
+          }
+        ],
+        "t": 3528.3000000000466,
+        "startupMs": 2285.9000000000233,
+        "expected": "OGN Viktor champion deck display",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "C09",
+      "mode": "auto",
+      "query": "ME01 187 Mega Gardevoir",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 14.099999999976717,
+        "settledMs": 14.099999999976717,
+        "stages": [
+          {
+            "ms": 14.099999999976717,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "me1-187",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "Mega Gardevoir ex",
+                "printing": "Pok\u00e9mon \u00b7 Mega Evolution \u00b7 #187",
+                "quote": "No snapshot quote",
+                "text": "Mega Gardevoir ex\n\nPok\u00e9mon \u00b7 Mega Evolution \u00b7 #187\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 3638.4000000000233,
+        "startupMs": 2285.9000000000233,
+        "expected": "ME01 187 Mega Gardevoir",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "me1-187",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Mega Gardevoir ex",
+            "printing": "Pok\u00e9mon \u00b7 Mega Evolution \u00b7 #187",
+            "quote": "No snapshot quote",
+            "text": "Mega Gardevoir ex\n\nPok\u00e9mon \u00b7 Mega Evolution \u00b7 #187\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "me1-187",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Mega Gardevoir ex",
+            "printing": "Pok\u00e9mon \u00b7 Mega Evolution \u00b7 #187",
+            "quote": "No snapshot quote",
+            "text": "Mega Gardevoir ex\n\nPok\u00e9mon \u00b7 Mega Evolution \u00b7 #187\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "C10",
+      "mode": "auto",
+      "query": "SV8a 212 sylveon ex japanese",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 15.900000000023283,
+        "settledMs": 15.900000000023283,
+        "stages": [
+          {
+            "ms": 15.900000000023283,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "jp:SV8a:212:602676",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "Sylveon ex",
+                "printing": "Pok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese",
+                "quote": "No snapshot quote",
+                "text": "Sylveon ex\n\nPok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 3787.20000000007,
+        "startupMs": 2285.9000000000233,
+        "expected": "SV8a 212 sylveon ex japanese",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "jp:SV8a:212:602676",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Sylveon ex",
+            "printing": "Pok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese",
+            "quote": "No snapshot quote",
+            "text": "Sylveon ex\n\nPok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "jp:SV8a:212:602676",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Sylveon ex",
+            "printing": "Pok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese",
+            "quote": "No snapshot quote",
+            "text": "Sylveon ex\n\nPok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "C11",
+      "mode": "auto",
+      "query": "dark paladin BLMM EN008 starlight",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 19.20000000006985,
+        "stages": [
+          {
+            "ms": 19.20000000006985,
+            "rows": []
+          }
+        ],
+        "t": 3906.5,
+        "startupMs": 2285.9000000000233,
+        "expected": "dark paladin BLMM EN008 starlight",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "C12",
+      "mode": "auto",
+      "query": "Riftbound Jinx OGN 30 showcase",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 19.800000000046566,
+        "stages": [
+          {
+            "ms": 19.800000000046566,
+            "rows": []
+          }
+        ],
+        "t": 4059,
+        "startupMs": 2285.9000000000233,
+        "expected": "Riftbound Jinx OGN 30 showcase",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "C13",
+      "mode": "auto",
+      "query": "wanted poster shanks OP09 004",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 15.600000000093132,
+        "settledMs": 15.600000000093132,
+        "stages": [
+          {
+            "ms": 15.600000000093132,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "OP-09:OP09-004_p3",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "Shanks (004) (Wanted Poster)",
+                "printing": "One Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster",
+                "quote": "No snapshot quote",
+                "text": "Shanks (004) (Wanted Poster)\n\nOne Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 4203,
+        "startupMs": 2285.9000000000233,
+        "expected": "wanted poster shanks OP09 004",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "OP-09:OP09-004_p3",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Shanks (004) (Wanted Poster)",
+            "printing": "One Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster",
+            "quote": "No snapshot quote",
+            "text": "Shanks (004) (Wanted Poster)\n\nOne Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "OP-09:OP09-004_p3",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Shanks (004) (Wanted Poster)",
+            "printing": "One Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster",
+            "quote": "No snapshot quote",
+            "text": "Shanks (004) (Wanted Poster)\n\nOne Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "C14",
+      "mode": "auto",
+      "query": "lorcana Maleficent first chapter #113",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 6.900000000023283,
+        "settledMs": 6.900000000023283,
+        "stages": [
+          {
+            "ms": 6.900000000023283,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "crd_f27f48f1eb8642a39de3ea91df67ccfc",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "Maleficent",
+                "printing": "Lorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary",
+                "quote": "No snapshot quote",
+                "text": "Maleficent\n\nLorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 4356.5,
+        "startupMs": 2285.9000000000233,
+        "expected": "lorcana Maleficent first chapter #113",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "crd_f27f48f1eb8642a39de3ea91df67ccfc",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Maleficent",
+            "printing": "Lorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary",
+            "quote": "No snapshot quote",
+            "text": "Maleficent\n\nLorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "crd_f27f48f1eb8642a39de3ea91df67ccfc",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Maleficent",
+            "printing": "Lorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary",
+            "quote": "No snapshot quote",
+            "text": "Maleficent\n\nLorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "C15",
+      "mode": "auto",
+      "query": "the one ring LTR #246 foil mtg",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 13.5,
+        "settledMs": 13.5,
+        "stages": [
+          {
+            "ms": 13.5,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "d5806e68-1054-458e-866d-1f2470f682b2:foil",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "The One Ring",
+                "printing": "Magic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil",
+                "quote": "No snapshot quote",
+                "text": "The One Ring\n\nMagic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 4483.300000000047,
+        "startupMs": 2285.9000000000233,
+        "expected": "the one ring LTR #246 foil mtg",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "d5806e68-1054-458e-866d-1f2470f682b2:foil",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "The One Ring",
+            "printing": "Magic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil",
+            "quote": "No snapshot quote",
+            "text": "The One Ring\n\nMagic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "d5806e68-1054-458e-866d-1f2470f682b2:foil",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "The One Ring",
+            "printing": "Magic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil",
+            "quote": "No snapshot quote",
+            "text": "The One Ring\n\nMagic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "G16",
+      "mode": "auto",
+      "query": "evolving skies moonbreon PSA10",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 6,
+        "settledMs": 6,
+        "stages": [
+          {
+            "ms": 6,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "swsh7-215:PSA:10",
+                "lookup": false,
+                "category": "slab",
+                "categoryRank": 1,
+                "label": "Umbreon VMAX",
+                "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10",
+                "quote": "Grade example \u00b7 no quote",
+                "text": "Umbreon VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10\n\nGrade example \u00b7 no quote"
+              }
+            ]
+          }
+        ],
+        "t": 4807.300000000047,
+        "startupMs": 2285.9000000000233,
+        "expected": "evolving skies moonbreon PSA10",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "swsh7-215:PSA:10",
+            "lookup": false,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Umbreon VMAX",
+            "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10",
+            "quote": "Grade example \u00b7 no quote",
+            "text": "Umbreon VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10\n\nGrade example \u00b7 no quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "swsh7-215:PSA:10",
+            "lookup": false,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Umbreon VMAX",
+            "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10",
+            "quote": "Grade example \u00b7 no quote",
+            "text": "Umbreon VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10\n\nGrade example \u00b7 no quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "G17",
+      "mode": "slabs",
+      "query": "Rayquaza vmax SWSH7 #218 BGS 9.5",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 10.400000000023283,
+        "settledMs": 10.400000000023283,
+        "stages": [
+          {
+            "ms": 10.400000000023283,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "swsh7-218",
+                "lookup": true,
+                "category": "slab",
+                "categoryRank": 1,
+                "label": "Rayquaza VMAX",
+                "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5",
+                "quote": "Exact card \u00b7 no grade quote",
+                "text": "Rayquaza VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5\n\nExact card \u00b7 no grade quote"
+              }
+            ]
+          }
+        ],
+        "t": 4919.900000000023,
+        "startupMs": 2285.9000000000233,
+        "expected": "Rayquaza vmax SWSH7 #218 BGS 9.5",
+        "status": "Exact card found. No verified quote for that grade.",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "swsh7-218",
+            "lookup": true,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Rayquaza VMAX",
+            "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5",
+            "quote": "Exact card \u00b7 no grade quote",
+            "text": "Rayquaza VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5\n\nExact card \u00b7 no grade quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "swsh7-218",
+            "lookup": true,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Rayquaza VMAX",
+            "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5",
+            "quote": "Exact card \u00b7 no grade quote",
+            "text": "Rayquaza VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5\n\nExact card \u00b7 no grade quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "G18",
+      "mode": "slabs",
+      "query": "Gengar S10a #074 JP CGC 10",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 16.5,
+        "settledMs": 16.5,
+        "stages": [
+          {
+            "ms": 16.5,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "jp:S10a:074:570737",
+                "lookup": true,
+                "category": "slab",
+                "categoryRank": 1,
+                "label": "Gengar",
+                "printing": "Pok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10",
+                "quote": "Exact card \u00b7 no grade quote",
+                "text": "Gengar\n\nPok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10\n\nExact card \u00b7 no grade quote"
+              }
+            ]
+          }
+        ],
+        "t": 5030.300000000047,
+        "startupMs": 2285.9000000000233,
+        "expected": "Gengar S10a #074 JP CGC 10",
+        "status": "Exact card found. No verified quote for that grade.",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "jp:S10a:074:570737",
+            "lookup": true,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Gengar",
+            "printing": "Pok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10",
+            "quote": "Exact card \u00b7 no grade quote",
+            "text": "Gengar\n\nPok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10\n\nExact card \u00b7 no grade quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "jp:S10a:074:570737",
+            "lookup": true,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Gengar",
+            "printing": "Pok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10",
+            "quote": "Exact card \u00b7 no grade quote",
+            "text": "Gengar\n\nPok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10\n\nExact card \u00b7 no grade quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "X19",
+      "mode": "cards",
+      "query": "ME01 Mega Lucario ex #187",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 6.300000000046566,
+        "stages": [
+          {
+            "ms": 6.300000000046566,
+            "rows": []
+          }
+        ],
+        "t": 5142.900000000023,
+        "startupMs": 2285.9000000000233,
+        "expected": "ME01 Mega Lucario ex #187",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "X20",
+      "mode": "cards",
+      "query": "JP wanted poster Shanks OP09-004 Japanese",
+      "viewport": [
+        390,
+        844
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 14.599999999976717,
+        "stages": [
+          {
+            "ms": 14.599999999976717,
+            "rows": []
+          }
+        ],
+        "t": 5282.100000000093,
+        "startupMs": 2285.9000000000233,
+        "expected": "JP wanted poster Shanks OP09-004 Japanese",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 24.400000000023283,
+          "domContentLoadedEventEnd": 77.20000000006985
+        },
+        "indexMs": 2189.399999999907
+      }
+    },
+    {
+      "id": "S01",
+      "mode": "auto",
+      "query": "10196214124810",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 9.599999999976717,
+        "settledMs": 9.599999999976717,
+        "stages": [
+          {
+            "ms": 9.599999999976717,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "654170",
+                "lookup": false,
+                "category": "sealed",
+                "categoryRank": 1,
+                "label": "Phantasmal Flames Elite Trainer Box Case",
+                "printing": "Pok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170",
+                "quote": "$1,508.74\nGuide \u00b7 2026-12-16",
+                "text": "Phantasmal Flames Elite Trainer Box Case\n\nPok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170\n\n$1,508.74\nGuide \u00b7 2026-12-16"
+              }
+            ]
+          }
+        ],
+        "t": 2105.4000000000233,
+        "startupMs": 2001.5999999999767,
+        "expected": "10196214124810",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "654170",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Phantasmal Flames Elite Trainer Box Case",
+            "printing": "Pok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170",
+            "quote": "$1,508.74\nGuide \u00b7 2026-12-16",
+            "text": "Phantasmal Flames Elite Trainer Box Case\n\nPok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170\n\n$1,508.74\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "654170",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Phantasmal Flames Elite Trainer Box Case",
+            "printing": "Pok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170",
+            "quote": "$1,508.74\nGuide \u00b7 2026-12-16",
+            "text": "Phantasmal Flames Elite Trainer Box Case\n\nPok\u00e9mon \u00b7 ME02: Phantasmal Flames \u00b7 SKU 654170\n\n$1,508.74\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "S02",
+      "mode": "auto",
+      "query": "S10a Dark Phantasma JP booster box",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 10.099999999976717,
+        "settledMs": 10.099999999976717,
+        "stages": [
+          {
+            "ms": 10.099999999976717,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "575042",
+                "lookup": false,
+                "category": "sealed",
+                "categoryRank": 1,
+                "label": "Dark Phantasma Booster Box",
+                "printing": "Pok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042",
+                "quote": "$191.54\nGuide \u00b7 2026-12-16",
+                "text": "Dark Phantasma Booster Box\n\nPok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042\n\n$191.54\nGuide \u00b7 2026-12-16"
+              }
+            ]
+          }
+        ],
+        "t": 2237.4000000000233,
+        "startupMs": 2001.5999999999767,
+        "expected": "S10a Dark Phantasma JP booster box",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "575042",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Dark Phantasma Booster Box",
+            "printing": "Pok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042",
+            "quote": "$191.54\nGuide \u00b7 2026-12-16",
+            "text": "Dark Phantasma Booster Box\n\nPok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042\n\n$191.54\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "575042",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Dark Phantasma Booster Box",
+            "printing": "Pok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042",
+            "quote": "$191.54\nGuide \u00b7 2026-12-16",
+            "text": "Dark Phantasma Booster Box\n\nPok\u00e9mon \u00b7 S10a: Dark Phantasma \u00b7 Japanese \u00b7 SKU 575042\n\n$191.54\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "S03",
+      "mode": "auto",
+      "query": "one piece OP10 royalty blood booster box case",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 16.29999999993015,
+        "stages": [
+          {
+            "ms": 16.29999999993015,
+            "rows": []
+          }
+        ],
+        "t": 2394.3000000000466,
+        "startupMs": 2001.5999999999767,
+        "expected": "one piece OP10 royalty blood booster box case",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "S04",
+      "mode": "auto",
+      "query": "mtg final fantasy jp basic booster display",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 15.699999999953434,
+        "stages": [
+          {
+            "ms": 15.699999999953434,
+            "rows": []
+          }
+        ],
+        "t": 2548.20000000007,
+        "startupMs": 2001.5999999999767,
+        "expected": "mtg final fantasy jp basic booster display",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "S05",
+      "mode": "auto",
+      "query": "YGO rarity collection 5 retail mini box",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 12.099999999976717,
+        "stages": [
+          {
+            "ms": 12.099999999976717,
+            "rows": []
+          }
+        ],
+        "t": 2718.70000000007,
+        "startupMs": 2001.5999999999767,
+        "expected": "YGO rarity collection 5 retail mini box",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "S06",
+      "mode": "auto",
+      "query": "rift bound OGN proving grounds case",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 6.400000000023283,
+        "stages": [
+          {
+            "ms": 6.400000000023283,
+            "rows": []
+          }
+        ],
+        "t": 2857.5,
+        "startupMs": 2001.5999999999767,
+        "expected": "rift bound OGN proving grounds case",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "S07",
+      "mode": "auto",
+      "query": "shimmering skies illumineers trove",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 18.400000000023283,
+        "settledMs": 18.400000000023283,
+        "stages": [
+          {
+            "ms": 18.400000000023283,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "555148",
+                "lookup": false,
+                "category": "sealed",
+                "categoryRank": 1,
+                "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove",
+                "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 555148",
+                "quote": "$66.00\nGuide \u00b7 2026-12-16",
+                "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 555148\n\n$66.00\nGuide \u00b7 2026-12-16"
+              },
+              {
+                "rank": 2,
+                "id": "690740",
+                "lookup": false,
+                "category": "sealed",
+                "categoryRank": 2,
+                "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case",
+                "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 690740",
+                "quote": "$285.99\nGuide \u00b7 2026-12-16",
+                "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 690740\n\n$285.99\nGuide \u00b7 2026-12-16"
+              }
+            ]
+          }
+        ],
+        "t": 3010.5999999999767,
+        "startupMs": 2001.5999999999767,
+        "expected": "shimmering skies illumineers trove",
+        "status": "2 matches \u00b7 2 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "555148",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove",
+            "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 555148",
+            "quote": "$66.00\nGuide \u00b7 2026-12-16",
+            "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 555148\n\n$66.00\nGuide \u00b7 2026-12-16"
+          },
+          {
+            "rank": 2,
+            "id": "690740",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 2,
+            "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case",
+            "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 690740",
+            "quote": "$285.99\nGuide \u00b7 2026-12-16",
+            "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 690740\n\n$285.99\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "555148",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 1,
+            "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove",
+            "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 555148",
+            "quote": "$66.00\nGuide \u00b7 2026-12-16",
+            "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 555148\n\n$66.00\nGuide \u00b7 2026-12-16"
+          },
+          {
+            "rank": 2,
+            "id": "690740",
+            "lookup": false,
+            "category": "sealed",
+            "categoryRank": 2,
+            "label": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case",
+            "printing": "Lorcana \u00b7 Shimmering Skies \u00b7 SKU 690740",
+            "quote": "$285.99\nGuide \u00b7 2026-12-16",
+            "text": "Disney Lorcana: Shimmering Skies Illumineer's Trove Case\n\nLorcana \u00b7 Shimmering Skies \u00b7 SKU 690740\n\n$285.99\nGuide \u00b7 2026-12-16"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "S08",
+      "mode": "sealed",
+      "query": "OGN Viktor champion deck display",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 2.300000000046566,
+        "stages": [
+          {
+            "ms": 2.300000000046566,
+            "rows": []
+          }
+        ],
+        "t": 3145,
+        "startupMs": 2001.5999999999767,
+        "expected": "OGN Viktor champion deck display",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "C09",
+      "mode": "auto",
+      "query": "ME01 187 Mega Gardevoir",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 12,
+        "settledMs": 12,
+        "stages": [
+          {
+            "ms": 12,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "me1-187",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "Mega Gardevoir ex",
+                "printing": "Pok\u00e9mon \u00b7 Mega Evolution \u00b7 #187",
+                "quote": "No snapshot quote",
+                "text": "Mega Gardevoir ex\n\nPok\u00e9mon \u00b7 Mega Evolution \u00b7 #187\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 3258.8000000000466,
+        "startupMs": 2001.5999999999767,
+        "expected": "ME01 187 Mega Gardevoir",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "me1-187",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Mega Gardevoir ex",
+            "printing": "Pok\u00e9mon \u00b7 Mega Evolution \u00b7 #187",
+            "quote": "No snapshot quote",
+            "text": "Mega Gardevoir ex\n\nPok\u00e9mon \u00b7 Mega Evolution \u00b7 #187\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "me1-187",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Mega Gardevoir ex",
+            "printing": "Pok\u00e9mon \u00b7 Mega Evolution \u00b7 #187",
+            "quote": "No snapshot quote",
+            "text": "Mega Gardevoir ex\n\nPok\u00e9mon \u00b7 Mega Evolution \u00b7 #187\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "C10",
+      "mode": "auto",
+      "query": "SV8a 212 sylveon ex japanese",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 11.400000000023283,
+        "settledMs": 11.400000000023283,
+        "stages": [
+          {
+            "ms": 11.400000000023283,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "jp:SV8a:212:602676",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "Sylveon ex",
+                "printing": "Pok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese",
+                "quote": "No snapshot quote",
+                "text": "Sylveon ex\n\nPok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 3385.8000000000466,
+        "startupMs": 2001.5999999999767,
+        "expected": "SV8a 212 sylveon ex japanese",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "jp:SV8a:212:602676",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Sylveon ex",
+            "printing": "Pok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese",
+            "quote": "No snapshot quote",
+            "text": "Sylveon ex\n\nPok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "jp:SV8a:212:602676",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Sylveon ex",
+            "printing": "Pok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese",
+            "quote": "No snapshot quote",
+            "text": "Sylveon ex\n\nPok\u00e9mon \u00b7 Terastal Festival ex \u00b7 #212 \u00b7 Japanese\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "C11",
+      "mode": "auto",
+      "query": "dark paladin BLMM EN008 starlight",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 21.100000000093132,
+        "stages": [
+          {
+            "ms": 21.100000000093132,
+            "rows": []
+          }
+        ],
+        "t": 3531.5999999999767,
+        "startupMs": 2001.5999999999767,
+        "expected": "dark paladin BLMM EN008 starlight",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "C12",
+      "mode": "auto",
+      "query": "Riftbound Jinx OGN 30 showcase",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 13.5,
+        "stages": [
+          {
+            "ms": 13.5,
+            "rows": []
+          }
+        ],
+        "t": 3722.3000000000466,
+        "startupMs": 2001.5999999999767,
+        "expected": "Riftbound Jinx OGN 30 showcase",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "C13",
+      "mode": "auto",
+      "query": "wanted poster shanks OP09 004",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 16.199999999953434,
+        "settledMs": 16.199999999953434,
+        "stages": [
+          {
+            "ms": 16.199999999953434,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "OP-09:OP09-004_p3",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "Shanks (004) (Wanted Poster)",
+                "printing": "One Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster",
+                "quote": "No snapshot quote",
+                "text": "Shanks (004) (Wanted Poster)\n\nOne Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 3869.8000000000466,
+        "startupMs": 2001.5999999999767,
+        "expected": "wanted poster shanks OP09 004",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "OP-09:OP09-004_p3",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Shanks (004) (Wanted Poster)",
+            "printing": "One Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster",
+            "quote": "No snapshot quote",
+            "text": "Shanks (004) (Wanted Poster)\n\nOne Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "OP-09:OP09-004_p3",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Shanks (004) (Wanted Poster)",
+            "printing": "One Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster",
+            "quote": "No snapshot quote",
+            "text": "Shanks (004) (Wanted Poster)\n\nOne Piece \u00b7 Emperors in the New World \u00b7 #OP09-004 \u00b7 Wanted Poster\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "C14",
+      "mode": "auto",
+      "query": "lorcana Maleficent first chapter #113",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 14.300000000046566,
+        "settledMs": 14.300000000046566,
+        "stages": [
+          {
+            "ms": 14.300000000046566,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "crd_f27f48f1eb8642a39de3ea91df67ccfc",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "Maleficent",
+                "printing": "Lorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary",
+                "quote": "No snapshot quote",
+                "text": "Maleficent\n\nLorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 4018.5999999999767,
+        "startupMs": 2001.5999999999767,
+        "expected": "lorcana Maleficent first chapter #113",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "crd_f27f48f1eb8642a39de3ea91df67ccfc",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Maleficent",
+            "printing": "Lorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary",
+            "quote": "No snapshot quote",
+            "text": "Maleficent\n\nLorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "crd_f27f48f1eb8642a39de3ea91df67ccfc",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "Maleficent",
+            "printing": "Lorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary",
+            "quote": "No snapshot quote",
+            "text": "Maleficent\n\nLorcana \u00b7 The First Chapter \u00b7 #113 \u00b7 Legendary\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "C15",
+      "mode": "auto",
+      "query": "the one ring LTR #246 foil mtg",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 1.3000000000465661,
+        "settledMs": 1.3000000000465661,
+        "stages": [
+          {
+            "ms": 1.3000000000465661,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "d5806e68-1054-458e-866d-1f2470f682b2:foil",
+                "lookup": false,
+                "category": "card",
+                "categoryRank": 1,
+                "label": "The One Ring",
+                "printing": "Magic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil",
+                "quote": "No snapshot quote",
+                "text": "The One Ring\n\nMagic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil\n\nNo snapshot quote"
+              }
+            ]
+          }
+        ],
+        "t": 4163,
+        "startupMs": 2001.5999999999767,
+        "expected": "the one ring LTR #246 foil mtg",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "d5806e68-1054-458e-866d-1f2470f682b2:foil",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "The One Ring",
+            "printing": "Magic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil",
+            "quote": "No snapshot quote",
+            "text": "The One Ring\n\nMagic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil\n\nNo snapshot quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "d5806e68-1054-458e-866d-1f2470f682b2:foil",
+            "lookup": false,
+            "category": "card",
+            "categoryRank": 1,
+            "label": "The One Ring",
+            "printing": "Magic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil",
+            "quote": "No snapshot quote",
+            "text": "The One Ring\n\nMagic: The Gathering \u00b7 The Lord of the Rings: Tales of Middle-earth \u00b7 #246 \u00b7 foil\n\nNo snapshot quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "G16",
+      "mode": "auto",
+      "query": "evolving skies moonbreon PSA10",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 7.099999999976717,
+        "settledMs": 7.099999999976717,
+        "stages": [
+          {
+            "ms": 7.099999999976717,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "swsh7-215:PSA:10",
+                "lookup": false,
+                "category": "slab",
+                "categoryRank": 1,
+                "label": "Umbreon VMAX",
+                "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10",
+                "quote": "Grade example \u00b7 no quote",
+                "text": "Umbreon VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10\n\nGrade example \u00b7 no quote"
+              }
+            ]
+          }
+        ],
+        "t": 4291.5,
+        "startupMs": 2001.5999999999767,
+        "expected": "evolving skies moonbreon PSA10",
+        "status": "1 matches \u00b7 1 shown",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "swsh7-215:PSA:10",
+            "lookup": false,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Umbreon VMAX",
+            "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10",
+            "quote": "Grade example \u00b7 no quote",
+            "text": "Umbreon VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10\n\nGrade example \u00b7 no quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "swsh7-215:PSA:10",
+            "lookup": false,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Umbreon VMAX",
+            "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10",
+            "quote": "Grade example \u00b7 no quote",
+            "text": "Umbreon VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #215 \u00b7 PSA 10\n\nGrade example \u00b7 no quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "G17",
+      "mode": "slabs",
+      "query": "Rayquaza vmax SWSH7 #218 BGS 9.5",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 15.099999999976717,
+        "settledMs": 15.099999999976717,
+        "stages": [
+          {
+            "ms": 15.099999999976717,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "swsh7-218",
+                "lookup": true,
+                "category": "slab",
+                "categoryRank": 1,
+                "label": "Rayquaza VMAX",
+                "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5",
+                "quote": "Exact card \u00b7 no grade quote",
+                "text": "Rayquaza VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5\n\nExact card \u00b7 no grade quote"
+              }
+            ]
+          }
+        ],
+        "t": 4450.20000000007,
+        "startupMs": 2001.5999999999767,
+        "expected": "Rayquaza vmax SWSH7 #218 BGS 9.5",
+        "status": "Exact card found. No verified quote for that grade.",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "swsh7-218",
+            "lookup": true,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Rayquaza VMAX",
+            "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5",
+            "quote": "Exact card \u00b7 no grade quote",
+            "text": "Rayquaza VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5\n\nExact card \u00b7 no grade quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "swsh7-218",
+            "lookup": true,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Rayquaza VMAX",
+            "printing": "Pok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5",
+            "quote": "Exact card \u00b7 no grade quote",
+            "text": "Rayquaza VMAX\n\nPok\u00e9mon \u00b7 Evolving Skies \u00b7 #218 \u00b7 BGS 9.5\n\nExact card \u00b7 no grade quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "G18",
+      "mode": "slabs",
+      "query": "Gengar S10a #074 JP CGC 10",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": 9.199999999953434,
+        "settledMs": 9.199999999953434,
+        "stages": [
+          {
+            "ms": 9.199999999953434,
+            "rows": [
+              {
+                "rank": 1,
+                "id": "jp:S10a:074:570737",
+                "lookup": true,
+                "category": "slab",
+                "categoryRank": 1,
+                "label": "Gengar",
+                "printing": "Pok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10",
+                "quote": "Exact card \u00b7 no grade quote",
+                "text": "Gengar\n\nPok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10\n\nExact card \u00b7 no grade quote"
+              }
+            ]
+          }
+        ],
+        "t": 4588.300000000047,
+        "startupMs": 2001.5999999999767,
+        "expected": "Gengar S10a #074 JP CGC 10",
+        "status": "Exact card found. No verified quote for that grade.",
+        "top10": [
+          {
+            "rank": 1,
+            "id": "jp:S10a:074:570737",
+            "lookup": true,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Gengar",
+            "printing": "Pok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10",
+            "quote": "Exact card \u00b7 no grade quote",
+            "text": "Gengar\n\nPok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10\n\nExact card \u00b7 no grade quote"
+          }
+        ],
+        "rows": [
+          {
+            "rank": 1,
+            "id": "jp:S10a:074:570737",
+            "lookup": true,
+            "category": "slab",
+            "categoryRank": 1,
+            "label": "Gengar",
+            "printing": "Pok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10",
+            "quote": "Exact card \u00b7 no grade quote",
+            "text": "Gengar\n\nPok\u00e9mon \u00b7 Dark Phantasma \u00b7 #074 \u00b7 Japanese \u00b7 CGC 10\n\nExact card \u00b7 no grade quote"
+          }
+        ],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "X19",
+      "mode": "cards",
+      "query": "ME01 Mega Lucario ex #187",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 7.099999999976717,
+        "stages": [
+          {
+            "ms": 7.099999999976717,
+            "rows": []
+          }
+        ],
+        "t": 4723.400000000023,
+        "startupMs": 2001.5999999999767,
+        "expected": "ME01 Mega Lucario ex #187",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    },
+    {
+      "id": "X20",
+      "mode": "cards",
+      "query": "JP wanted poster Shanks OP09-004 Japanese",
+      "viewport": [
+        1280,
+        900
+      ],
+      "pass": 0,
+      "direct": {
+        "firstMs": null,
+        "settledMs": 1.2000000000698492,
+        "stages": [
+          {
+            "ms": 1.2000000000698492,
+            "rows": []
+          }
+        ],
+        "t": 4896,
+        "startupMs": 2001.5999999999767,
+        "expected": "JP wanted poster Shanks OP09-004 Japanese",
+        "status": "No exact match in this snapshot.",
+        "top10": [],
+        "rows": [],
+        "resources": [],
+        "nav": {
+          "transferSize": 1897458,
+          "encodedBodySize": 1897158,
+          "decodedBodySize": 1897158,
+          "responseEnd": 10.20000000006985,
+          "domContentLoadedEventEnd": 54.59999999997672
+        },
+        "indexMs": 1925.5
+      }
+    }
+  ]
+}

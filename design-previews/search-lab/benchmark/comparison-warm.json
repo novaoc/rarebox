@@ -1,0 +1,1834 @@
+{
+  "schema": "rarebox-independent-search-simulator-score-v1",
+  "summary": {
+    "baseline": {
+      "390": {
+        "positiveN": 18,
+        "hit1": 10,
+        "hit3": 10,
+        "hit10": 10,
+        "strictPositive": 9,
+        "strictControls": 2,
+        "mrr10": 0.5556,
+        "recall10": 0.5556,
+        "wrong": 0,
+        "errors": 0,
+        "firstMs": {
+          "n": 10,
+          "p50": 707.5,
+          "p95": 935.8
+        },
+        "settledMs": {
+          "n": 20,
+          "p50": 717.2,
+          "p95": 935.8
+        }
+      },
+      "1280": {
+        "positiveN": 18,
+        "hit1": 10,
+        "hit3": 10,
+        "hit10": 10,
+        "strictPositive": 9,
+        "strictControls": 2,
+        "mrr10": 0.5556,
+        "recall10": 0.5556,
+        "wrong": 0,
+        "errors": 0,
+        "firstMs": {
+          "n": 10,
+          "p50": 746.6,
+          "p95": 981.7
+        },
+        "settledMs": {
+          "n": 20,
+          "p50": 798.4,
+          "p95": 973.4
+        }
+      }
+    },
+    "candidate": {
+      "390": {
+        "positiveN": 18,
+        "hit1": 11,
+        "hit3": 11,
+        "hit10": 11,
+        "strictPositive": 11,
+        "strictControls": 2,
+        "mrr10": 0.6111,
+        "recall10": 0.6111,
+        "wrong": 0,
+        "errors": 0,
+        "firstMs": {
+          "n": 11,
+          "p50": 13.5,
+          "p95": 21.5
+        },
+        "settledMs": {
+          "n": 20,
+          "p50": 12.8,
+          "p95": 19.8
+        }
+      },
+      "1280": {
+        "positiveN": 18,
+        "hit1": 11,
+        "hit3": 11,
+        "hit10": 11,
+        "strictPositive": 11,
+        "strictControls": 2,
+        "mrr10": 0.6111,
+        "recall10": 0.6111,
+        "wrong": 0,
+        "errors": 0,
+        "firstMs": {
+          "n": 11,
+          "p50": 11.4,
+          "p95": 18.4
+        },
+        "settledMs": {
+          "n": 20,
+          "p50": 11.7,
+          "p95": 18.4
+        }
+      }
+    },
+    "pairedStrict": {
+      "390": {
+        "wins": [
+          "S01",
+          "S07",
+          "C15",
+          "G16"
+        ],
+        "losses": [
+          "S05",
+          "S08"
+        ],
+        "bothPassed": [
+          "S02",
+          "C09",
+          "C10",
+          "C13",
+          "C14",
+          "G17",
+          "G18",
+          "X19",
+          "X20"
+        ],
+        "bothMissed": [
+          "S03",
+          "S04",
+          "S06",
+          "C11",
+          "C12"
+        ]
+      },
+      "1280": {
+        "wins": [
+          "S01",
+          "S07",
+          "C15",
+          "G16"
+        ],
+        "losses": [
+          "S05",
+          "S08"
+        ],
+        "bothPassed": [
+          "S02",
+          "C09",
+          "C10",
+          "C13",
+          "C14",
+          "G17",
+          "G18",
+          "X19",
+          "X20"
+        ],
+        "bothMissed": [
+          "S03",
+          "S04",
+          "S06",
+          "C11",
+          "C12"
+        ]
+      }
+    },
+    "pairedBothExactTimes": {
+      "390": [
+        {
+          "n": 7,
+          "p50": 710.1,
+          "p95": 819.6
+        },
+        {
+          "n": 7,
+          "p50": 14.1,
+          "p95": 16.5
+        }
+      ],
+      "1280": [
+        {
+          "n": 7,
+          "p50": 716.3,
+          "p95": 927
+        },
+        {
+          "n": 7,
+          "p50": 12,
+          "p95": 16.2
+        }
+      ]
+    },
+    "replaySourceParity": {
+      "390": {
+        "directHost": "localhost",
+        "baselineTargetSourceBlocked": [
+          "X20"
+        ],
+        "note": "All 18 positive rows backed by a local Rarebox feed or the targeted replay fixture for PR #94. Roles and grade pricing are not guaranteed; target-source writeups and transcript establish individual availability; verify each upstream attempt before live claim."
+      },
+      "1280": {
+        "directHost": "localhost",
+        "baselineTargetSourceBlocked": [
+          "X20"
+        ],
+        "note": "All 18 positive rows backed by a local Rarebox feed or the targeted replay fixture for PR #94. Roles and grade pricing are not guaranteed; target-source writeups and transcript establish individual availability; verify each upstream attempt before live claim."
+      }
+    },
+    "candidateStart": {
+      "n": 2,
+      "p50": 2057.4,
+      "p95": 2189.4
+    },
+    "candidateNavToReady": {
+      "n": 2,
+      "p50": 2138.5,
+      "p95": 2278.5
+    },
+    "build": "6be61fffc946701bc1126086f6794b854e184378966efff700c700a05c6f2b07"
+  },
+  "baseline": [
+    {
+      "id": "S01",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 1020.7,
+      "status": "No cards found",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S02",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:575042"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:575042"
+      ],
+      "firstMs": 26.6,
+      "settledMs": 26.6,
+      "status": null,
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S03",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 622.8,
+      "status": "No sealed products found",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S04",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 650.4,
+      "status": "No sealed products found",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S05",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "yugioh:694075"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "yugioh:694075",
+        "yugioh:554330"
+      ],
+      "firstMs": 641,
+      "settledMs": 641,
+      "status": null,
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S06",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 774.9,
+      "status": "No cards found",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S07",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "lorcana:555148",
+        "lorcana:690740"
+      ],
+      "required": 2,
+      "rank": 1,
+      "passStrict": false,
+      "order": false,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "lorcana:690740",
+        "lorcana:555148"
+      ],
+      "firstMs": 935.8,
+      "settledMs": 935.8,
+      "status": null,
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S08",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "riftbound:635373"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "riftbound:635373"
+      ],
+      "firstMs": 16,
+      "settledMs": 16,
+      "status": null,
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "C09",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon:me1-187:EN"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:me1-187:EN"
+      ],
+      "firstMs": 819.6,
+      "settledMs": 819.6,
+      "status": null,
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C10",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:SV8a:212:602676"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:SV8a:212:602676"
+      ],
+      "firstMs": 710.1,
+      "settledMs": 710.1,
+      "status": null,
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C11",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 878,
+      "status": "No cards found",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C12",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 775.3,
+      "status": "No cards found",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C13",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "one-piece:OP-09:OP09-004_p3"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "one-piece:OP-09:OP09-004_p3"
+      ],
+      "firstMs": 724.4,
+      "settledMs": 724.4,
+      "status": null,
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C14",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "lorcana:crd_f27f48f1eb8642a39de3ea91df67ccfc"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "lorcana:crd_f27f48f1eb8642a39de3ea91df67ccfc"
+      ],
+      "firstMs": 704.9,
+      "settledMs": 704.9,
+      "status": null,
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C15",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 656.3,
+      "status": "No cards found",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "G16",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 809.4,
+      "status": "No cards found",
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "G17",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon:swsh7-218:EN:BGS:9.5"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:swsh7-218:EN:BGS:9.5"
+      ],
+      "firstMs": 815.3,
+      "settledMs": 815.3,
+      "status": null,
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "G18",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:S10a:074:570737:CGC:10"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:S10a:074:570737:CGC:10"
+      ],
+      "firstMs": 688.7,
+      "settledMs": 688.7,
+      "status": null,
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "X19",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 0,
+      "rank": null,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 791.2,
+      "status": "No cards found",
+      "type": "negative",
+      "error": null
+    },
+    {
+      "id": "X20",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 0,
+      "rank": null,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 682.1,
+      "status": "No cards found",
+      "type": "coverage",
+      "error": null
+    },
+    {
+      "id": "S01",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 973.4,
+      "status": "No cards found",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S02",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:575042"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:575042"
+      ],
+      "firstMs": 26.7,
+      "settledMs": 26.7,
+      "status": null,
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S03",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 618.4,
+      "status": "No sealed products found",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S04",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 656.1,
+      "status": "No sealed products found",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S05",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "yugioh:694075"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "yugioh:694075",
+        "yugioh:554330"
+      ],
+      "firstMs": 845.7,
+      "settledMs": 845.7,
+      "status": null,
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S06",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 829.9,
+      "status": "No cards found",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S07",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "lorcana:555148",
+        "lorcana:690740"
+      ],
+      "required": 2,
+      "rank": 1,
+      "passStrict": false,
+      "order": false,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "lorcana:690740",
+        "lorcana:555148"
+      ],
+      "firstMs": 981.7,
+      "settledMs": 981.7,
+      "status": null,
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S08",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "riftbound:635373"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "riftbound:635373"
+      ],
+      "firstMs": 16.4,
+      "settledMs": 16.4,
+      "status": null,
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "C09",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon:me1-187:EN"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:me1-187:EN"
+      ],
+      "firstMs": 927,
+      "settledMs": 927,
+      "status": null,
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C10",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:SV8a:212:602676"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:SV8a:212:602676"
+      ],
+      "firstMs": 705.5,
+      "settledMs": 705.5,
+      "status": null,
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C11",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 840.9,
+      "status": "No cards found",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C12",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 934.1,
+      "status": "No cards found",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C13",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "one-piece:OP-09:OP09-004_p3"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "one-piece:OP-09:OP09-004_p3"
+      ],
+      "firstMs": 777,
+      "settledMs": 777,
+      "status": null,
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C14",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "lorcana:crd_f27f48f1eb8642a39de3ea91df67ccfc"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "lorcana:crd_f27f48f1eb8642a39de3ea91df67ccfc"
+      ],
+      "firstMs": 716.3,
+      "settledMs": 716.3,
+      "status": null,
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C15",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 670.3,
+      "status": "No cards found",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "G16",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 904.7,
+      "status": "No cards found",
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "G17",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon:swsh7-218:EN:BGS:9.5"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:swsh7-218:EN:BGS:9.5"
+      ],
+      "firstMs": 842.4,
+      "settledMs": 842.4,
+      "status": null,
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "G18",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:S10a:074:570737:CGC:10"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:S10a:074:570737:CGC:10"
+      ],
+      "firstMs": 693.1,
+      "settledMs": 693.1,
+      "status": null,
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "X19",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 0,
+      "rank": null,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 819.8,
+      "status": "No cards found",
+      "type": "negative",
+      "error": null
+    },
+    {
+      "id": "X20",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 0,
+      "rank": null,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 751.8,
+      "status": "No cards found",
+      "type": "coverage",
+      "error": null
+    }
+  ],
+  "candidate": [
+    {
+      "id": "S01",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon:654170"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:654170"
+      ],
+      "firstMs": 6.899999999906868,
+      "settledMs": 6.899999999906868,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S02",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:575042"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:575042"
+      ],
+      "firstMs": 9.899999999906868,
+      "settledMs": 9.899999999906868,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S03",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 16.300000000046566,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S04",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 12.099999999976717,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S05",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 9.599999999976717,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S06",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 3.699999999953434,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S07",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "lorcana:555148",
+        "lorcana:690740"
+      ],
+      "required": 2,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "lorcana:555148",
+        "lorcana:690740"
+      ],
+      "firstMs": 21.5,
+      "settledMs": 21.5,
+      "status": "2 matches \u00b7 2 shown",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S08",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 1.6999999999534339,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "C09",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon:me1-187:EN"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:me1-187:EN"
+      ],
+      "firstMs": 14.099999999976717,
+      "settledMs": 14.099999999976717,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C10",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:SV8a:212:602676"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:SV8a:212:602676"
+      ],
+      "firstMs": 15.900000000023283,
+      "settledMs": 15.900000000023283,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C11",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 19.20000000006985,
+      "status": "No exact match in this snapshot.",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C12",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 19.800000000046566,
+      "status": "No exact match in this snapshot.",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C13",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "one-piece:OP-09:OP09-004_p3"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "one-piece:OP-09:OP09-004_p3"
+      ],
+      "firstMs": 15.600000000093132,
+      "settledMs": 15.600000000093132,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C14",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "lorcana:crd_f27f48f1eb8642a39de3ea91df67ccfc"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "lorcana:crd_f27f48f1eb8642a39de3ea91df67ccfc"
+      ],
+      "firstMs": 6.900000000023283,
+      "settledMs": 6.900000000023283,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C15",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "mtg:d5806e68-1054-458e-866d-1f2470f682b2:foil"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "mtg:d5806e68-1054-458e-866d-1f2470f682b2:foil"
+      ],
+      "firstMs": 13.5,
+      "settledMs": 13.5,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "G16",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon:swsh7-215:EN:PSA:10"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:swsh7-215:EN:PSA:10"
+      ],
+      "firstMs": 6,
+      "settledMs": 6,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "G17",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon:swsh7-218:EN:BGS:9.5"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:swsh7-218:EN:BGS:9.5"
+      ],
+      "firstMs": 10.400000000023283,
+      "settledMs": 10.400000000023283,
+      "status": "Exact card found. No verified quote for that grade.",
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "G18",
+      "width": 390,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:S10a:074:570737:CGC:10"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:S10a:074:570737:CGC:10"
+      ],
+      "firstMs": 16.5,
+      "settledMs": 16.5,
+      "status": "Exact card found. No verified quote for that grade.",
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "X19",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 0,
+      "rank": null,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 6.300000000046566,
+      "status": "No exact match in this snapshot.",
+      "type": "negative",
+      "error": null
+    },
+    {
+      "id": "X20",
+      "width": 390,
+      "pass": 0,
+      "found": [],
+      "required": 0,
+      "rank": null,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 14.599999999976717,
+      "status": "No exact match in this snapshot.",
+      "type": "coverage",
+      "error": null
+    },
+    {
+      "id": "S01",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon:654170"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:654170"
+      ],
+      "firstMs": 9.599999999976717,
+      "settledMs": 9.599999999976717,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S02",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:575042"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:575042"
+      ],
+      "firstMs": 10.099999999976717,
+      "settledMs": 10.099999999976717,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S03",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 16.29999999993015,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S04",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 15.699999999953434,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S05",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 12.099999999976717,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S06",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 6.400000000023283,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S07",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "lorcana:555148",
+        "lorcana:690740"
+      ],
+      "required": 2,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "lorcana:555148",
+        "lorcana:690740"
+      ],
+      "firstMs": 18.400000000023283,
+      "settledMs": 18.400000000023283,
+      "status": "2 matches \u00b7 2 shown",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "S08",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 2.300000000046566,
+      "status": "No exact match in this snapshot.",
+      "type": "sealed",
+      "error": null
+    },
+    {
+      "id": "C09",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon:me1-187:EN"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:me1-187:EN"
+      ],
+      "firstMs": 12,
+      "settledMs": 12,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C10",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:SV8a:212:602676"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:SV8a:212:602676"
+      ],
+      "firstMs": 11.400000000023283,
+      "settledMs": 11.400000000023283,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C11",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 21.100000000093132,
+      "status": "No exact match in this snapshot.",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C12",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 1,
+      "rank": null,
+      "passStrict": false,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 13.5,
+      "status": "No exact match in this snapshot.",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C13",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "one-piece:OP-09:OP09-004_p3"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "one-piece:OP-09:OP09-004_p3"
+      ],
+      "firstMs": 16.199999999953434,
+      "settledMs": 16.199999999953434,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C14",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "lorcana:crd_f27f48f1eb8642a39de3ea91df67ccfc"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "lorcana:crd_f27f48f1eb8642a39de3ea91df67ccfc"
+      ],
+      "firstMs": 14.300000000046566,
+      "settledMs": 14.300000000046566,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "C15",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "mtg:d5806e68-1054-458e-866d-1f2470f682b2:foil"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "mtg:d5806e68-1054-458e-866d-1f2470f682b2:foil"
+      ],
+      "firstMs": 1.3000000000465661,
+      "settledMs": 1.3000000000465661,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "raw",
+      "error": null
+    },
+    {
+      "id": "G16",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon:swsh7-215:EN:PSA:10"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:swsh7-215:EN:PSA:10"
+      ],
+      "firstMs": 7.099999999976717,
+      "settledMs": 7.099999999976717,
+      "status": "1 matches \u00b7 1 shown",
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "G17",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon:swsh7-218:EN:BGS:9.5"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon:swsh7-218:EN:BGS:9.5"
+      ],
+      "firstMs": 15.099999999976717,
+      "settledMs": 15.099999999976717,
+      "status": "Exact card found. No verified quote for that grade.",
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "G18",
+      "width": 1280,
+      "pass": 0,
+      "found": [
+        "pokemon-jp:S10a:074:570737:CGC:10"
+      ],
+      "required": 1,
+      "rank": 1,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [
+        "pokemon-jp:S10a:074:570737:CGC:10"
+      ],
+      "firstMs": 9.199999999953434,
+      "settledMs": 9.199999999953434,
+      "status": "Exact card found. No verified quote for that grade.",
+      "type": "slab",
+      "error": null
+    },
+    {
+      "id": "X19",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 0,
+      "rank": null,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 7.099999999976717,
+      "status": "No exact match in this snapshot.",
+      "type": "negative",
+      "error": null
+    },
+    {
+      "id": "X20",
+      "width": 1280,
+      "pass": 0,
+      "found": [],
+      "required": 0,
+      "rank": null,
+      "passStrict": true,
+      "order": true,
+      "wrong": [],
+      "wrongQuote": [],
+      "ids": [],
+      "firstMs": null,
+      "settledMs": 1.2000000000698492,
+      "status": "No exact match in this snapshot.",
+      "type": "coverage",
+      "error": null
+    }
+  ]
+}
