@@ -31,13 +31,17 @@
         <a href="#welcome-privacy" @click.prevent="focusWelcomeSection('welcome-privacy')">Privacy</a>
       </nav>
       <nav class="rail-nav" aria-label="Primary" v-if="!isWelcome">
-        <template v-for="entry in navigation" :key="entry.label">
-          <router-link v-if="entry.to" :to="entry.to" :class="{ active: isTab(entry.tab) }"
-            :aria-current="isTab(entry.tab) ? 'page' : undefined" :aria-label="entry.full || entry.label">
-            <span>{{ entry.label }}</span>
+        <template v-for="entry in navigation" :key="entry.icon">
+          <router-link v-if="entry.to" :to="entry.to" class="rail-item" :class="{ active: navCurrent(entry) }"
+            :data-icon="entry.icon" :aria-current="navCurrent(entry)" :aria-label="entry.full">
+            <span class="rail-glyph"><WorkspaceNavIcon :name="entry.icon" /></span>
+            <span class="rail-name">{{ entry.label }}</span>
           </router-link>
-          <button v-else :class="{ highlight: entry.action === 'add', active: entry.action === 'shelf' && isTab('shelf') }" @click="runAction(entry.action)">
-            {{ entry.label }}
+          <button v-else type="button" class="rail-item" :class="{ active: navCurrent(entry), highlight: entry.action === 'add' }"
+            :data-icon="entry.icon" :aria-current="navCurrent(entry)" :aria-label="entry.full"
+            :aria-haspopup="entry.action === 'add' ? 'dialog' : undefined" @click="runAction(entry.action)">
+            <span class="rail-glyph"><WorkspaceNavIcon :name="entry.icon" /></span>
+            <span class="rail-name">{{ entry.label }}</span>
           </button>
         </template>
       </nav>
@@ -217,6 +221,7 @@ import TourModal from './components/TourModal.vue'
 import CardDatabaseLoader from './components/CardDatabaseLoader.vue'
 import CardLoadIndicator from './components/CardLoadIndicator.vue'
 import ScanAddModal from './components/ScanAddModal.vue'
+import WorkspaceNavIcon from './components/icons/WorkspaceNavIcon.vue'
 import { isCardDatabaseReady, buildSearchIndex, saveCardDatabaseReady, getTcgPrefs } from './services/tcg/cardCache.js'
 import { preloadGames } from './services/tcg/cardPreloader.js'
 import { applyTheme, setThemePref, getThemePref, resolvedTheme } from './utils/theme.js'
@@ -233,23 +238,24 @@ const panel = ref('tools')
 const scanOpen = ref(false)
 const theme = ref(resolvedTheme())
 
-const search = { label: 'Search', full: 'Search cards', tab: 'search', to: '/search' }
-const sets = { label: 'Sets', full: 'Explore Sets', tab: 'browse', to: '/sets' }
+const search = { label: 'Search', full: 'Search cards', icon: 'search', tab: 'search', to: '/search' }
+const sets = { label: 'Sets', full: 'Explore Sets', icon: 'sets', tab: 'browse', to: '/sets' }
+const add = { label: 'Add', full: 'Add to a shelf', icon: 'add', action: 'add' }
 function trade(from) {
-  return { label: 'Trade', tab: 'trade', to: { name: 'TradeAnalyzer', query: { from } } }
+  return { label: 'Trade', icon: 'trade', tab: 'trade', to: { name: 'TradeAnalyzer', query: { from } } }
 }
 const navigation = computed(() => {
   if (role.value === 'vendor') return [
-    { label: 'Booth', tab: 'booth', to: '/booth' }, search,
-    { label: 'Stock', action: 'shelf' }, trade('booth'), { label: 'Add', action: 'add' }
+    { label: 'Booth', icon: 'booth', tab: 'booth', to: '/booth' }, search,
+    { label: 'Stock', icon: 'stock', tab: 'shelf', action: 'shelf' }, trade('booth'), add
   ]
   if (showToday.value) return [
-    { label: 'Wants', tab: 'show', to: '/show' }, search,
-    { label: 'Scan QR', tab: 'booth', to: '/booth?scan=1' }, sets, trade('show')
+    { label: 'Wants', icon: 'wants', tab: 'show', to: '/show' }, search,
+    { label: 'Scan QR', icon: 'qr', tab: 'booth', to: '/booth?scan=1' }, sets, trade('show')
   ]
   return [
-    { label: 'Binder', tab: 'home', to: '/' }, search,
-    { label: '+ Add', action: 'add' }, sets, trade('binder')
+    { label: 'Binder', icon: 'binder', tab: 'home', to: '/' }, search,
+    add, sets, trade('binder')
   ]
 })
 
@@ -359,6 +365,16 @@ const TAB_FOR_ROUTE = {
 }
 function isTab(tab) {
   return TAB_FOR_ROUTE[route.name] === tab
+}
+function navCurrent(entry) {
+  if (entry.tab && isTab(entry.tab)) {
+    // Scan QR leads to a tool within Booth, rather than the whole section.
+    if (entry.icon === 'qr' && route.query.scan !== '1') return undefined
+    return 'page'
+  }
+  // The current shelf belongs to Binder even though Binder opens its overview.
+  if (entry.tab === 'home' && isTab('shelf')) return 'location'
+  return undefined
 }
 
 // Pages that have tour videos
@@ -518,14 +534,31 @@ onErrorCaptured((err, instance, info) => {
 }
 
 .workspace-trigger { min-height: 44px; padding-inline: 12px; }
-.rail-nav { display: flex; gap: 4px; }
-.rail-nav > * {
-  display: flex; justify-content: center; align-items: center; min-height: 44px; padding: 8px 15px;
-  color: var(--text-secondary); border: 0; background: none; cursor: pointer; border-radius: 12px;
-  font-weight: 720; font-size: 14px; text-decoration: none;
+.rail-nav { display: flex; align-items: center; gap: 3px; }
+.rail-item {
+  --nav-hue: var(--rail);
+  display: flex; justify-content: center; align-items: center; gap: 6px;
+  min-width: 0; min-height: 44px; padding: 5px clamp(5px, .9vw, 12px);
+  color: var(--text-secondary); border: 1px solid transparent; background: none; cursor: pointer;
+  border-radius: 11px; font-weight: 740; font-size: 14px; line-height: 1.12;
+  white-space: nowrap; text-decoration: none;
 }
-.rail-nav > :is(.active, :hover) { background: var(--bg-secondary); color: var(--rail); }
-.rail-nav > .highlight { background: var(--rail); color: var(--rail-text); }
+.rail-glyph {
+  display: grid; place-items: center; flex: none; width: 27px; height: 26px;
+  color: var(--ink);
+  color: color-mix(in srgb, var(--ink) 75%, var(--nav-hue));
+}
+.rail-item:is([data-icon="sets"], [data-icon="wants"]) { --nav-hue: #ab70b7; }
+.rail-item:is([data-icon="search"], [data-icon="stock"], [data-icon="qr"]) { --nav-hue: #5f91cf; }
+.rail-item[data-icon="trade"] { --nav-hue: #c68b58; }
+.rail-item[data-icon="add"] { color: var(--ink); }
+.rail-item[data-icon="add"] .rail-glyph { color: var(--rail); }
+.rail-item:hover { background: var(--bg-hover); color: var(--ink); text-decoration: none; }
+.rail-item.active { background: var(--accent-dim); border-color: var(--rail); color: var(--ink); font-weight: 830; }
+.rail-item:focus-visible { outline-offset: -3px; border-radius: 11px; }
+@media (forced-colors: active) {
+  .rail-item.active { border-color: Highlight; }
+}
 .rail-dialog {
   position: fixed; width: min(490px, 100% - 24px); max-height: 88dvh; margin: auto;
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-card);
@@ -677,10 +710,13 @@ onErrorCaptured((err, instance, info) => {
   .rail-nav {
     position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
     height: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px)); gap: 2px;
-    padding: 7px 5px calc(7px + env(safe-area-inset-bottom, 0px)); background: var(--bg-card);
-    border-top: 1px solid var(--border);
+    align-items: stretch; padding-block: 5px calc(5px + env(safe-area-inset-bottom, 0px));
+    padding-left: max(5px, env(safe-area-inset-left, 0px));
+    padding-right: max(5px, env(safe-area-inset-right, 0px));
+    background: var(--bg-card); border-top: 1px solid var(--border);
   }
-  .rail-nav > * { padding: 0; font-size: clamp(11px, 3.2vw, 14px); }
+  .rail-item { flex-direction: column; gap: 2px; padding: 2px 0; font-size: 11px; }
+  .rail-glyph { width: 26px; height: 25px; }
 }
 @media (max-width: 355px) {
   .topbar { gap: 4px; }
