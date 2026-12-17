@@ -3,7 +3,7 @@
     <section class="hero" aria-labelledby="hero-title">
     <div><p class="meta">TCG collection and card shows</p><h1 id="hero-title">Your cards. <span>In good order.</span></h1>
     <p class="lead">Keep the cards you collect in <strong>Binder</strong>. Run the table you sell from in <strong>Booth</strong>. Two ways to use Rarebox, one collection.</p>
-    <div class="actions"><a class="btn primary" href="#welcome-roles" @click.prevent="focusWelcomeSection('welcome-roles')">Find your workspace <span aria-hidden="true">↓</span></a><a class="btn text" href="#welcome-features" @click.prevent="focusWelcomeSection('welcome-features')">See all features <span aria-hidden="true">↗</span></a></div>
+    <div class="actions"><a class="btn primary" href="#welcome-roles" @click.prevent="focusWelcomeSection('welcome-roles')">Find your workspace <span aria-hidden="true">↓</span></a><a class="btn text" href="#welcome-features" @click.prevent="focusWelcomeSection('welcome-features')">See the features <span aria-hidden="true">↗</span></a></div>
     <p class="promise">Free and open source. No account or trackers.</p>
     <a class="product-hunt-badge" href="https://www.producthunt.com/products/rarebox" target="_blank" rel="noopener noreferrer" aria-label="Find Rarebox on Product Hunt (opens a new tab)">
               <span class="hunt-mark" aria-hidden="true">P</span>
@@ -59,77 +59,94 @@
     <router-link class="btn quiet" to="/show">Explore buyer tools <span aria-hidden="true">↗</span></router-link></aside>
     </section>
 
-    <section class="feature-zone" id="welcome-features" aria-labelledby="features-title">
-    <div class="section-head"><div><p class="meta">In the full Rarebox app</p><h2 id="features-title" tabindex="-1">Everything Rarebox does.</h2></div><p>For the cards you keep, the decks you play, and the deals you make in person.
-      <br v-if="router.hasRoute('MarketIndexes')">
-      <router-link v-if="router.hasRoute('MarketIndexes')" class="details-link" :to="{ name: 'MarketIndexes' }">Market Indexes ↗</router-link>
-    </p></div>
-    <div class="feature-grid">
-    <section class="feature-panel" id="collect-features">
-    <h3>Collect &amp; track</h3><p>Build shelves for singles, sealed products, and graded cards. Know what you own and see how prices have changed.</p>
-    <details><summary>Browse collector features</summary><ul><li>Set browsing, collection search, and camera scanning.</li><li>Named shelves, quantities, condition, grades, and cost basis.</li><li>Market estimates, historical price charts, and price alerts.</li><li>Set progress, missing cards, and wantlists.</li></ul></details>
-    <a class="details-link" href="https://docs.rarebox.io/guide/overview">Collector guide ↗</a></section>
-    <section class="feature-panel" id="play-features">
-    <h3>Trade &amp; play</h3><p>Check both sides of a trade. Put a deck together with a clear view of which cards you still need.</p>
-    <details><summary>Browse trading and deck tools</summary><ul><li>Compare both sides of a trade and their estimated values.</li><li>Build decks, see cards you already own, and estimate the cost to finish.</li><li>Browse and import supported competitive deck lists.</li></ul></details>
-    <a class="details-link" href="https://docs.rarebox.io/guide/deck-builder">Deck guide ↗</a></section>
-    <section class="feature-panel" id="show-features">
-    <h3>At a card show</h3><p>Vendors can share what’s on the table. Buyers can check for wants before they dig through a binder.</p>
-    <details><summary>Browse show features</summary><ul><li>Vendor stock, asking prices, shareable links, and QR codes.</li><li>Table Mode for recording buys, sales, trades, and cash movements, with a log and Excel export.</li><li>Buyer booth browsing, saved shops, and wantlist matches.</li><li>Schedule Collector Show day to bring your wants, booth scanning, and trade tools to the front for the day.</li></ul></details>
-    <a class="details-link" href="https://docs.rarebox.io/guide/booth">Card Booth guide ↗</a></section>
-    </div>
-        <section class="paths" aria-labelledby="welcome-paths-title">
-          <header class="paths-heading">
-            <div>
-              <p class="meta">Optional walkthroughs</p>
-              <h2 id="welcome-paths-title">See the tools in action</h2>
-            </div>
-            <p>Illustrated examples and short tours for when you want a closer look.</p>
-          </header>
-          <div class="path-grid">
-            <article v-for="path in paths" :key="path.id" class="path-card" :class="'path-' + path.id">
-              <div class="path-visual">
-                <WelcomeFeatureDemo :kind="path.id" />
-              </div>
-              <div class="path-content">
-                <p class="path-index"><span>{{ path.number }}</span> {{ path.name }}</p>
-                <h3>{{ path.title }}</h3>
-                <p class="path-description">{{ path.description }}</p>
-                <div class="path-actions">
-                  <button v-if="path.id === 'booth'" type="button" class="path-go" @click="start('vendor')">{{ path.action }} <span aria-hidden="true">→</span></button>
-                  <router-link v-else :to="path.to" class="path-go">{{ path.action }} <span aria-hidden="true">→</span></router-link>
-                  <button type="button" class="path-tour" aria-haspopup="dialog" @click="openTour(path, $event)">
-                    <svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16" fill="none"><circle cx="9" cy="9" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="m7.5 5.8 4.5 3.2-4.5 3.2V5.8Z" fill="currentColor"/></svg>
-                    {{ path.tour.button }}
-                  </button>
-                </div>
-              </div>
-            </article>
+    <section class="paths" id="welcome-features" aria-labelledby="welcome-paths-title">
+      <header class="paths-heading">
+        <div>
+          <p class="meta">Explore the app</p>
+          <h2 id="welcome-paths-title" tabindex="-1">See the tools in action</h2>
+        </div>
+        <div class="paths-intro">
+          <p>See how Rarebox works at home and on show day, with short tours you can watch when you’re ready.</p>
+          <router-link v-if="router.hasRoute('MarketIndexes')" class="details-link" :to="{ name: 'MarketIndexes' }">
+            Market Indexes <span aria-hidden="true">↗</span>
+          </router-link>
+        </div>
+      </header>
+      <div class="path-grid">
+        <article v-for="path in paths" :key="path.id" class="path-card" :class="'path-' + path.id">
+          <div class="path-visual">
+            <WelcomeFeatureDemo :kind="path.id" />
           </div>
-          <dialog ref="tourDialog" class="path-dialog" aria-labelledby="welcome-tour-title" aria-describedby="welcome-tour-note" @close="releaseTour" @click.self="tourDialog?.close()">
-            <div v-if="currentTour" class="path-dialog-body">
-              <header class="path-dialog-head">
-                <div>
-                  <p class="rail-kicker">Rarebox tool walkthrough</p>
-                  <h2 id="welcome-tour-title">{{ currentTour.title }}</h2>
-                </div>
-                <button type="button" class="btn btn-secondary" autofocus @click="tourDialog.close()">Close</button>
-              </header>
-              <p id="welcome-tour-note">{{ currentTour.description }} This original walkthrough uses an earlier layout; use the links here to open the current tools.</p>
-              <video v-if="!tourFailed" :src="tourSrc" controls playsinline preload="none" :aria-label="currentTour.title" @error="tourFailed = true" />
-              <p v-else class="path-video-status" role="status">This video couldn’t load. The illustrated preview and tool links are still available.</p>
+          <div class="path-content">
+            <p class="path-index"><span>{{ path.number }}</span> {{ path.name }}</p>
+            <h3>{{ path.title }}</h3>
+            <p class="path-description">{{ path.description }}</p>
+            <div class="path-actions">
+              <button v-if="path.id === 'booth'" type="button" class="path-go" @click="start('vendor')">{{ path.action }} <span aria-hidden="true">→</span></button>
+              <router-link v-else :to="path.to" class="path-go">{{ path.action }} <span aria-hidden="true">→</span></router-link>
+              <button type="button" class="path-tour" aria-haspopup="dialog" @click="openTour(path, $event)">
+                <svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16" fill="none"><circle cx="9" cy="9" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="m7.5 5.8 4.5 3.2-4.5 3.2V5.8Z" fill="currentColor"/></svg>
+                {{ path.tour.button }}
+              </button>
             </div>
-          </dialog>
-        </section>
-    <div class="trust-grid">
-    <section id="transfer"><h3>Bring your binder with you.</h3><p>Import a collection or paste a card list. Export a backup or transfer your shelves to another device.</p><div class="actions transfer-actions">
-        <router-link class="btn primary" to="/settings#import">Import collection</router-link>
-        <router-link class="btn quiet" to="/guide/shelves">Shelf guide</router-link>
+          </div>
+        </article>
       </div>
-      <a class="details-link" href="https://docs.rarebox.io/guide/backup-and-transfer">Backup and transfer ↗</a></section>
-    <section id="welcome-privacy"><h3 tabindex="-1">Your collection stays yours.</h3><p>Rarebox stores your shelves in your browser, without an account. Cached tools can work offline; fresh prices need a connection. Booth links share the data they carry.</p><a class="details-link" href="https://docs.rarebox.io/guide/overview">How Rarebox works ↗</a></section>
-    </div>
+      <dialog ref="tourDialog" class="path-dialog" aria-labelledby="welcome-tour-title" aria-describedby="welcome-tour-note" @close="releaseTour" @click.self="tourDialog?.close()">
+        <div v-if="currentTour" class="path-dialog-body">
+          <header class="path-dialog-head">
+            <div>
+              <p class="rail-kicker">Rarebox tool walkthrough</p>
+              <h2 id="welcome-tour-title">{{ currentTour.title }}</h2>
+            </div>
+            <button type="button" class="btn btn-secondary" autofocus @click="tourDialog.close()">Close</button>
+          </header>
+          <p id="welcome-tour-note">{{ currentTour.description }} This original walkthrough uses an earlier layout; use the links here to open the current tools.</p>
+          <video v-if="!tourFailed" :src="tourSrc" controls playsinline preload="none" :aria-label="currentTour.title" @error="tourFailed = true" />
+          <p v-else class="path-video-status" role="status">This video couldn’t load. The illustrated preview and tool links are still available.</p>
+        </div>
+      </dialog>
     </section>
+
+    <section class="migration-band" id="transfer" aria-labelledby="migration-title">
+      <div class="migration-intro">
+        <p class="meta">Switching to Rarebox?</p>
+        <h2 id="migration-title">Bring your collection to Rarebox</h2>
+        <p>Already track your cards somewhere else? Import a spreadsheet instead of starting over.</p>
+      </div>
+      <ul class="migration-options">
+        <li>
+          <div>
+            <h3>Import a spreadsheet</h3>
+            <p>Use a compatible XLSX or CSV portfolio export.</p>
+          </div>
+          <router-link class="btn primary" to="/settings#import">Open spreadsheet import</router-link>
+        </li>
+        <li>
+          <div>
+            <h3>Paste a card list</h3>
+            <p>Open a shelf in Binder and choose Import to add cards from a text list.</p>
+          </div>
+          <router-link class="details-link" to="/guide/shelves">Shelf guide <span aria-hidden="true">↗</span></router-link>
+        </li>
+        <li>
+          <div>
+            <h3>Already use Rarebox?</h3>
+            <p>Move your shelves with a Rarebox backup. Restoring replaces the collection on this device.</p>
+          </div>
+          <router-link class="details-link" to="/settings#backup">Backup and restore <span aria-hidden="true">↗</span></router-link>
+        </li>
+      </ul>
+    </section>
+
+    <section class="privacy-note" id="welcome-privacy" aria-labelledby="privacy-title">
+      <div>
+        <h3 id="privacy-title" tabindex="-1">Your collection stays yours.</h3>
+        <p>Rarebox stores your shelves in your browser, without an account. Cached tools can work offline; fresh prices need a connection. Booth links share the data they carry.</p>
+      </div>
+      <a class="details-link" href="https://docs.rarebox.io/guide/overview">How Rarebox works <span aria-hidden="true">↗</span></a>
+    </section>
+
     <section class="endcap" aria-labelledby="end-title"><div><p class="meta">Free and open source</p><h2 id="end-title">Make room for your next pull.</h2><p>Start with one card, or bring your whole collection.</p></div><div class="actions"><a href="#welcome-roles" @click.prevent="focusWelcomeSection('welcome-roles')" class="btn primary">Choose a workspace</a><a class="btn quiet" href="https://github.com/novaoc/rarebox">View source ↗</a></div></section>
   </div>
 </template>
@@ -305,19 +322,33 @@ onBeforeUnmount(() => {
 .show-callout p{font-size:14.4px;color:var(--muted);max-width:78ch}
 .show-callout h3{font-size:19.2px;letter-spacing:-.03em;margin-bottom:4px}
 .show-callout .tag{display:inline-block;margin-bottom:5.6px}
-.feature-zone{margin-top:clamp(54.4px,7vw,96px)}
-.feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.feature-panel{border-top:1px solid var(--stroke);padding:14.4px 0.8px 0}
-.feature-panel h3{font-size:19.2px;letter-spacing:-.03em}
-.feature-panel p{margin:5.12px 0 13.6px;color:var(--muted);font-size:14.72px;min-height:2.75em}
-details{border-block-start:1px solid var(--line);margin-top:4.48px;color:var(--muted);font-size:14.4px}
-summary{cursor:pointer;color:var(--ink);font-weight:740;padding:12px 3.2px;min-height:44px}
-details ul{padding:0 0 12.8px 20px;margin:2.08px 0 4px}details li{margin:6.08px 0}
-.details-link{display:inline-flex;align-items:center;min-height:44px;color:var(--rail);font-weight:720}
-.trust-grid{margin-top:44.8px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.trust-grid>section{border:1px solid var(--line);background:var(--paper);border-radius:10.24px;padding:18.4px 20.8px}
-.trust-grid h3{font-size:18.56px;letter-spacing:-.026em}
-.trust-grid p{color:var(--muted);margin:5.76px 0 6.4px;font-size:14.56px}
+.details-link { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; color: var(--rail); font-weight: 720; }
+.migration-band {
+  display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  align-items: start; gap: clamp(20px, 4vw, 58px);
+  margin-top: clamp(42px, 7vw, 92px); padding: clamp(16px, 3.3vw, 44px);
+  background: var(--field); border: 1px solid var(--line); border-radius: 15px;
+}
+.migration-intro h2 {
+  max-width: 17ch; margin-top: 7px; font-size: clamp(28px, 3.7vw, 53px);
+  letter-spacing: -.06em; line-height: 1.05;
+}
+.migration-intro > p:last-child { max-width: 36ch; color: var(--muted); margin-top: 12px; }
+.migration-options { list-style: none; padding: 0; margin: 0; min-width: 0; }
+.migration-options li {
+  display: flex; flex-wrap: wrap; gap: 3px 18px; justify-content: space-between; align-items: center;
+  padding-block: 11px; border-bottom: 1px solid var(--stroke);
+}
+.migration-options li:first-child { padding-top: 0; }
+.migration-options li:last-child { padding-bottom: 0; border-bottom: 0; }
+.migration-options li > div { flex: 1 1 188px; min-width: 0; }
+.migration-options h3, .privacy-note h3 { font-size: clamp(16px, 2vw, 20px); letter-spacing: -.025em; }
+.migration-options p, .privacy-note p { color: var(--muted); margin-top: 4px; font-size: 14px; }
+.privacy-note {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 20px;
+  margin-top: clamp(22px, 4vw, 44px); padding: 14px 0 0; border-top: 1px solid var(--line);
+}
+.privacy-note p { max-width: 76ch; }
 .endcap{margin-top:clamp(54.4px,7vw,96px);padding:clamp(20.8px,4vw,54.4px);background:var(--field);border:1px solid var(--line);border-radius:14.4px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:17.6px}
 .endcap p{color:var(--muted);margin-top:7.36px}
 .endcap .actions{margin-top:0}
@@ -326,7 +357,6 @@ details ul{padding:0 0 12.8px 20px;margin:2.08px 0 4px}details li{margin:6.08px 
 .art-stack { align-self: center; }
 .art-status { margin: 0; }
 .hero-visual .figure-meta > * { min-width: 0; overflow-wrap: anywhere; }
-.trust-grid .transfer-actions { margin-block: 10px 2px; }
 .endcap { margin-bottom: 32px; }
 .product-hunt-badge { display: inline-grid; grid-template-columns: 28px minmax(0, 1fr) 14px; gap: 8px; align-items: center; min-height: 44px; max-width: 100%; margin-top: 13px; padding: 5px 9px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; color: var(--text-primary); text-decoration: none; }
 .product-hunt-badge:hover { border-color: var(--rail); background: var(--bg-hover); }
@@ -334,10 +364,10 @@ details ul{padding:0 0 12.8px 20px;margin:2.08px 0 4px}details li{margin:6.08px 
 .hunt-text { color: var(--text-secondary); font-size: .7rem; font-weight: 720; line-height: 1.32; }
 .hunt-text strong { display: block; color: var(--text-primary); font-size: .86rem; line-height: 1.08; }
 .hunt-arrow { color: var(--rail); font-size: .95rem; text-align: end; }
-.paths { padding-block: clamp(23px, 5.5vw, 68px); }
+.paths { margin-top: clamp(42px, 7vw, 92px); }
 .paths-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 30px; margin-bottom: clamp(14px, 3vw, 25px); }
-.paths-heading h2 { font-size: clamp(1.65rem, 3.8vw, 2.5rem); letter-spacing: -.055em; line-height: 1.08; margin: 6px 0 0; }
-.paths-heading > p { max-width: 38ch; margin: 0; }
+.paths-heading h2 { font-size: clamp(32.48px, 4vw, 58.4px); letter-spacing: -.06em; line-height: 1.06; margin: 6px 0 0; }
+.paths-intro { max-width: 39ch; color: var(--muted); }
 .path-grid { display: grid; gap: clamp(12px, 2.2vw, 22px); grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 690px) { .path-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .path-card { --tour-ink: #407e75; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); background: var(--bg-card); border-radius: var(--radius-lg); overflow: hidden; }
@@ -366,8 +396,6 @@ details ul{padding:0 0 12.8px 20px;margin:2.08px 0 4px}details li{margin:6.08px 
 .path-dialog-body > p { margin: 10px 0; }
 .path-dialog-body video { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: contain; border-radius: 9px; background: #101a1b; }
 .path-video-status { padding: 11px; background: var(--bg-secondary); border-radius: 9px; }
-.paths { padding-block: clamp(30px, 5vw, 60px) 0; }
-.paths-heading h2 { font-size: clamp(25px, 3.8vw, 42px); }
 @media (max-width: 1000px) {
   .hero { gap: 29px; }
 .hero-visual { min-height: 365px; }
@@ -380,8 +408,7 @@ details ul{padding:0 0 12.8px 20px;margin:2.08px 0 4px}details li{margin:6.08px 
 .art-stack { height: clamp(170px, 53vw, 248px); margin: 14px 0 0; }
 .art-stack .sample-card { max-width: 156px; }
 .section-head { grid-template-columns: 1fr; gap: 9px; }
-.roles, .feature-grid, .show-callout, .trust-grid, .endcap { grid-template-columns: 1fr; }
-.feature-panel p { min-height: 0; }
+.roles, .show-callout, .migration-band, .endcap { grid-template-columns: minmax(0, 1fr); }
 .show-callout .btn { justify-self: start; }
 .games { gap: 7px 14px; }
 .games strong { flex-basis: 100%; }

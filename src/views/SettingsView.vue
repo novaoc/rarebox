@@ -151,7 +151,7 @@
     </div>
 
     <!-- Backup & Restore -->
-    <div class="settings-section card mb-4">
+    <div id="backup" class="settings-section card mb-4">
       <h3 class="settings-section-title">Backup & Restore</h3>
       <p class="settings-desc">Download your entire collection as a JSON file. Restore it anytime on any device.</p>
 
@@ -200,26 +200,37 @@
       </div>
     </div>
 
-    <!-- Collectr Import -->
-    <div id="import" class="settings-section card mb-4">
-      <h3 class="settings-section-title">Import from Collectr</h3>
-      <p class="settings-desc">Upload a Collectr export CSV to create shelves in Rarebox. Maps card types, variants, grades, and sealed products automatically.</p>
-
-      <div class="settings-item">
-        <div>
-          <div class="settings-item-label">Collectr Export File</div>
-          <div class="settings-item-sub">Export from Collectr → Portfolios → Export as CSV or Excel</div>
+    <!-- Spreadsheet imports are additive; JSON restore remains separate. -->
+    <section id="import" class="settings-section card mb-4" aria-labelledby="spreadsheet-heading">
+      <h3 id="spreadsheet-heading" class="settings-section-title">Import a collection</h3>
+      <p class="settings-desc">Use an Excel workbook (.xlsx or .xls) or a CSV portfolio export. Your file stays on this device.</p>
+      <p class="settings-desc">Making your own spreadsheet? Use at least <strong>Name</strong> and <strong>Game</strong>. Add <strong>Shelf</strong> for separate groups and <strong>Type</strong> for sealed or graded holdings.</p>
+      <div class="spreadsheet-actions">
+        <input ref="spreadsheetInput" type="file" accept=".xlsx,.xls,.csv" @change="previewSpreadsheet" hidden />
+        <button type="button" class="btn btn-primary btn-sm" :disabled="!!spreadsheetBusy" @click="spreadsheetInput?.click()">Choose a file</button>
+        <button type="button" class="btn btn-secondary btn-sm" @click="getSpreadsheetTemplate">Download template (.xlsx)</button>
+      </div>
+      <p v-if="spreadsheetBusy" role="status" class="settings-desc">{{ spreadsheetBusy }}</p>
+      <p v-if="spreadsheetError" role="alert" class="import-result error">{{ spreadsheetError }}</p>
+      <div v-if="spreadsheetReview" class="spreadsheet-preview">
+        <h4 class="settings-section-title">Review import</h4>
+        <p>{{ spreadsheetReview.kind === 'Rarebox workbook' ? 'Excel workbook' : spreadsheetReview.kind }}<template v-if="spreadsheetReview.source"> · {{ spreadsheetReview.source }} sheet</template> · {{ spreadsheetReview.count }} holdings</p>
+        <ul class="spreadsheet-shelves">
+          <li v-for="p in spreadsheetReview.portfolios" :key="p.id"><strong>{{ p.name }}</strong> · {{ p.items.length }} holdings</li>
+        </ul>
+        <p v-if="spreadsheetReview.skipped">{{ spreadsheetReview.skipped }} {{ spreadsheetReview.skipped === 1 ? 'row' : 'rows' }} will be skipped.</p>
+        <ul v-if="spreadsheetReview.issues.length" class="spreadsheet-shelves">
+          <li v-for="issue in spreadsheetReview.issues" :key="issue">{{ issue }}</li>
+        </ul>
+        <p>Creates new shelves. Your existing shelves won’t change.</p>
+        <div class="spreadsheet-actions">
+          <button type="button" class="btn btn-primary btn-sm" :disabled="!!spreadsheetBusy" @click="finishSpreadsheet">Import shelves</button>
+          <button type="button" class="btn btn-secondary btn-sm" :disabled="!!spreadsheetBusy" @click="spreadsheetReview = null">Cancel</button>
         </div>
-        <label class="btn btn-secondary btn-sm backup-import-btn">
-          ↑ Select File
-          <input type="file" accept=".csv,.xlsx,.xls" @change="handleCollectrImport" hidden />
-        </label>
       </div>
-
-      <div v-if="collectrError" class="settings-item" style="border-bottom:none">
-        <div class="import-result error">{{ collectrError }}</div>
-      </div>
-    </div>
+      <p v-if="spreadsheetResult" role="status" class="import-result success">{{ spreadsheetResult }}</p>
+      <router-link v-if="importedShelf" class="btn btn-secondary btn-sm" :to="{ name: 'Portfolio', params: { id: importedShelf } }">Open imported shelf</router-link>
+    </section>
 
     <!-- Price Alerts -->
     <div id="alerts" class="settings-section card mb-4">
@@ -324,59 +335,14 @@
 
   <LocalSyncModal v-if="showLocalSync" @close="showLocalSync = false" />
 
-  <!-- Collectr Import Overlay -->
-  <transition name="fade">
-    <div v-if="collectrImporting" class="import-overlay">
-      <div class="import-overlay-card">
-        <!-- Spinner -->
-        <div v-if="collectrPhase !== 'done'" class="import-spinner"></div>
-        <div v-else class="import-done-icon">✓</div>
-
-        <!-- Status text -->
-        <div class="import-status">{{ collectrImportStatus }}</div>
-
-        <!-- Progress bar (resolving phase) -->
-        <div v-if="collectrPhase === 'resolving' && collectrTotal > 0" class="import-progress-wrap">
-          <div class="import-progress-bar" :style="{ width: Math.round((collectrResolved / collectrTotal) * 100) + '%' }"></div>
-        </div>
-        <div v-if="collectrPhase === 'resolving' && collectrTotal > 0" class="import-progress-label">
-          {{ collectrResolved }} / {{ collectrTotal }}
-        </div>
-
-        <!-- Phase indicators -->
-        <div v-if="collectrPhase !== 'done'" class="import-phases">
-          <span :class="{ active: collectrPhase === 'parsing' || collectrPhase === 'importing' || collectrPhase === 'resolving' }">Parse</span>
-          <span class="import-phase-dot">·</span>
-          <span :class="{ active: collectrPhase === 'importing' || collectrPhase === 'resolving' }">Import</span>
-          <span class="import-phase-dot">·</span>
-          <span :class="{ active: collectrPhase === 'resolving' }">Resolve</span>
-        </div>
-
-        <!-- Done button -->
-        <button
-          v-if="collectrImportDone"
-          class="btn btn-primary btn-lg import-done-btn"
-          @click="goToDashboard"
-        >Go to Dashboard</button>
-
-        <!-- Error -->
-        <div v-if="collectrError" class="import-error">
-          {{ collectrError }}
-          <button class="btn btn-secondary btn-sm mt-2" @click="collectrImporting = false; collectrPhase = ''">Close</button>
-        </div>
-      </div>
-    </div>
-  </transition>
 </template>
 
 <script setup>
 import RbIcon from '../components/icons/RbIcon.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { usePortfolioStore } from '../stores/portfolio'
 import { exportPortfolioToExcel, exportAllPortfolios } from '../utils/excel'
 import { exportBackup, validateBackup, importBackup } from '../utils/backup'
-import { parseCollectrFile } from '../utils/collectrImport'
 import { getActiveAlerts, getTriggeredAlerts, removeAlert, clearTriggeredAlerts, clearAllAlerts } from '../utils/alerts'
 import LocalSyncModal from '../components/LocalSyncModal.vue'
 import { getCardCounts, clearCardCache, saveCardDatabaseReady, buildSearchIndex } from '../services/tcg/cardCache'
@@ -385,7 +351,6 @@ import { getThemePref, setThemePref } from '../utils/theme'
 import { saveTradeState } from '../db'
 import { refreshAll } from '../services/tcg/cardPreloader'
 const store = usePortfolioStore()
-const router = useRouter()
 
 const confirmReset = ref(false)
 const resetConfirmText = ref('')
@@ -554,13 +519,12 @@ function exportAll() {
 }
 
 const importResult = ref(null)
-const collectrImporting = ref(false)
-const collectrImportStatus = ref('')
-const collectrError = ref('')
-const collectrPhase = ref('')     // 'parsing' | 'importing' | 'resolving' | 'done'
-const collectrResolved = ref(0)
-const collectrTotal = ref(0)
-const collectrImportDone = ref(false)
+const spreadsheetInput = ref(null)
+const spreadsheetBusy = ref('')
+const spreadsheetReview = ref(null)
+const spreadsheetError = ref('')
+const spreadsheetResult = ref('')
+const importedShelf = ref(null)
 
 async function doExportBackup() {
   importResult.value = null
@@ -594,45 +558,49 @@ async function handleImport(e) {
   e.target.value = ''
 }
 
-async function handleCollectrImport(e) {
+async function previewSpreadsheet(e) {
   const file = e.target.files?.[0]
-  if (!file) return
-  collectrError.value = ''
-  collectrImporting.value = true
-  collectrImportDone.value = false
-  const ext = (file.name || '').split('.').pop()?.toLowerCase() || ''
-  try {
-    // Phase 1: Parse
-    collectrPhase.value = 'parsing'
-    collectrImportStatus.value = ext === 'csv' ? 'Reading CSV…' : 'Reading Excel…'
-    const portfolios = await parseCollectrFile(file)
-    if (portfolios.length === 0) throw new Error('No shelves found in file')
-    // Phase 2: Import into store
-    collectrPhase.value = 'importing'
-    const totalItems = portfolios.reduce((s, p) => s + p.items.length, 0)
-    collectrImportStatus.value = `Importing ${totalItems} items…`
-    await store.importAll(portfolios)
-    // Phase 3: Resolve card images + prices (blocks until done)
-    collectrPhase.value = 'resolving'
-    collectrImportStatus.value = 'Resolving cards…'
-    const resolved = await store.resolveImportedItems((done, total) => {
-      collectrResolved.value = done
-      collectrTotal.value = total
-    })
-    // Phase 4: Done
-    collectrPhase.value = 'done'
-    collectrImportStatus.value = `Done! Resolved ${resolved} cards.`
-    collectrImportDone.value = true
-  } catch (err) {
-    collectrError.value = err.message || 'Import failed'
-    collectrImporting.value = false
-    collectrPhase.value = ''
-  }
   e.target.value = ''
+  if (!file || spreadsheetBusy.value) return
+  spreadsheetReview.value = null
+  spreadsheetError.value = ''
+  spreadsheetResult.value = ''
+  importedShelf.value = null
+  spreadsheetBusy.value = 'Reading spreadsheet…'
+  try {
+    const { parseCollectionFile } = await import('../utils/collectionSpreadsheet.js')
+    spreadsheetReview.value = await parseCollectionFile(file)
+  } catch (err) {
+    spreadsheetError.value = err.message || 'Could not read the spreadsheet.'
+  } finally {
+    spreadsheetBusy.value = ''
+  }
 }
 
-function goToDashboard() {
-  window.location.href = '/'
+async function finishSpreadsheet() {
+  if (!spreadsheetReview.value || spreadsheetBusy.value) return
+  const { portfolios, count } = spreadsheetReview.value
+  spreadsheetBusy.value = 'Saving shelves on this device…'
+  spreadsheetError.value = ''
+  try {
+    await store.importAll(portfolios)
+    spreadsheetReview.value = null
+    importedShelf.value = portfolios[0].id
+    spreadsheetResult.value = `Imported ${count} holdings into ${portfolios.length} ${portfolios.length === 1 ? 'shelf' : 'shelves'}.`
+  } catch {
+    spreadsheetError.value = 'Couldn’t save the import. Your existing shelves have not changed. Try again when storage is available.'
+  } finally {
+    spreadsheetBusy.value = ''
+  }
+}
+
+async function getSpreadsheetTemplate() {
+  try {
+    const { downloadSpreadsheetTemplate } = await import('../utils/collectionSpreadsheet.js')
+    downloadSpreadsheetTemplate()
+  } catch {
+    spreadsheetError.value = 'Could not download the template.'
+  }
 }
 </script>
 
@@ -762,98 +730,9 @@ function goToDashboard() {
   .pc-key-input-row .input { min-width: 0; }
 }
 
-/* ── Import Overlay ─────────────────────────────────────────────────── */
-.import-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  background: rgba(20, 20, 20, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.import-overlay-card {
-  background: var(--bg-card);
-  border: var(--bw) solid var(--ink);
-  border-radius: var(--radius-lg, 16px);
-  padding: 48px 40px;
-  max-width: 420px;
-  width: 90vw;
-  text-align: center;
-  box-shadow: var(--shadow-lg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-.import-spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid var(--border-subtle);
-  border-top-color: var(--ink);
-  border-radius: 50%;
-  animation: import-spin 0.8s linear infinite;
-}
-@keyframes import-spin {
-  to { transform: rotate(360deg); }
-}
-.import-done-icon {
-  width: 48px;
-  height: 48px;
-  background: var(--success);
-  color: #fff;
-  border: var(--bw) solid var(--on-accent);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  font-weight: 700;
-}
-.import-status {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.import-progress-wrap {
-  width: 100%;
-  height: 10px;
-  background: var(--bg-primary);
-  border: 1.5px solid var(--ink);
-  border-radius: 5px;
-  overflow: hidden;
-}
-.import-progress-bar {
-  height: 100%;
-  background: var(--info);
-  transition: width 0.3s ease;
-}
-.import-progress-label {
-  font-size: 12px;
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-.import-phases {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-.import-phases span.active {
-  color: var(--text-primary);
-  font-weight: 800;
-}
-.import-phase-dot { opacity: 0.4; }
-.import-done-btn {
-  margin-top: 8px;
-  min-width: 180px;
-}
-.import-error {
-  color: var(--danger);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: center;
-}
-
+#import, #backup { scroll-margin-top: calc(var(--header-height) + env(safe-area-inset-top, 0px) + 12px); }
+.spreadsheet-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.spreadsheet-preview { display: grid; gap: 6px; border-top: 1px solid var(--border-subtle); padding-top: 12px; }
+.spreadsheet-preview p, .spreadsheet-shelves { color: var(--text-secondary); overflow-wrap: anywhere; }
+.spreadsheet-shelves { padding-left: 1.2em; list-style: disc; }
 </style>
