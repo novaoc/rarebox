@@ -111,7 +111,8 @@
               <small v-if="selectedCard.priceStamp && detailKind !== 'graded'">Guide · {{ String(selectedCard.priceStamp).slice(0, 10) }}</small>
             </div>
           </div>
-          <div v-if="detailKind === 'card'" class="panel-chart">
+          <p v-if="detailKind === 'card' && selectedQuoteUnverified" class="search-hint">No verified market history for this printing.</p>
+          <div v-else-if="detailKind === 'card'" class="panel-chart">
             <div class="section-title mb-3">Price History</div>
             <PriceChart :cardId="selectedCard.id" :cardRef="selectedHistoryRef"
               :priceVariant="selectedCard.priceVariant || null" :currentPrice="getPrice(selectedCard)" :height="280" />
@@ -201,6 +202,7 @@ import { searchHistoryRef, sealedSearchHistoryItem } from '../utils/searchHistor
 import { explicitlySealedSearch } from '../utils/sealedSearchQuery.js'
 import { parseSlabSearchQuery, pokemonSearchSelection } from '../utils/slabSearch.js'
 import { unifiedSearchEnabled } from '../services/searchRollout/rank.js'
+import { reviewedJpPromoAt } from '../services/tcg/jpReviewedPromos.js'
 import PriceChart from '../components/PriceChart.vue'
 import AddItemModal from '../components/AddItemModal.vue'
 
@@ -218,6 +220,8 @@ const pageSize = 30
 const totalPages = computed(() => Math.ceil(totalCount.value / pageSize))
 const selectedCard = ref(null)
 const selectedHistoryRef = computed(() => searchHistoryRef(selectedCard.value))
+const selectedQuoteUnverified = computed(() => selectedHistoryRef.value?.lang === 'ja' &&
+  !!reviewedJpPromoAt(selectedHistoryRef.value.setId, selectedHistoryRef.value.number))
 const selectedSealedHistoryItem = computed(() => sealedSearchHistoryItem(selectedCard.value))
 const sheetTouchY = ref(0) // grab-handle swipe-down start
 const showAddModal = ref(false)
@@ -515,10 +519,12 @@ async function selectCard(card) {
   if (card.jp || card._lang === 'ja') {
     const raw = await getJapaneseCatalogCard(card.id)
     if (selectedCard.value !== card || !raw) return
-    const price = getMarketPrice(raw, card.priceVariant || 'normal')
     // The archive carries its own actual finish keys. The legacy JP quote
     // map calls the numbered base SKU "normal" even when it is holographic.
-    selectedCard.value = { ...card, _raw: raw, price, priceVariant: card.priceVariant || 'normal', priceStamp: price == null ? null : raw._priceStamp }
+    // A reviewed, unpriced promo is not evidence for any market finish.
+    const priceVariant = raw._reviewedJpPromo ? null : card.priceVariant || 'normal'
+    const price = raw._reviewedJpPromo ? null : getMarketPrice(raw, priceVariant)
+    selectedCard.value = { ...card, _raw: raw, price, priceVariant, priceStamp: price == null ? null : raw._priceStamp }
     if (showAddModal.value && modalCard.value?.id === card.id) {
       modalCard.value = pokemonSearchSelection(selectedCard.value, searchHistoryRef(selectedCard.value))
     }

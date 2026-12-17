@@ -495,10 +495,10 @@ const MEMO_MAX = 40
 
 export async function smartSearch(q, options = {}) {
   const { pageSize = 24, providers = null, sealedOnly = null, signal } = options
-  if ((sealedOnly ?? explicitlySealedSearch(q)) || typeof Worker !== 'function') return legacySearch(q, options)
+  if (sealedOnly ?? explicitlySealedSearch(q)) return legacySearch(q, options)
   const engine = await import('../services/searchRollout/identity.js').catch(() => null)
   const scope = engine?.scopedCatalog(q, providers)
-  if (!scope) return legacySearch(q, options)
+  if (!scope || (typeof Worker !== 'function' && !scope.jpPromo)) return legacySearch(q, options)
   // Give a warm local lookup first chance; on cold connections start the
   // existing source path in parallel rather than adding two serial waits.
   let fallback
@@ -506,7 +506,7 @@ export async function smartSearch(q, options = {}) {
   // For a known Riftbound set, fetching the single local identity index is
   // cheaper than letting an all-set network search compete with the same
   // cold download. Only use that live fallback if the local lookup misses.
-  const timer = scope.game === 'riftbound' ? null
+  const timer = scope.game === 'riftbound' || scope.jpPromo ? null
     : setTimeout(() => { if (!signal?.aborted) start().catch(() => {}) }, 350)
   let exact
   try {

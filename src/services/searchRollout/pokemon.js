@@ -2,6 +2,7 @@
 // registry. Engine records contain identity/search terms only. The result
 // sidecar keeps the native app IDs and reuses the existing quote readers.
 import { enPriceKey, normEnNumber } from '../tcg/enPrices.js'
+import { reviewedJpPromoAt } from '../tcg/jpReviewedPromos.js'
 
 const DATA = 'https://raw.githubusercontent.com/novaoc/rarebox-data/main/catalog'
 const OPTIONAL_METADATA_MS = 700
@@ -114,6 +115,8 @@ export function adaptPokemonCatalog({
     const [sid, number, name, , pid] = row
     const sku = positiveSku(pid)
     if (!sku) continue
+    const promo = reviewedJpPromoAt(sid, number)
+    if (promo && (sku !== promo.sku || name !== promo.name)) continue
     pushRow(seeds, 'jp', sid, number, name, sid + '-' + number, sku)
   }
 
@@ -148,7 +151,8 @@ export function adaptPokemonCatalog({
     // Set-name aliases belong to set metadata. In particular MEW is also
     // a real card name, so never consume it unconditionally as a set code.
     const setAliases = [metadata?.nameJa, ...(extraSetNames[key] || [])].filter(Boolean)
-    const { variantKeys, printingAliases } = identityBlocked ? { variantKeys: [], printingAliases: [] }
+    const unverifiedQuote = lang === 'ja' && reviewedJpPromoAt(setId, number)
+    const { variantKeys, printingAliases } = identityBlocked || unverifiedQuote ? { variantKeys: [], printingAliases: [] }
       : printingFields(row, setNumberKey(setId, number), enPriceAsset?.variants, jpPriceAsset?.variants)
     records.push({
       id, game: 'pokemon', type: 'card', lang, name, setId, set: label, number,

@@ -123,6 +123,16 @@ class Publication(unittest.TestCase):
         self.assertIn("build_riftbound_printings did not refresh", p.stdout)
         self.assertEqual(self.read("public/riftbound-printings.json"), "last good")
 
+    def test_optional_jp_index_refresh_rolls_back_partial_asset_and_publishes_other_feeds(self):
+        p = self.refresh(FAIL="jp_index")
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertIn("build_jp_index did not refresh", p.stdout)
+        self.assertEqual(self.read("public/jp-index.json"), "last good")
+        self.assertEqual(self.read("public/jp-prices.json"), "first pass")
+        self.assertEqual(self.read("public/ygo-prices.json"), "first pass")
+        self.assertEqual(self.read("public/name-index.json"), "first pass")
+        self.assertEqual(self.read("public/sealed-index/fixture.json"), "first pass")
+
     def test_required_failure_leaves_main_unchanged(self):
         p = self.refresh(FAIL="op_prices")
         self.assertNotEqual(p.returncode, 0, p.stdout)

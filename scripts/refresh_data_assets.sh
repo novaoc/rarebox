@@ -67,7 +67,7 @@ for attempt in 1 2 3; do
     en_failed=1
   fi
   build_optional build_en_extras public/en-extras.json
-  build build_jp_index
+  build_optional build_jp_index public/jp-index.json
   build build_op_prices
   # JP One Piece remains paused. It must not be replaced by a stale guide.
   build build_ygo_prices
