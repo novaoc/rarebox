@@ -132,7 +132,7 @@ export function guidePriceUpdate(result, now = new Date().toISOString()) {
     pcProductId: result.product_id || null,
     pcGuidePath: result.product_path || null,
     currentValue: result.price,
-    lastPriceUpdate: now,
+    lastPriceUpdate: result.observedAt || now,
   }
 }
 

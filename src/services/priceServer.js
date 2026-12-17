@@ -149,7 +149,9 @@ async function fetchFullGradePrices(guide) {
   const data = await res.json()
   const prices = data?.prices && typeof data.prices === 'object' ? data.prices : null
   if (!prices) throw new Error('no_graded_data')
-  const value = { prices, product_url: data.product_url || '' }
+  const responseDate = Date.parse(res.headers.get('date') || '')
+  const observedAt = new Date(Number.isFinite(responseDate) ? Math.min(responseDate, Date.now()) : Date.now()).toISOString()
+  const value = { prices, product_url: data.product_url || '', observedAt }
   if (_gradeCache.size >= 200) _gradeCache.delete(_gradeCache.keys().next().value)
   _gradeCache.set(key, { data: value, expires: Date.now() + CACHE_TTL })
   return value
@@ -198,7 +200,8 @@ function verifiedSlabQuote(slab, ref, data) {
   const price = priceForGrade(null, grade, data.prices)
   if (price == null) throw new Error('no_graded_data')
   return { price, grade, grade_label: gradeLabel(grade), product_id: ref.id || '',
-    product_path: canonical.path, product_url: data.product_url, product_name: slab.name || slab.cardData?.name }
+    product_path: canonical.path, product_url: data.product_url, product_name: slab.name || slab.cardData?.name,
+    observedAt: data.observedAt }
 }
 
 export async function lookupSlabGuide(slab, input, { automatic = false } = {}) {

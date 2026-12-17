@@ -90,51 +90,10 @@
         <div v-if="refreshStatus" class="refresh-status-banner text-muted">{{ refreshStatus }}</div>
       </div>
 
-      <!-- Stats -->
-      <div class="stats-row">
-        <div class="stat-tile" :class="{ 'shimmer-active': refreshing }">
-          <div class="label">{{ stats.unpricedSealed ? 'Known Value' : 'Total Value' }}</div>
-          <div class="value" :class="{ 'shimmer': refreshing }">
-            <template v-if="!refreshing"><span class="sticker sticker-green total-value-sticker">{{ allSealedUnpriced ? '—' : '$' + stats.totalValue.toFixed(2) }}</span></template>
-            <template v-else>&nbsp;</template>
-          </div>
-          <div class="sub">{{ stats.itemCount }} items<span v-if="stats.unpricedSealed"> · {{ stats.unpricedSealed }} sealed unpriced</span></div>
-        </div>
-        <div class="stat-tile" :class="{ 'shimmer-active': refreshing }">
-          <div class="label">Cost Basis</div>
-          <div class="value" :class="{ 'shimmer': refreshing }">
-            <template v-if="!refreshing">${{ stats.totalCost.toFixed(2) }}</template>
-            <template v-else>&nbsp;</template>
-          </div>
-        </div>
-        <div class="stat-tile" :class="{ 'shimmer-active': refreshing }">
-          <div class="label">Total Gain/Loss</div>
-          <div class="value" :class="[stats.gain >= 0 ? 'text-success' : 'text-danger', { 'shimmer': refreshing }]">
-            <template v-if="!refreshing">{{ allSealedUnpriced ? '—' : (stats.gain >= 0 ? '+' : '−') + '$' + Math.abs(stats.gain).toFixed(2) }}</template>
-            <template v-else>&nbsp;</template>
-          </div>
-          <div class="sub" :class="[stats.gainPct >= 0 ? 'text-success' : 'text-danger', { 'shimmer': refreshing }]">
-            <template v-if="!refreshing && !allSealedUnpriced">{{ stats.gainPct >= 0 ? '+' : '' }}{{ stats.gainPct.toFixed(1) }}%</template>
-            <template v-else>&nbsp;</template>
-          </div>
-        </div>
-        <div class="stat-tile hide-mobile" v-if="stats.topGainer">
-          <div class="label">Top Gainer</div>
-          <div class="value" style="font-size:16px">{{ stats.topGainer.item.cardData?.name || stats.topGainer.item.name }}</div>
-          <div class="sub text-success">+{{ stats.topGainer.gain.toFixed(1) }}%</div>
-        </div>
-      </div>
-
-      <!-- Portfolio chart -->
-      <div class="card mb-4 hide-mobile">
-        <div class="section-header">
-          <div>
-            <div class="section-title">Shelf Value</div>
-            <div class="section-subtitle">Historical value over time</div>
-          </div>
-        </div>
-        <PortfolioChart :portfolios="[portfolio]" :height="280" :label="portfolio.name" />
-      </div>
+      <section class="card mb-4 shelf-value-card" aria-label="Shelf value and purchase comparison">
+        <ShelfValueSummary :items="portfolio.items" />
+        <PortfolioChart :portfolios="[portfolio]" :height="300" />
+      </section>
 
       <!-- Master set suggestion — appears when a set crosses 80% owned -->
       <div v-if="msSuggestion" class="ms-suggest">
@@ -265,14 +224,14 @@
                 </td>
                 <td><span class="badge" :class="typeBadgeClass(item.type)">{{ item.type }}</span></td>
                 <td class="font-mono">{{ item.quantity || 1 }}</td>
-                <td class="font-mono">${{ ((item.purchasePrice || 0) * (item.quantity || 1)).toFixed(2) }}</td>
+                <td class="font-mono">{{ money(paidTotal(item)) }}</td>
                 <td class="font-mono"><span class="text-accent">{{ displayRowValue(item) }}</span></td>
                 <td>
-                  <div v-if="!missingItemValue(item)" class="gain-cell">
+                  <div v-if="getGain(item) != null" class="gain-cell">
                     <span :class="getGain(item) >= 0 ? 'text-success' : 'text-danger'">
-                      {{ getGain(item) >= 0 ? '+' : '' }}${{ Math.abs(getGain(item)).toFixed(2) }}
+                      {{ signedMoney(getGain(item)) }}
                     </span>
-                    <span class="gain-pct text-muted">({{ getGainPct(item) >= 0 ? '+' : '' }}{{ getGainPct(item).toFixed(1) }}%)</span>
+                    <span v-if="getGainPct(item) != null" class="gain-pct text-muted">({{ signedPct(getGainPct(item)) }})</span>
                   </div>
                   <span v-else class="text-muted">—</span>
                 </td>
@@ -306,8 +265,8 @@
                 <div class="mobile-item-stats mt-1">
                   <span class="text-accent font-bold">{{ displayRowValue(item) }}</span>
                   <span class="text-muted">· {{ item.quantity || 1 }} qty</span>
-                  <span v-if="!missingItemValue(item)" :class="getGain(item) >= 0 ? 'gain-pos' : 'gain-neg'" class="mobile-item-gain">
-                    {{ getGainPct(item) >= 0 ? '+' : '' }}{{ getGainPct(item).toFixed(1) }}%
+                  <span v-if="getGain(item) != null" :class="getGain(item) >= 0 ? 'gain-pos' : 'gain-neg'" class="mobile-item-gain">
+                    {{ getGainPct(item) != null ? signedPct(getGainPct(item)) : signedMoney(getGain(item)) }}
                   </span>
                 </div>
               </div>
@@ -400,12 +359,24 @@
                   <button type="button" class="stepper-btn" aria-label="Increase quantity" @click="bumpQuantity(1)">+</button>
                 </div>
               </div>
-              <div class="info-row"><span class="info-label">Paid (each)</span><span>${{ (selectedItem.purchasePrice || 0).toFixed(2) }}</span></div>
+              <div class="info-row"><span class="info-label">Paid (each)</span>
+                <span v-if="paidUnit(selectedItem) != null">{{ money(paidUnit(selectedItem)) }}</span>
+                <button v-else type="button" class="btn btn-ghost btn-sm" @click="editItem(selectedItem)">Add purchase price</button>
+              </div>
+              <div v-if="getGain(selectedItem) != null" class="info-row">
+                <span class="info-label">Up or down (estimated)</span>
+                <span :class="getGain(selectedItem) < 0 ? 'text-danger' : 'text-success'">
+                  {{ signedMoney(getGain(selectedItem)) }}<template v-if="getGainPct(selectedItem) != null"> ({{ signedPct(getGainPct(selectedItem)) }})</template>
+                </span>
+              </div>
               <div v-if="selectedItem.type === 'graded'" class="info-row">
                 <span class="info-label">{{ guideIsStored(selectedItem) ? 'PriceCharting guide' : 'Manual value' }}</span>
                 <span class="text-accent font-bold">{{ missingSlabValue(selectedItem) ? 'Not available' : '$' + selectedItem.currentValue.toFixed(2) }}</span>
               </div>
-              <div v-else class="info-row"><span class="info-label">Current Value</span><span class="text-accent font-bold">{{ missingItemValue(selectedItem) ? 'Not priced' : '$' + getCurrentValue(selectedItem).toFixed(2) }}</span></div>
+              <div v-else class="info-row"><span class="info-label">Estimated value (each)</span><span class="text-accent font-bold">{{ missingItemValue(selectedItem) ? 'Not priced' : money(getCurrentValue(selectedItem)) }}</span></div>
+              <div v-if="selectedItem.type !== 'graded' && exactCurrentObservation(selectedItem)" class="info-row">
+                <span class="info-label">Quote date</span><span>{{ formatQuoteDate(exactCurrentObservation(selectedItem).x) }}</span>
+              </div>
               <div class="info-row"><span class="info-label">Purchased</span><span>{{ selectedItem.purchaseDate || '—' }}</span></div>
             </div>
 
@@ -425,7 +396,7 @@
 
             <div v-if="selectedItem.type === 'graded'" class="mt-4">
               <p v-if="guideIsStored(selectedItem) && !missingSlabValue(selectedItem)" class="text-muted">
-                {{ slabRefreshFailures.has(selectedItem.id) || store.isPriceStale(selectedItem) ? 'Last known guide' : 'Guide checked' }} · {{ formatDate(selectedItem.lastPriceUpdate) }}
+                {{ slabRefreshFailures.has(selectedItem.id) || store.isPriceStale(selectedItem) ? 'Last known guide' : 'Guide checked' }} · {{ formatQuoteDate(selectedItem.lastPriceUpdate) }}
               </p>
               <SlabGuidePicker :slab="selectedItem" :linked="guideIsStored(selectedItem)" @apply="applySlabGuide" />
             </div>
@@ -524,8 +495,8 @@
           <div class="modal-body">
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">Purchase Price ($)</label>
-                <input v-model.number="editForm.purchasePrice" class="input" type="number" step="0.01" />
+                <label for="edit-item-purchase-price" class="form-label">Purchase Price ($, optional)</label>
+                <input id="edit-item-purchase-price" v-model.number="editForm.purchasePrice" class="input" type="number" min="0" step="0.01" placeholder="Leave blank if unknown" />
               </div>
               <div class="form-group">
                 <label class="form-label">Quantity</label>
@@ -561,7 +532,8 @@
           </div>
           <div class="modal-footer">
             <button class="btn btn-secondary" @click="editingItem = null">Cancel</button>
-            <button class="btn btn-primary" @click="saveEditItem">Save Changes</button>
+            <p v-if="itemEditError" class="text-danger" role="alert">{{ itemEditError }}</p>
+            <button class="btn btn-primary" :disabled="savingItemEdit" @click="saveEditItem">{{ savingItemEdit ? 'Saving…' : 'Save Changes' }}</button>
           </div>
         </div>
       </div>
@@ -627,6 +599,9 @@ import { checkAlerts, notifyTriggered } from '../utils/alerts'
 import { refreshUpdates } from '../utils/refreshHeal'
 import PriceChart from '../components/PriceChart.vue'
 import PortfolioChart from '../components/PortfolioChart.vue'
+import ShelfValueSummary from '../components/ShelfValueSummary.vue'
+import { estimatedUnit, exactCurrentObservation, lotGain as getGain, lotGainPct as getGainPct, lotQuantity, money,
+  observedAtSource, paidTotal, paidUnit, signedMoney, signedPct } from '../utils/shelfValuation.js'
 import AddItemModal from '../components/AddItemModal.vue'
 import BulkImportModal from '../components/BulkImportModal.vue'
 import MasterSetStack from '../components/MasterSetStack.vue'
@@ -764,7 +739,7 @@ const msGroups = computed(() => {
     g.items.push(item)
     // Unique-card tally: cardId when stored, name|number for older items
     g.ids.add(item.cardId || `${(item.cardData?.name || '').toLowerCase()}|${item.cardData?.number || ''}`)
-    g.value += getCurrentValue(item) * (item.quantity || 1)
+    g.value += (getCurrentValue(item) ?? 0) * lotQuantity(item)
     g.count += item.quantity || 1
   }
   for (const g of groups.values()) {
@@ -995,8 +970,6 @@ import { buildShelfLink } from '../utils/shelfLink'
 
 // portfolio/stats resolve from instance-captured id (see setup block above)
 const portfolio = computed(() => store.portfolios.find(p => p.id === instanceShelfId))
-const stats = computed(() => store.getPortfolioStats(instanceShelfId) || { totalValue: 0, totalCost: 0, gain: 0, gainPct: 0, itemCount: 0 })
-const allSealedUnpriced = computed(() => stats.value.itemCount > 0 && stats.value.unpricedSealed === stats.value.itemCount)
 
 const activeFilter = ref('all')
 const itemSearch = ref('')
@@ -1174,6 +1147,7 @@ function applyPCPrice() {
   store.updateItem(portfolio.value.id, item.id, {
     currentValue: price,
     lastPriceUpdate: pcResult.value.priceStamp || new Date().toISOString(),
+    marketObservation: item.tcgplayerId ? observedAtSource(item, price, pcResult.value.priceStamp) : null,
     ...(item.tcgplayerId || !pcResult.value.product_url ? {} : { pcUrl: pcResult.value.product_url }),
   })
   syncSelected()
@@ -1235,7 +1209,7 @@ function filterCount(type) {
   return portfolio.value.items.filter(i => i.type === type).length
 }
 
-function getItemName(item) { return item.type === 'sealed' ? item.name : (item.cardData?.name || '—') }
+function getItemName(item) { return (item.type === 'sealed' ? item.name : item.cardData?.name || item.name) || '—' }
 
 const GAME_LABELS = { magic: 'Magic', yugioh: 'Yu-Gi-Oh!', 'one-piece': 'One Piece', lorcana: 'Lorcana', riftbound: 'Riftbound' }
 function getItemSub(item) {
@@ -1246,18 +1220,16 @@ function getItemSub(item) {
 }
 
 function finiteMoney(v) { return typeof v === 'number' && Number.isFinite(v) ? v : null }
-function getCurrentValue(item) {
-  if (item.type === 'card') {
-    return finiteMoney(item.currentMarketPrice) ?? finiteMoney(item.purchasePrice) ?? 0
-  }
-  return finiteMoney(item.currentValue) ?? finiteMoney(item.purchasePrice) ?? 0
-}
-function missingSlabValue(item) { return item?.type === 'graded' && finiteMoney(item.currentValue) == null }
-function missingItemValue(item) { return missingSlabValue(item) || (item?.type === 'sealed' && finiteMoney(item.currentValue) == null) }
-function displayRowValue(item) { return missingItemValue(item) ? 'Not priced' : '$' + (getCurrentValue(item) * (item.quantity || 1)).toFixed(2) }
-function getGain(item) { return (getCurrentValue(item) - (item.purchasePrice || 0)) * (item.quantity || 1) }
-function getGainPct(item) { return item.purchasePrice ? ((getCurrentValue(item) - item.purchasePrice) / item.purchasePrice) * 100 : 0 }
+const getCurrentValue = estimatedUnit
+function missingSlabValue(item) { return item?.type === 'graded' && getCurrentValue(item) == null }
+function missingItemValue(item) { return getCurrentValue(item) == null }
+function displayRowValue(item) { return missingItemValue(item) ? 'Not priced' : money(getCurrentValue(item) * lotQuantity(item)) }
 function typeBadgeClass(type) { return { card: 'badge-info', graded: 'badge-accent', sealed: 'badge-success' }[type] || 'badge-info' }
+function formatQuoteDate(iso) {
+  const date = new Date(iso)
+  return iso && Number.isFinite(date.getTime())
+    ? date.toLocaleDateString(undefined, { timeZone: 'UTC', dateStyle: 'medium' }) + ' (UTC)' : 'Date unavailable'
+}
 function formatDate(iso) { return iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '' }
 
 function startEditName() { editName.value = portfolio.value.name; editingName.value = true; nextTick(() => nameInputRef.value?.focus()) }
@@ -1311,32 +1283,51 @@ function setItemGrade(g) {
 // The edit form carries only the editable fields — writing the whole item
 // snapshot back would clobber anything a background price refresh updated
 // while the modal was open (currentMarketPrice, lastPriceUpdate…).
+const itemEditError = ref('')
+const savingItemEdit = ref(false)
 function editItem(item) {
   editingItem.value = item
+  itemEditError.value = ''
   editForm.value = {
-    purchasePrice: item.purchasePrice,
+    purchasePrice: paidUnit(item),
     quantity: item.quantity,
     currentValue: item.currentValue,
     purchaseDate: item.purchaseDate,
     notes: item.notes || '',
   }
 }
-function saveEditItem() {
+async function saveEditItem() {
   const f = editForm.value
+  const purchase = finiteMoney(f.purchasePrice)
+  if (savingItemEdit.value || !editingItem.value || (f.purchasePrice != null && f.purchasePrice !== '' && (purchase == null || purchase < 0))) return
   const updates = {
-    purchasePrice: finiteMoney(f.purchasePrice) ?? 0,
+    purchasePrice: purchase,
+    purchasePriceRecorded: purchase != null,
     quantity: Math.max(1, Math.floor(Number(f.quantity) || 1)),
     purchaseDate: f.purchaseDate,
     notes: f.notes,
   }
   const current = portfolio.value.items.find(i => i.id === editingItem.value.id)
-  if (current?.type === 'sealed') updates.currentValue = finiteMoney(f.currentValue)
-  if (current?.type === 'graded' && f.currentValue !== editingItem.value.currentValue) {
+  if (!current) return
+  if (current.type === 'sealed' && f.currentValue !== editingItem.value.currentValue) {
+    Object.assign(updates, { currentValue: finiteMoney(f.currentValue), marketObservation: null })
+  }
+  if (current.type === 'graded' && f.currentValue !== editingItem.value.currentValue) {
     Object.assign(updates, manualSlabValue(finiteMoney(f.currentValue)))
   }
-  store.updateItem(portfolio.value.id, editingItem.value.id, updates)
+  const shelfId = portfolio.value.id
+  store.updateItem(shelfId, current.id, updates)
   syncSelected()
-  editingItem.value = null
+  savingItemEdit.value = true
+  itemEditError.value = ''
+  try {
+    if (!await store.persistNow()) throw new Error('purchase_price_not_saved')
+    editingItem.value = null
+  } catch {
+    itemEditError.value = 'Could not save this change on this device. Try again.'
+  } finally {
+    savingItemEdit.value = false
+  }
 }
 function saveCurrentValue() {
   if (!selectedItem.value) return
@@ -1346,7 +1337,7 @@ function saveCurrentValue() {
     return saveSlabGuideFields(selectedItem.value, manualSlabValue(v))
   }
   if (v == null || v < 0) return
-  store.updateItem(portfolio.value.id, selectedItem.value.id, { currentValue: v })
+  store.updateItem(portfolio.value.id, selectedItem.value.id, { currentValue: v, marketObservation: null })
   syncSelected()
 }
 function onBulkImported(count) { refreshStatus.value = `Imported ${count} cards`; setTimeout(() => { refreshStatus.value = '' }, 3000) }
@@ -1450,7 +1441,8 @@ async function refreshPrices() {
           const result = await sealedInventoryQuote(item)
           if (portfolio.value?.items.find(i => i.id === item.id) !== item) return
           if (finiteMoney(result?.price) == null) return
-          const updates = { currentValue: result.price, lastPriceUpdate: result.priceStamp || new Date().toISOString() }
+          const updates = { currentValue: result.price, lastPriceUpdate: result.priceStamp || new Date().toISOString(),
+            marketObservation: observedAtSource(item, result.price, result.priceStamp) }
           if (result.image) updates.imageUrl = result.image
           store.updateItem(shelfId, item.id, updates)
           updated++
@@ -1489,7 +1481,8 @@ async function refreshPrices() {
         try {
           const quote = await sealedInventoryQuote(item)
           if (finiteMoney(quote?.price) != null && portfolio.value?.items.find(i => i.id === item.id) === item) {
-            store.updateItem(shelfId, item.id, { currentValue: quote.price, lastPriceUpdate: quote.priceStamp || new Date().toISOString() })
+            store.updateItem(shelfId, item.id, { currentValue: quote.price, lastPriceUpdate: quote.priceStamp || new Date().toISOString(),
+              marketObservation: observedAtSource(item, quote.price, quote.priceStamp) })
             updated++
           }
         } catch {}

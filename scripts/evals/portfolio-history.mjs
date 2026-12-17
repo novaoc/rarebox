@@ -37,3 +37,51 @@ assert.deepEqual(observedWindow([records[1]], '7d', stale), [records[1]], 'One o
 assert.deepEqual(observedWindow([records.at(-1)], '3y', stale), [], 'Reject future-only values')
 assert.deepEqual(observedWindow([], '3y', stale), [])
 console.log('✓ Printing identity, quantities, exact zero, missing/conflicting quotes and observed-date windows')
+
+// A mixed shelf with one slab observation and two historic raw holdings uses
+// a single stable raw basket, not a last point with a larger membership.
+const { comparableHistory, mergeObservedPrices } = await import('../../src/utils/portfolioHistory.js')
+const sourceA = [point('2025-01-01', 1), point('2026-01-01', 3), point('2026-01-03', 0)]
+const sourceB = [point('2025-01-01', 11), point('2026-01-01', 12), point('2026-01-03', 13)]
+const pricedSlab = [point('2026-01-03', 2025)]
+const cohort = comparableHistory([
+  { quantity: 2, series: sourceA }, { quantity: 3, series: sourceB }, { quantity: 1, series: pricedSlab },
+], stale)
+assert.equal(cohort.covered, 2)
+assert.equal(cohort.total, 3)
+assert.deepEqual(cohort.points.map(p => p.y), [35, 42, 39])
+assert.deepEqual(observedWindow(cohort.points, 'all', stale), cohort.points)
+assert.deepEqual(comparableHistory([{ quantity: 1, series: pricedSlab }], stale).points, pricedSlab)
+assert.deepEqual(mergeObservedPrices(sourceA, [point('2026-01-01', 4), point('2026-01-03', 0)]),
+  [point('2025-01-01', 1), point('2026-01-03', 0)], 'same-day inconsistency omitted; actual zero retained')
+
+const { compareShelfCosts, paidUnit, exactCurrentObservation, observedAtSource, matchesSavedObservation, lotGain, lotGainPct } =
+  await import('../../src/utils/shelfValuation.js')
+const grade = { type: 'graded', game: 'pokemon', _lang: 'en', cardId: 'swsh8-271',
+  pcGuidePath: '/game/pokemon-fusion-strike/gengar-vmax-271', grade: '10', gradingCompany: 'PSA',
+  lastPriceUpdate: '2026-01-03T18:00:00Z', currentValue: 2025, slabPriceMode: 'guide',
+  purchasePrice: 0, quantity: 1 }
+const known = { type: 'card', cardId: 'swsh8-1', currentMarketPrice: 60, purchasePrice: 50, quantity: 2 }
+const unpriced = { type: 'sealed', tcgplayerId: '33', currentValue: null, purchasePrice: 40, quantity: 1 }
+const gifted = { type: 'sealed', tcgplayerId: '304', currentValue: 20, purchasePrice: 0, purchasePriceRecorded: true }
+const devalued = { type: 'card', cardId: 'a1-32', currentMarketPrice: 0, purchasePrice: 50, quantity: 1 }
+assert.equal(paidUnit(grade), null, 'legacy blank-vs-zero must not be inferred')
+assert.equal(lotGain(grade), null, '$2,025 alone is not a gain')
+assert.equal(lotGain(gifted), 20)
+assert.equal(lotGainPct(gifted), null, 'real zero cost has dollar change but no percent')
+assert.equal(lotGain(devalued), -50, 'true $0 market is priced')
+assert.deepEqual(compareShelfCosts([grade, known, unpriced, gifted]), {
+  count: 4, priced: 3, costed: 3, comparable: 2, estimated: 2165, compareEstimated: 140,
+  paid: 100, gain: 40, gainPct: 40
+})
+assert.equal(compareShelfCosts([{ ...grade, purchasePrice: null }]).gain, null)
+const guide = exactCurrentObservation(grade)
+assert.equal(guide.y, 2025)
+assert.equal(matchesSavedObservation({ ...grade, grade: '9' }, guide), false, 'do not join another grade')
+assert.equal(exactCurrentObservation({ ...grade, slabPriceMode: 'manual' }), null)
+assert.equal(exactCurrentObservation({ ...gifted }), null, 'undated shelf estimates are not observations')
+const sealedQuote = observedAtSource(gifted, 20, '2026-01-03')
+assert.equal(exactCurrentObservation({ ...gifted, marketObservation: sealedQuote }).y, 20)
+assert.equal(exactCurrentObservation({ ...gifted, _lang: 'ja', marketObservation: sealedQuote }), null)
+assert.equal(exactCurrentObservation({ ...gifted, currentValue: 23, marketObservation: sealedQuote }), null)
+console.log('PASS single observed cohort, exact dates, separate known-cost estimate, legacy blank and intentional $0')

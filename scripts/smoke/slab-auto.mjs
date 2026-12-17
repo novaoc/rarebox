@@ -116,9 +116,9 @@ try {
   await readWriteShelf({ ...legacy, id: 'manual-blank', grade: '4', slabPriceMode: 'manual' })
   await page.goto(base + '/portfolio/' + store.id)
   await page.waitForSelector('.mobile-item-card', { visible: true })
-  await page.waitForFunction(() => [...document.querySelectorAll('.mobile-item-card')].some(r => r.innerText.includes('$2025.00')))
+  await page.waitForFunction(() => [...document.querySelectorAll('.mobile-item-card')].some(r => r.innerText.includes('$2,025.00')))
   const legacyRow = await page.waitForFunction(() => [...document.querySelectorAll('.mobile-item-card')]
-    .find(row => row.innerText.includes('$2025.00')))
+    .find(row => row.innerText.includes('$2,025.00')))
   await legacyRow.asElement().click()
   await page.waitForSelector('.item-detail-panel .slab-guide-picker', { visible: true })
   assert.match(await page.$eval('.item-detail-panel .guide-help', e => e.innerText), /Tracking this PriceCharting printing/)

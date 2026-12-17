@@ -42,8 +42,15 @@ try {
     localStorage.setItem('rarebox_workspace_v1', JSON.stringify({ role: 'collector' }))
   })
   const detail = async () => {
-    await page.waitForSelector('.mobile-item-card', { visible: true })
-    await page.click('.mobile-item-card')
+    const row = await page.waitForSelector('.mobile-item-card', { visible: true })
+    // The tall chart can leave a visible row partially behind the fixed
+    // mobile navigation. Scroll like a person and make a real, unobstructed tap.
+    await row.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.waitForFunction(el => {
+      const r = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    }, {}, row)
+    await row.click()
     await page.waitForSelector('.item-detail-panel', { visible: true })
   }
   const fill = (selector, value) => page.locator(selector).fill(value)

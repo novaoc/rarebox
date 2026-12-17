@@ -28,23 +28,15 @@
 
       <!-- ── Hero: what's it worth (all shelves, or the picked one) ── -->
       <div v-if="heroItems" class="card hero-card mb-4">
-        <div class="hero-label">{{ selectedShelf ? selectedShelf.name : 'Total shelf value' }}</div>
-        <div class="hero-value-row">
-          <span class="hero-value">${{ heroValue.toFixed(2) }}</span>
-          <!-- Home's single rotation: only when ALL shelves cross their previous peak -->
+        <div v-if="selectedShelf" class="hero-label">{{ selectedShelf.name }}</div>
+        <ShelfValueSummary :items="visibleItems" />
+        <div v-if="todayDelta != null || (isAllTimeHigh && !selectedShelfId)" class="hero-sub">
+          <span v-if="todayDelta != null" class="badge hero-delta" :class="todayDelta >= 0 ? 'badge-success' : 'badge-danger'">
+            {{ signedMoney(todayDelta) }} today
+          </span>
           <span v-if="isAllTimeHigh && !selectedShelfId" class="sticker sticker-green hero-ath">All-time high</span>
         </div>
-        <div class="hero-sub">
-          <span v-if="todayDelta != null" class="badge hero-delta" :class="todayDelta >= 0 ? 'badge-success' : 'badge-danger'">
-            {{ todayDelta >= 0 ? '+' : '−' }}${{ Math.abs(todayDelta).toFixed(2) }} today
-          </span>
-          <span class="hero-cost">
-            Cost basis ${{ heroCost.toFixed(2) }} ·
-            <span :class="heroGain >= 0 ? 'text-success' : 'text-danger'">{{ heroGain >= 0 ? '+' : '' }}${{ Math.abs(heroGain).toFixed(2) }} ({{ heroGainPct.toFixed(1) }}%)</span>
-            · {{ heroItems }} {{ heroItems === 1 ? "holding" : "holdings" }}
-          </span>
-        </div>
-        <PortfolioChart :key="selectedShelfId || 'all'" :portfolios="visiblePortfolios" :height="310" :summary="false" :label="selectedShelf ? selectedShelf.name : 'All Shelves'" />
+        <PortfolioChart :key="selectedShelfId || 'all'" :portfolios="visiblePortfolios" :height="310" />
       </div>
 
       <div v-else class="start-shelf card">
@@ -237,16 +229,16 @@
             <div class="portfolio-card-stats">
               <div class="p-stat">
                 <span class="p-stat-label">Value</span>
-                <span class="p-stat-val text-accent">${{ getPortfolioValue(portfolio).toFixed(2) }}</span>
+                <span class="p-stat-val text-accent">{{ money(getPortfolioValue(portfolio)) }}</span>
               </div>
               <div class="p-stat">
                 <span class="p-stat-label">Items</span>
                 <span class="p-stat-val">{{ portfolio.items.length }}</span>
               </div>
               <div class="p-stat">
-                <span class="p-stat-label">Gain</span>
-                <span class="p-stat-val" :class="getPortfolioGain(portfolio) >= 0 ? 'text-success' : 'text-danger'">
-                  {{ getPortfolioGain(portfolio) >= 0 ? '+' : '' }}{{ getPortfolioGainPct(portfolio).toFixed(1) }}%
+                <span class="p-stat-label">Compared with paid</span>
+                <span class="p-stat-val" :class="getPortfolioGain(portfolio) == null ? '' : getPortfolioGain(portfolio) >= 0 ? 'text-success' : 'text-danger'">
+                  {{ getPortfolioGainPct(portfolio) == null ? signedMoney(getPortfolioGain(portfolio)) : signedPct(getPortfolioGainPct(portfolio)) }}
                 </span>
               </div>
             </div>
@@ -274,11 +266,14 @@ import { computed, ref, watch } from 'vue'
 import WorkspaceWelcome from '../components/WorkspaceWelcome.vue'
 import { useWorkspace } from '../composables/useWorkspace'
 import { usePortfolioStore } from '../stores/portfolio'
-import { getCard, getMarketPrice, getRefreshMarketPrice, getSets } from '../services/pokemonApi'
+import { getCard, getRefreshMarketPrice, getSets } from '../services/pokemonApi'
 import { createRawCardRefresh } from '../services/rawCardQuotes'
 import { checkAlerts, notifyTriggered } from '../utils/alerts'
 import { refreshUpdates } from '../utils/refreshHeal'
 import PortfolioChart from '../components/PortfolioChart.vue'
+import ShelfValueSummary from '../components/ShelfValueSummary.vue'
+import { compareShelfCosts, exactCurrentObservation, finiteMoney, lotQuantity, matchesSavedObservation,
+  money, signedMoney, signedPct } from '../utils/shelfValuation.js'
 import { huntRoute, binderRows, msItemKey, missingFromList } from '../utils/binderProgress'
 import { fetchSetCards } from '../utils/masterSets'
 import { loadWantlist, isoCards } from '../utils/wantlist'
@@ -300,20 +295,9 @@ const visiblePortfolios = computed(() =>
 const selectedShelf = computed(() =>
   store.portfolios.find(p => p.id === selectedShelfId.value) || null)
 
-// Hero figures follow the chip selection: one shelf's numbers when picked,
-// every shelf's when not
-const heroValue = computed(() => visiblePortfolios.value.reduce((s, p) => s + getPortfolioValue(p), 0))
-const heroCost = computed(() => visiblePortfolios.value.reduce((s, p) => s + getPortfolioCost(p), 0))
-const heroGain = computed(() => heroValue.value - heroCost.value)
-const heroGainPct = computed(() => heroCost.value > 0 ? (heroGain.value / heroCost.value) * 100 : 0)
-const heroItems = computed(() => visiblePortfolios.value.reduce((s, p) => s + p.items.length, 0))
-
-// Per-unit display value, matching getPortfolioValue's rules
-function itemUnitValue(item) {
-  return item.type === 'card'
-    ? (finiteMoney(item.currentMarketPrice) ?? finiteMoney(item.purchasePrice) ?? 0)
-    : (finiteMoney(item.currentValue) ?? finiteMoney(item.purchasePrice) ?? 0)
-}
+// Hero figures follow the chip selection: one shelf's holdings when picked.
+const visibleItems = computed(() => visiblePortfolios.value.flatMap(p => p.items))
+const heroItems = computed(() => visibleItems.value.length)
 
 // The most recent snapshot strictly before today, per shelf — the baseline
 // for "what moved today". Snapshots store per-unit values keyed by item id.
@@ -326,19 +310,27 @@ function prevSnapshot(portfolioId) {
   return null
 }
 
-// Today's price movement: Σ (current − previous) × qty over items that
-// existed at the previous snapshot. Adds/removals don't count as "movement".
+// Same exact printing and actual dates only; don't compare older purchase
+// fallbacks, another grade, or a reused cached quote as "today".
+const utcDay = ts => Math.floor(ts / 86400000)
+function dailyMovement(item, snapshot) {
+  const before = snapshot?.marketQuotes?.[item.id]
+  const now = exactCurrentObservation(item)
+  const today = utcDay(Date.now())
+  if (!matchesSavedObservation(item, before) || !now || utcDay(now.x) !== today || utcDay(before.x) !== today - 1) return null
+  return { before: before.y, now: now.y, delta: now.y - before.y }
+}
+
 const todayDelta = computed(() => {
   let delta = 0
   let matched = false
   for (const p of visiblePortfolios.value) {
     const prev = prevSnapshot(p.id)
-    if (!prev) continue
     for (const item of p.items) {
-      const before = prev.values[item.id]
-      if (typeof before !== 'number') continue
+      const change = dailyMovement(item, prev)
+      if (!change) continue
       matched = true
-      delta += (itemUnitValue(item) - before) * (item.quantity || 1)
+      delta += change.delta * lotQuantity(item)
     }
   }
   return matched ? delta : null
@@ -348,7 +340,7 @@ const todayDelta = computed(() => {
 // peak — scarcity is what makes it land. Peak persists across sessions.
 const ATH_KEY = 'rarebox_ath_peak'
 const isAllTimeHigh = ref(false)
-watch(() => store.totalPortfolioValue, (total) => {
+watch(() => compareShelfCosts(store.portfolios.flatMap(p => p.items)).estimated, (total) => {
   if (!total || total <= 0) return
   let peak = 0
   try { peak = Number(localStorage.getItem(ATH_KEY) || 0) } catch { /* private mode */ }
@@ -365,10 +357,9 @@ const movers = computed(() => {
     const prev = prevSnapshot(p.id)
     if (!prev) continue
     for (const item of p.items) {
-      const before = prev.values[item.id]
-      if (typeof before !== 'number' || before <= 0) continue
-      const now = itemUnitValue(item)
-      const delta = now - before
+      const change = dailyMovement(item, prev)
+      if (!change || change.before <= 0) continue
+      const { before, now, delta } = change
       const pct = (delta / before) * 100
       if (Math.abs(pct) < 2) continue
       out.push({
@@ -479,35 +470,9 @@ async function loadLatestReleases() {
 const isNewUser = computed(() => !chosen.value &&
   store.portfolios.every(p => p.items.length === 0 && !Object.keys(p.masterSets || {}).length))
 
-/** Finite shelf display value; $0 is valid (never collapse with ||). */
-function finiteMoney(v) {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
-}
-
-function getPortfolioValue(portfolio) {
-  return portfolio.items.reduce((s, item) => {
-    const qty = item.quantity || 1
-    // Explicit $0 market/current must not fall back to purchase; unknown may.
-    const val = item.type === 'card'
-      ? (finiteMoney(item.currentMarketPrice) ?? finiteMoney(item.purchasePrice) ?? 0)
-      : (finiteMoney(item.currentValue) ?? finiteMoney(item.purchasePrice) ?? 0)
-    return s + val * qty
-  }, 0)
-}
-
-function getPortfolioCost(portfolio) {
-  return portfolio.items.reduce((s, item) => s + (item.purchasePrice || 0) * (item.quantity || 1), 0)
-}
-
-function getPortfolioGain(portfolio) {
-  return getPortfolioValue(portfolio) - getPortfolioCost(portfolio)
-}
-
-function getPortfolioGainPct(portfolio) {
-  const cost = getPortfolioCost(portfolio)
-  if (cost === 0) return 0
-  return (getPortfolioGain(portfolio) / cost) * 100
-}
+const getPortfolioValue = portfolio => compareShelfCosts(portfolio.items).estimated
+const getPortfolioGain = portfolio => compareShelfCosts(portfolio.items).gain
+const getPortfolioGainPct = portfolio => compareShelfCosts(portfolio.items).gainPct
 
 // Silently refresh prices for all card items on mount (background, no blocking).
 // Module-level guard: rapid Home↔elsewhere navigation must not stack several
@@ -576,10 +541,9 @@ async function refreshAllPrices() {
   for (const item of jpCards) {
     if (!store.isPriceStale(item) && !faceless(item)) continue
     try {
-      const card = await getCard(item.cardId, item._lang)
-      const result = getMarketPrice(card, item.priceVariant)
-      const price = result?.price ?? result
-      const updates = refreshUpdates(item, card, price)
+      const card = await getCard(item.cardId, 'ja')
+      if (card?._lang !== 'ja') continue
+      const updates = refreshUpdates(item, card, getRefreshMarketPrice(card, item.priceVariant))
       if (updates) store.updateItem(item.portfolioId, item.id, updates)
     } catch (e) {
       console.warn(`Failed to refresh JP card ${item.cardId}:`, e.message)

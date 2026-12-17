@@ -194,8 +194,8 @@
         <!-- Shared fields -->
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Purchase Price ($)</label>
-            <input v-model.number="form.purchasePrice" class="input" type="number" min="0" step="0.01" placeholder="0.00" />
+            <label for="add-item-purchase-price" class="form-label">Purchase Price ($, optional)</label>
+            <input id="add-item-purchase-price" v-model.number="form.purchasePrice" class="input" type="number" min="0" step="0.01" placeholder="Leave blank if unknown" />
           </div>
           <div class="form-group">
             <label class="form-label">Quantity</label>
@@ -247,6 +247,7 @@ import { searchSealed } from '../services/sealedIndex'
 import { SUPPORTED_GAMES, searchProducts } from '../services/priceFeedService'
 import { guidePriceUpdate, manualSlabValue, slabIdentityKey } from '../utils/gradedGuide.js'
 import { connectAutomaticSlabGuide } from '../utils/autoSlabTracking.js'
+import { finiteMoney, observedAtSource } from '../utils/shelfValuation.js'
 import { resolveNonPokemonSubmitType } from '../utils/addItemSubmitType'
 
 const props = defineProps({
@@ -519,7 +520,8 @@ async function submit() {
   let item = {
     type: itemType.value,
     quantity: form.value.quantity || 1,
-    purchasePrice: form.value.purchasePrice || 0,
+    purchasePrice: finiteMoney(form.value.purchasePrice),
+    purchasePriceRecorded: finiteMoney(form.value.purchasePrice) != null,
     purchaseDate: form.value.purchaseDate,
     notes: form.value.notes,
     ...(itemType.value === 'graded' && {
@@ -648,6 +650,17 @@ async function submit() {
       sealedType: 'sealed',
       currentValue: num(form.value.currentValue),
     }
+  }
+
+  if (item.type === 'sealed' && picked?.price === item.currentValue) {
+    item.marketObservation = observedAtSource(item, item.currentValue, picked.priceStamp)
+  }
+  if (item.type === 'card') {
+    const card = cardNorm.value
+    const stamp = card?._lang === 'ja' || card?._exactEnPrices ? card._priceStamp
+      : props.tcgCard?.price != null && form.value.currentValue === props.tcgCard.price
+        ? props.tcgCard.priceStamp : null
+    item.marketObservation = observedAtSource(item, item.currentMarketPrice, stamp)
   }
 
   if (item.type === 'graded' && appliedGuide.value) Object.assign(item, guidePriceUpdate(appliedGuide.value))

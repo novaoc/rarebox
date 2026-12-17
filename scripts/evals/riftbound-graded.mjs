@@ -795,16 +795,13 @@ runEval('portfolio refresh never routes graded non-Pokémon through raw getTcgPr
 
   // Dashboard shelf cards + Excel export: same finite/nullish $0 semantics
   const dash = read('src/views/DashboardView.vue')
-  assert(/function finiteMoney|Number\.isFinite/.test(dash),
-    'DashboardView getPortfolioValue must use finite/nullish semantics')
-  assert(/finiteMoney\(item\.currentMarketPrice\)\s*\?\?\s*finiteMoney\(item\.purchasePrice\)/.test(dash),
-    'DashboardView must preserve explicit card $0 (no || purchase fallback)')
-  assert(/finiteMoney\(item\.currentValue\)\s*\?\?\s*finiteMoney\(item\.purchasePrice\)/.test(dash),
-    'DashboardView must preserve explicit graded/sealed $0')
-  assert(!/item\.currentMarketPrice \|\| item\.purchasePrice \|\| 0/.test(dash),
-    'DashboardView must not collapse card $0 with || purchasePrice')
+  const valuation = read('src/utils/shelfValuation.js')
+  assert(/compareShelfCosts/.test(dash) && /Number\.isFinite/.test(valuation),
+    'Dashboard comparison must use the shared finite market helper')
+  assert(/finiteMoney\(item\?\.type === 'card' \? item\.currentMarketPrice : item\?\.currentValue\)/.test(valuation),
+    'card/slab/sealed $0 remains a quote; missing estimates never use purchase cost')
   assert(!/item\.currentValue \|\| item\.purchasePrice \|\| 0/.test(dash),
-    'DashboardView must not collapse graded $0 with || purchasePrice')
+    'DashboardView must not collapse graded/sealed $0 into cost')
 
   const excel = read('src/utils/excel.js')
   assert(/function finiteMoney|Number\.isFinite/.test(excel),

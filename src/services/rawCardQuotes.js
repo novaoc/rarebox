@@ -2,6 +2,7 @@
 // product-name search nor a legacy display map identifies an exact Market.
 import { opVariantSlug, ygoSlug } from './tcg/providers.js'
 import { resolveCard } from './tcg/multiSearch.js'
+import { observedAtSource } from '../utils/shelfValuation.js'
 import { detectRiftboundVariant, normalizeCollectorNumber } from '../utils/riftboundVariant.js'
 
 const DATA = 'https://raw.githubusercontent.com/novaoc/rarebox-data/main'
@@ -13,7 +14,9 @@ function update(item, price, observed) {
   if (!Number.isFinite(price) || price < 0 || !Number.isFinite(observed)) return null
   const age = Date.now() - observed
   if (age < 0 || age > MAX_AGE || observed < Date.parse(item.lastPriceUpdate)) return null
-  return { currentMarketPrice: price, lastPriceUpdate: new Date(observed).toISOString() }
+  const stamp = new Date(observed).toISOString()
+  return { currentMarketPrice: price, lastPriceUpdate: stamp,
+    marketObservation: observedAtSource(item, price, stamp) }
 }
 
 function finishPrice(prices, selected) {
