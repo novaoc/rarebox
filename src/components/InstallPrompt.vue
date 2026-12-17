@@ -261,4 +261,10 @@ onUnmounted(() => {
     right: 12px;
   }
 }
+
+@media (max-width: 355px) {
+  .install-prompt { flex-direction: column; align-items: stretch; gap: 8px; }
+  .install-text { min-width: 0; overflow-wrap: anywhere; }
+  .install-actions { flex-wrap: wrap; justify-content: flex-end; }
+}
 </style>
