@@ -11,6 +11,9 @@ import {
   pickRiftboundPcCandidate,
 } from '../utils/riftboundVariant.js'
 
+import { matchGradedGuide, parseGradedGuideRef, trackedSlabRef } from '../utils/gradedGuide.js'
+import { pcGradeForItem, riftboundGradedFetchGuard } from '../utils/gradedPriceQuery.js'
+
 const PC_BASE = 'https://www.pricecharting.com'
 
 // In-memory cache — 1 hour TTL, max 200 entries
@@ -96,7 +99,7 @@ async function searchPC(query) {
  * Parse "$1,234.56" or number → float, or null if missing/invalid.
  */
 function parsePrice(val) {
-  if (typeof val === 'number') return val >= 0 ? val : null
+  if (typeof val === 'number') return Number.isFinite(val) && val >= 0 ? val : null
   if (!val) return null
   const num = parseFloat(String(val).replace(/[$,]/g, '').trim())
   return Number.isFinite(num) && num >= 0 ? num : null
@@ -124,14 +127,17 @@ function gradeLabel(key) {
   return m ? `Grade ${m[1]}${m[2] ? `.${m[2]}` : ''}` : String(key)
 }
 
-async function fetchFullGradePrices(productId) {
-  const id = String(productId || '')
-  if (!/^\d{1,20}$/.test(id)) throw new Error('no_graded_data')
-  const hit = _gradeCache.get(id)
+async function fetchFullGradePrices(guide) {
+  const id = String(guide?.id || '')
+  const path = guide?.path || ''
+  if (!/^\d{1,20}$/.test(id) && !path) throw new Error('no_graded_data')
+  const query = new URLSearchParams(id ? { id } : { path })
+  const key = String(query)
+  const hit = _gradeCache.get(key)
   if (hit && Date.now() < hit.expires) return hit.data
   let res
   try {
-    res = await fetch(`/api/pricecharting_grades?id=${encodeURIComponent(id)}`, {
+    res = await fetch(`/api/pricecharting_grades?${query}`, {
       signal: AbortSignal.timeout(FULL_GRADE_TIMEOUT),
     })
   } catch (e) {
@@ -143,7 +149,8 @@ async function fetchFullGradePrices(productId) {
   const prices = data?.prices && typeof data.prices === 'object' ? data.prices : null
   if (!prices) throw new Error('no_graded_data')
   const value = { prices, product_url: data.product_url || '' }
-  _gradeCache.set(id, { data: value, expires: Date.now() + CACHE_TTL })
+  if (_gradeCache.size >= 200) _gradeCache.delete(_gradeCache.keys().next().value)
+  _gradeCache.set(key, { data: value, expires: Date.now() + CACHE_TTL })
   return value
 }
 
@@ -175,9 +182,54 @@ export async function searchGradedProducts(query, { limit = 12 } = {}) {
 // A previously selected product must not drift to a more popular printing.
 export async function gradedQuote(productId, grade) {
   if (!grade || grade === 'ungraded') return null
-  const data = await fetchFullGradePrices(productId)
+  const data = await fetchFullGradePrices({ id: productId })
   const price = priceForGrade(null, grade, data.prices)
   return price == null ? null : { price, grade, grade_label: gradeLabel(grade), product_id: String(productId) }
+}
+
+function verifiedSlabQuote(slab, ref, data) {
+  const canonical = parseGradedGuideRef(data.product_url)
+  if (!canonical?.path || (ref.path && ref.path !== canonical.path)
+    || !matchGradedGuide(slab, data.product_url, { confirmedProduct: Boolean(slab.pcProductId) })) {
+    throw new Error('wrong_printing')
+  }
+  const grade = pcGradeForItem(slab)
+  const price = priceForGrade(null, grade, data.prices)
+  if (price == null) throw new Error('no_graded_data')
+  return { price, grade, grade_label: gradeLabel(grade), product_id: ref.id || '',
+    product_path: canonical.path, product_url: data.product_url, product_name: slab.name || slab.cardData?.name }
+}
+
+export async function lookupSlabGuide(slab, input) {
+  const source = String(input || '').trim()
+  if (!source) throw new Error('empty_query')
+  if (!riftboundGradedFetchGuard(slab, '').ok) throw new Error('missing_number')
+  const ref = parseGradedGuideRef(source)
+  if (ref) return verifiedSlabQuote(slab, ref, await fetchFullGradePrices(ref))
+  if (source.includes('://') || /^[\d]+$/.test(source)) throw new Error('invalid_product')
+  // From the search results, validate candidate names and sets before making
+  // any quote request. CHALLENGE/OFFLINE means no suggestion, never a proxy.
+  let products
+  try { products = await searchPC(source) } catch { throw new Error('search_unavailable') }
+  const matches = new Map()
+  for (const product of products) {
+    const id = String(product.id || '')
+    if (!/^\d{1,20}$/.test(id)) continue
+    const slug = value => String(value || '').toLowerCase().normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.&!'+()-]+/g, '-').replace(/^-+|-+$/g, '')
+    const candidate = `${PC_BASE}/game/${slug(product.consoleName)}/${slug(product.productName)}`
+    if (matchGradedGuide(slab, candidate)) matches.set(id, product)
+  }
+  if (!matches.size) throw new Error('no_results')
+  if (matches.size !== 1) throw new Error('ambiguous_printing')
+  const exact = { id: matches.keys().next().value }
+  return verifiedSlabQuote(slab, exact, await fetchFullGradePrices(exact))
+}
+
+export async function refreshSlabGuide(slab) {
+  const ref = trackedSlabRef(slab)
+  if (!ref) return null
+  return verifiedSlabQuote(slab, ref, await fetchFullGradePrices(ref))
 }
 
 export async function fetchPrice(query, grade = 'ungraded') {
@@ -242,7 +294,7 @@ export async function fetchPrice(query, grade = 'ungraded') {
   }
 
   let fullGradeData = null
-  if (isGraded) fullGradeData = await fetchFullGradePrices(product.id)
+  if (isGraded) fullGradeData = await fetchFullGradePrices({ id: product.id })
   const price = priceForGrade(product, grade, fullGradeData?.prices)
   // $0 is a valid market price — only null means missing graded/raw data.
   // Graded requests must never fall through to raw price1 (priceForGrade

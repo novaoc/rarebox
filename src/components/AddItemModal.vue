@@ -1,9 +1,9 @@
 <template>
-  <div class="modal-overlay" @click.self="$emit('close')">
-    <div class="modal">
+  <div class="modal-overlay" @click.self="!saving && $emit('close')">
+    <div ref="addDialog" class="modal" role="dialog" aria-modal="true" :aria-labelledby="modalTitle" tabindex="-1" @keydown="handleDialogKeys">
       <div class="modal-header">
-        <h3>Add to Shelf</h3>
-        <button class="btn btn-ghost btn-icon" @click="$emit('close')">✕</button>
+        <h3 :id="modalTitle">Add to Shelf</h3>
+        <button class="btn btn-ghost btn-icon" :disabled="saving" aria-label="Close Add to Shelf" @click="$emit('close')">✕</button>
       </div>
 
       <div class="modal-body">
@@ -76,13 +76,13 @@
           <div class="form-group">
             <label class="form-label">Grading Company</label>
             <div class="keycap-row">
-              <button v-for="c in gradeCompanies" :key="c" type="button" class="keycap keycap-sm" :class="{ selected: form.gradingCompany === c }" @click="setGradeCompany(c)">{{ c }}</button>
+              <button v-for="c in gradeCompanies" :key="c" type="button" class="keycap keycap-sm" :class="{ selected: form.gradingCompany === c }" :aria-pressed="form.gradingCompany === c" @click="setGradeCompany(c)">{{ c }}</button>
             </div>
           </div>
           <div class="form-group">
             <label class="form-label">Grade</label>
             <div class="keycap-row">
-              <button v-for="g in gradeOptions" :key="g" type="button" class="keycap keycap-sm" :class="{ selected: String(form.grade) === g }" @click="form.grade = g">{{ g }}</button>
+              <button v-for="g in gradeOptions" :key="g" type="button" class="keycap keycap-sm" :class="{ selected: String(form.grade) === g }" :aria-pressed="String(form.grade) === g" @click="form.grade = g">{{ g }}</button>
             </div>
           </div>
         </div>
@@ -92,44 +92,14 @@
           <input v-model.trim="form.certNumber" maxlength="64" class="input" autocomplete="off" placeholder="One slab per certificate" />
         </label>
 
-        <!-- Grade-aware PriceCharting fetch (all graded slabs). Never uses
-             raw/TCGplayer prices as a graded value — missing graded data stays
-             manual. -->
-        <div v-if="itemType === 'graded' && usesGradedPcFetch" class="pc-fetch-section mt-1 mb-4">
-          <div class="pc-fetch-label">Fetch Graded Market Price</div>
-          <div class="flex gap-2 pc-fetch-row">
-            <input
-              v-model="gradingPcQuery"
-              class="input"
-              placeholder="Search query…"
-              @keyup.enter="searchGradingPC"
-              aria-label="Graded price search query"
-            />
-            <button
-              class="btn btn-secondary pc-fetch-btn"
-              :disabled="gradingPcSearching || !gradingPcQuery.trim() || !!riftboundGradedBlockReason"
-              @click="searchGradingPC"
-            >
-              <span v-if="gradingPcSearching" class="spinner spinner-sm"></span>
-              <span v-else>Fetch</span>
-            </button>
-          </div>
-          <div v-if="gradingPcError" class="text-danger mt-1" style="font-size:12px" role="status">{{ gradingPcError }}</div>
-          <div v-else-if="riftboundGradedBlockReason" class="text-muted mt-1" style="font-size:12px" role="status">{{ riftboundGradedBlockReason }}</div>
-          <div v-if="gradingPcResult" class="pc-result-box mt-2">
-            <div class="pc-result-price-main">${{ gradingPcResult.price.toFixed(2) }}</div>
-            <div class="pc-result-meta">{{ gradingPcResult.product_name }} · {{ gradingPcResult.grade_label || gradingPcResult.grade }}</div>
-            <button class="btn btn-primary pc-apply-btn mt-2" @click="applyGradingPCPrice">Apply Price</button>
-          </div>
-          <p v-if="isRiftbound" class="text-muted mt-2" style="font-size:11px;line-height:1.4">
-            Graded prices come from PriceCharting only. If no graded listing matches this exact card (including Signature / variant text and collector #), enter the value manually — raw market is never used.
-          </p>
-        </div>
-
-        <div v-if="itemType === 'graded' && usesGradedPcFetch" class="form-group">
-          <label class="form-label">Current Market Value ($)</label>
-          <input v-model.number="form.currentValue" class="input" type="number" min="0" step="0.01" placeholder="Manual if no graded data" aria-label="Current graded market value" />
-        </div>
+        <template v-if="itemType === 'graded'">
+          <SlabGuidePicker :slab="gradedSlab" :linked="Boolean(appliedGuide)" @apply="applyGradingPCPrice" />
+          <label class="form-group mt-2">
+            <span class="form-label">{{ appliedGuide ? 'Tracked guide ($)' : 'Manual value ($, optional)' }}</span>
+            <input :value="form.currentValue ?? ''" @input="setManualGradeValue" class="input" type="number"
+              min="0" step="0.01" placeholder="Leave blank if unknown" aria-label="Current graded market value" />
+          </label>
+        </template>
 
         <!-- Card variant selector -->
         <div v-if="itemType === 'card' && variants.length > 0" class="form-group mt-2">
@@ -253,9 +223,10 @@
       </div>
 
       <div class="modal-footer">
-        <button class="btn btn-secondary" @click="$emit('close')">Cancel</button>
-        <button class="btn btn-primary" :disabled="!canSubmit" @click="submit">
-          Add to Shelf
+        <p v-if="saveError" role="alert" class="text-danger">{{ saveError }}</p>
+        <button class="btn btn-secondary" :disabled="saving" @click="$emit('close')">Cancel</button>
+        <button class="btn btn-primary" :disabled="saving || !canSubmit" @click="submit">
+          {{ saving ? 'Saving…' : 'Add to Shelf' }}
         </button>
       </div>
     </div>
@@ -264,19 +235,14 @@
 
 <script setup>
 import RbIcon from './icons/RbIcon.vue'
-import { ref, computed, watch, onMounted } from 'vue'
+import SlabGuidePicker from './SlabGuidePicker.vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick, useId } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
 import { browseMarketPrice } from '../services/tcg/providers'
 import { getAllVariants, getMarketPrice, getRefreshMarketPrice } from '../services/pokemonApi'
-import { searchSealed, fetchPrice } from '../services/priceServer'
+import { searchSealed } from '../services/priceServer'
 import { SUPPORTED_GAMES, searchProducts } from '../services/priceFeedService'
-import {
-  buildGradedPcQuery,
-  pcGradeForItem,
-  isFiniteGradedPrice,
-  riftboundGradedFetchGuard,
-  RIFTBOUND_GRADED_NO_NUMBER_MSG,
-} from '../utils/gradedPriceQuery'
+import { guidePriceUpdate, slabIdentityKey } from '../utils/gradedGuide.js'
 import { resolveNonPokemonSubmitType } from '../utils/addItemSubmitType'
 
 const props = defineProps({
@@ -290,6 +256,26 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'added'])
 const store = usePortfolioStore()
+const addDialog = ref(null)
+const modalTitle = useId()
+let returnFocus = null
+
+function handleDialogKeys(event) {
+  if (event.key === 'Escape' && !saving.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    emit('close')
+  }
+  if (event.key !== 'Tab' || !addDialog.value) return
+  const targets = [...addDialog.value.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
+    .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length > 0)
+  if (!targets.length) { event.preventDefault(); return }
+  const index = targets.indexOf(document.activeElement)
+  if (event.shiftKey ? index <= 0 : index < 0 || index === targets.length - 1) {
+    event.preventDefault()
+    targets[event.shiftKey ? targets.length - 1 : 0].focus()
+  }
+}
 
 const itemType = ref(props.tcgCard?.sealed ? 'sealed' : props.defaultType || 'card')
 const types = [
@@ -306,7 +292,6 @@ const games = SUPPORTED_GAMES
 const isPokemon = computed(() => game.value === 'pokemon')
 const isRiftbound = computed(() => game.value === 'riftbound')
 // Every graded slab uses grade-aware PriceCharting — never raw/TCGplayer.
-const usesGradedPcFetch = computed(() => itemType.value === 'graded')
 // All TCGs get card / graded / sealed — including Riftbound graded slabs.
 const visibleTypes = computed(() => types)
 // Whether the currently-selected non-Pokémon product is a sealed product.
@@ -344,10 +329,9 @@ function setGradeCompany(c) {
 }
 
 // Graded PriceCharting fetch (all TCGs — grade-aware, never raw market)
-const gradingPcQuery = ref('')
-const gradingPcSearching = ref(false)
-const gradingPcResult = ref(null)
-const gradingPcError = ref('')
+const appliedGuide = ref(null)
+const saving = ref(false)
+const saveError = ref('')
 
 function gradedIdentitySrc() {
   if (props.card) {
@@ -356,6 +340,8 @@ function gradedIdentitySrc() {
       name: props.card.name,
       setName: cardNorm.value?.set?.name,
       number: props.card.number,
+      _lang: props.card._lang || null,
+      priceVariant: props.card.priceVariant || form.value.priceVariant || null,
     }
   }
   if (props.tcgCard) {
@@ -364,6 +350,8 @@ function gradedIdentitySrc() {
       name: props.tcgCard.name || form.value.name,
       setName: props.tcgCard.set || form.value.setName,
       number: props.tcgCard.number || form.value.number,
+      _lang: props.tcgCard._lang || null,
+      priceVariant: props.tcgCard.priceVariant || null,
     }
   }
   return {
@@ -374,59 +362,22 @@ function gradedIdentitySrc() {
   }
 }
 
-function defaultGradedQuery() {
-  return buildGradedPcQuery(gradedIdentitySrc())
+const gradedSlab = computed(() => ({
+  ...gradedIdentitySrc(),
+  type: 'graded',
+  grade: form.value.grade,
+  gradingCompany: form.value.gradingCompany,
+  pcProductId: appliedGuide.value?.product_id,
+  pcGuidePath: appliedGuide.value?.product_path,
+}))
+
+function applyGradingPCPrice(quote) {
+  form.value.currentValue = quote.price
+  appliedGuide.value = quote
 }
-
-const riftboundGradedBlockReason = computed(() => {
-  if (itemType.value !== 'graded' || !isRiftbound.value) return ''
-  const guard = riftboundGradedFetchGuard(gradedIdentitySrc(), gradingPcQuery.value)
-  return guard.ok ? '' : (guard.message || RIFTBOUND_GRADED_NO_NUMBER_MSG)
-})
-
-async function searchGradingPC() {
-  if (!gradingPcQuery.value.trim()) return
-  const guard = riftboundGradedFetchGuard(gradedIdentitySrc(), gradingPcQuery.value)
-  if (!guard.ok) {
-    gradingPcError.value = guard.message || RIFTBOUND_GRADED_NO_NUMBER_MSG
-    gradingPcResult.value = null
-    return
-  }
-  gradingPcSearching.value = true
-  gradingPcError.value = ''
-  gradingPcResult.value = null
-  try {
-    // Grade-aware only — priceServer refuses raw fallback for graded grades.
-    // pcGradeForItem maps PSA 10 → psa10 (same token as shelf refresh).
-    const gradeToken = pcGradeForItem({
-      type: 'graded',
-      gradingCompany: form.value.gradingCompany,
-      grade: form.value.grade,
-    })
-    const requested = gradingPcQuery.value
-    const result = await fetchPrice(gradingPcQuery.value, gradeToken)
-    if (requested !== gradingPcQuery.value || itemType.value !== 'graded'
-      || gradeToken !== pcGradeForItem({ ...form.value, type: 'graded' })) return
-    if (!isFiniteGradedPrice(result)) {
-      gradingPcError.value = 'No graded market data for this grade — enter the value manually. Raw market is never used for slabs.'
-      return
-    }
-    gradingPcResult.value = result
-  } catch (e) {
-    if (e.message === 'server_down') gradingPcError.value = 'PriceCharting unavailable — enter value manually or try again offline later'
-    else if (e.message === 'timeout') gradingPcError.value = 'Request timed out — try again, or enter value manually'
-    else if (e.message === 'no_results') gradingPcError.value = 'No PriceCharting match for this exact card (number/variant) — enter value manually'
-    else if (e.message === 'no_graded_data') gradingPcError.value = 'No graded market data for this grade — enter the value manually. Raw market is never used for slabs.'
-    else gradingPcError.value = 'Fetch failed — enter value manually'
-  } finally {
-    gradingPcSearching.value = false
-  }
-}
-
-function applyGradingPCPrice() {
-  if (!isFiniteGradedPrice(gradingPcResult.value)) return
-  form.value.currentValue = gradingPcResult.value.price
-  form.value.pcProductId = gradingPcResult.value.product_id
+function setManualGradeValue(event) {
+  form.value.currentValue = event.target.value === '' ? null : event.target.valueAsNumber
+  appliedGuide.value = null
 }
 
 // Sealed search
@@ -489,7 +440,6 @@ const form = ref({
   gradingCompany: 'PSA',
   grade: '10',
   certNumber: '',
-  pcProductId: '',
   purchasePrice: null,
   currentValue: null,
   quantity: 1,
@@ -531,8 +481,8 @@ const canSubmit = computed(() => {
   return !!props.card
 })
 
-function submit() {
-  if (!canSubmit.value) return
+async function submit() {
+  if (!canSubmit.value || saving.value) return
   const portfolioId = form.value.portfolioId || store.portfolios[0]?.id
   if (!portfolioId) return
 
@@ -544,7 +494,6 @@ function submit() {
     notes: form.value.notes,
     ...(itemType.value === 'graded' && {
       certNumber: form.value.certNumber || undefined,
-      pcProductId: form.value.pcProductId || undefined,
       priceVariant: props.tcgCard?.priceVariant || form.value.priceVariant || undefined,
     }),
     ...(props.tcgCard?.sealed && {
@@ -582,7 +531,6 @@ function submit() {
         // Missing graded data stays unknown. Never manufacture a tracked $0
         // or purchase-price market value; an explicit manual $0 remains valid.
         currentValue: num(form.value.currentValue),
-        lastPriceUpdate: num(form.value.currentValue) != null ? new Date().toISOString() : null,
       }
     } else if (kind === 'sealed') {
       item = {
@@ -671,12 +619,28 @@ function submit() {
     }
   }
 
-  store.addItem(portfolioId, item)
+  if (item.type === 'graded' && appliedGuide.value) Object.assign(item, guidePriceUpdate(appliedGuide.value))
+  if (item.type === 'graded') {
+    saving.value = true
+    saveError.value = ''
+    const added = store.addItem(portfolioId, item)
+    try {
+      if (!added || !await store.persistNow()) throw new Error('slab_not_saved')
+    } catch {
+      if (added) store.removeItem(portfolioId, added.id)
+      saveError.value = 'Could not save this slab on this device. Try again.'
+      return
+    } finally {
+      saving.value = false
+    }
+  } else store.addItem(portfolioId, item)
   emit('added', item)
   emit('close')
 }
 
 onMounted(() => {
+  returnFocus = document.activeElement
+  nextTick(() => addDialog.value?.focus({ preventScroll: true }))
   form.value.portfolioId = props.defaultPortfolioId || store.activePortfolio?.id || store.portfolios[0]?.id || ''
 
   // Pre-fill from a Browse-view non-Pokémon card (skips the search step).
@@ -699,9 +663,10 @@ onMounted(() => {
     form.value.priceVariant = best || variants.value[0]?.key || ''
   }
 
-  if (usesGradedPcFetch.value) {
-    gradingPcQuery.value = defaultGradedQuery()
-  }
+})
+
+onUnmounted(() => {
+  if (returnFocus instanceof HTMLElement && returnFocus.isConnected) returnFocus.focus({ preventScroll: true })
 })
 
 watch(() => props.card, () => {
@@ -710,17 +675,12 @@ watch(() => props.card, () => {
     const best = priority.find(k => variants.value.some(v => v.key === k))
     form.value.priceVariant = best || variants.value[0]?.key || ''
   }
-  if (props.card) {
-    gradingPcQuery.value = defaultGradedQuery()
-  }
 })
 
 // Switching to graded: drop any raw market seed, clear stale sealed selection,
 // and rebuild the PC query so submit cannot save a slab as sealed.
 watch(itemType, (t) => {
-  gradingPcResult.value = null
-  gradingPcError.value = ''
-  form.value.pcProductId = ''
+  appliedGuide.value = null
   form.value.currentValue = null
   if (t === 'sealed') clearSealed()
   if (t === 'graded') {
@@ -749,43 +709,21 @@ watch(itemType, (t) => {
     if (props.tcgCard?.price != null && form.value.currentValue === props.tcgCard.price) {
       form.value.currentValue = null
     }
-    if (usesGradedPcFetch.value) gradingPcQuery.value = defaultGradedQuery()
   } else if (t === 'card' && props.tcgCard?.price != null && form.value.currentValue == null) {
     form.value.currentValue = browseMarketPrice(props.tcgCard)
   }
 })
 
-// A fetched price is only valid for the grade it was fetched with.
-watch(() => [form.value.grade, form.value.gradingCompany], () => {
-  if (itemType.value === 'graded') form.value.currentValue = null
+// A quote belongs to this printing and grade, never to a subsequently picked slab.
+watch(() => slabIdentityKey(gradedSlab.value), () => {
+  if (itemType.value !== 'graded') return
+  appliedGuide.value = null
+  form.value.currentValue = null
 })
-watch(gradingPcQuery, () => {
-  gradingPcResult.value = null
-  if (form.value.pcProductId) form.value.currentValue = null
-  form.value.pcProductId = ''
-})
-watch(() => form.value.grade, () => {
-  gradingPcResult.value = null
-  gradingPcError.value = ''
-})
-
 watch(() => form.value.gradingCompany, (company) => {
   const options = gradesByCompany[company] || gradesByCompany.PSA
   if (!options.includes(String(form.value.grade))) form.value.grade = options[0]
-  gradingPcResult.value = null
-  gradingPcError.value = ''
 })
-
-// Manual identity edits (name/set/number) rebuild the graded PC query.
-watch(
-  () => [form.value.name, form.value.setName, form.value.number, game.value],
-  () => {
-    if (itemType.value === 'graded' && usesGradedPcFetch.value && !props.card) {
-      gradingPcQuery.value = defaultGradedQuery()
-      gradingPcResult.value = null
-    }
-  },
-)
 </script>
 
 <style scoped>

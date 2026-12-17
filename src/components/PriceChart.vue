@@ -19,11 +19,13 @@
             :key="r.value"
             class="range-btn"
             :class="{ active: activeRange === r.value }"
+            :aria-pressed="activeRange === r.value"
             @click="setRange(r.value)"
           >{{ r.label }}</button>
         </div>
         <div v-if="availableVariants.length > 1" class="variant-select-wrapper">
-          <select v-model="selectedVariant" class="select select-sm" @change="buildSeries">
+          <select v-model="selectedVariant" class="select select-sm" aria-label="Printing finish" @change="buildSeries">
+            <option v-if="!selectedVariant" :value="null" disabled>Select a finish</option>
             <option v-for="v in availableVariants" :key="v" :value="v">
               {{ getVariantLabel(v) }}
             </option>
@@ -31,12 +33,21 @@
         </div>
       </div>
 
-      <apexchart
+      <p v-if="priceStats" class="text-muted mt-2" style="font-size:12px" aria-live="polite">
+        {{ getVariantLabel(selectedVariant) }} · {{ priceStats.count }} recorded {{ priceStats.count === 1 ? 'date' : 'dates' }} · Range ends {{ priceStats.date }}.
+      </p>
+      <apexchart v-if="priceStats?.count > 1"
         type="area"
         :height="Math.max(height, 280)"
         :options="chartOptions"
         :series="chartSeries"
       />
+      <p v-else-if="priceStats" class="text-muted mt-2" style="font-size:12px" role="status">
+        One observation in this range. A trend needs two dates. Try a longer period.
+      </p>
+      <p v-else class="text-muted mt-2" style="font-size:12px" role="status">
+        {{ selectedVariant ? 'No recorded observations for this finish. Choose another finish if shown.' : "Choose a finish to see that printing’s history." }}
+      </p>
 
       <div class="price-stats" v-if="priceStats">
         <div class="price-stat">
@@ -54,12 +65,14 @@
         <div class="price-stat" v-if="priceStats.hasChange">
           <span class="stat-label">{{ rangeLabel }} Change</span>
           <span class="stat-val" :class="priceStats.change >= 0 ? 'text-success' : 'text-danger'">
-            {{ priceStats.change >= 0 ? '+' : '' }}{{ priceStats.changePct?.toFixed(1) }}%
+            <template v-if="priceStats.changePct != null">{{ priceStats.change >= 0 ? '+' : '' }}{{ priceStats.changePct.toFixed(1) }}%</template>
+            <template v-else>{{ priceStats.change >= 0 ? '+' : '−' }}${{ Math.abs(priceStats.change).toFixed(2) }}</template>
           </span>
         </div>
       </div>
-      <p class="text-muted mt-2" style="font-size:11px">
+      <p v-if="selectedVariant" class="text-muted mt-2" style="font-size:11px">
         {{ historySource }}. Historical references, not individual sales.
+        <template v-if="priceStats?.count > 1"> The line connects recorded dates. It does not fill in missing values.</template>
         <template v-if="conflictDays"> Dates with conflicting prices are omitted.</template>
       </p>
     </div>
@@ -69,6 +82,7 @@
 <script setup>
 import RbIcon from './icons/RbIcon.vue'
 import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
+import { observedWindow } from '../utils/portfolioHistory.js'
 import { fetchPriceHistory, buildRecordedChartSeries, getVariantLabel } from '../services/priceHistory'
 
 const props = defineProps({
@@ -133,7 +147,7 @@ function buildChartOptions() {
     },
     theme: { mode: t.tooltipTheme },
     dataLabels: { enabled: false },
-    stroke: { curve: 'smooth', width: 3 },
+    stroke: { curve: 'straight', width: 3 },
     fill: {
       type: 'solid',
       colors: [t.areaFill],
@@ -204,10 +218,10 @@ const priceStats = computed(() => {
   const high = Math.max(...prices)
   const low = Math.min(...prices)
   const change = current - first
-  const changePct = first > 0 ? (change / first) * 100 : 0
+  const changePct = first > 0 ? (change / first) * 100 : null
 
   const date = new Date(data[data.length - 1].x).toISOString().slice(0, 10)
-  return { current, high, low, change, changePct, date, hasChange: prices.length > 1 }
+  return { current, high, low, change, changePct, date, count: prices.length, hasChange: prices.length > 1 }
 })
 
 let requestId = 0
@@ -238,50 +252,31 @@ async function load() {
 }
 
 function buildSeries() {
-  const result = buildRecordedChartSeries(rawHistory.value, selectedVariant.value)
-  if (!result || (Array.isArray(result) && result.length === 0)) {
-    noData.value = true
+  if (!selectedVariant.value && availableVariants.value.length > 1) {
+    conflictDays.value = 0
+    chartSeries.value = []
+    noData.value = false
     return
   }
+  const result = buildRecordedChartSeries(rawHistory.value, selectedVariant.value)
   conflictDays.value = result.conflictDays || 0
-  const allSeries = Array.isArray(result) ? result : result.series
   selectedVariant.value = result.key || selectedVariant.value
-  availableVariants.value = result.availableVariants || availableVariants.value
-  applyRange(allSeries)
+  availableVariants.value = result.availableVariants
+  applyRange(result.series)
 }
 
 function setRange(range) {
   activeRange.value = range
-  const result = buildRecordedChartSeries(rawHistory.value, selectedVariant.value)
-  if (!result) return
-  conflictDays.value = result.conflictDays || 0
-  const allSeries = Array.isArray(result) ? result : result.series
-  applyRange(allSeries)
+  buildSeries()
 }
 
 function applyRange(allSeries) {
-  if (!allSeries || allSeries.length === 0) {
-    noData.value = true
-    return
-  }
-
-  const DAY = 24 * 60 * 60 * 1000
-  const rangeMap = { '7d': 7 * DAY, '1m': 30 * DAY, '6m': 182 * DAY, '1y': 365 * DAY, '3y': 1095 * DAY }
-  const ms = rangeMap[activeRange.value] || 1095 * DAY
-  const cutoff = Date.now() - ms
-
-  const filtered = allSeries.filter(p => p.x >= cutoff)
-  // Keep the last actual point if the selected window has no records.
-  // Never relabel an old observation with the cutoff or today's date.
-  const display = filtered.length ? filtered : allSeries.slice(-1)
-
-  if (display.length === 0) {
-    noData.value = true
-    return
-  }
-
-  noData.value = false
+  const display = observedWindow(allSeries || [], activeRange.value)
+  // A selected finish with no valid observations must not hide the finish
+  // picker when another finish is available. Never substitute it silently.
+  noData.value = !display.length && availableVariants.value.length <= 1
   chartSeries.value = [{ name: 'Price reference', data: display }]
+  if (!display.length) return
 
   const color = display.length >= 2
     ? (display[display.length - 1].y >= display[0].y ? '#2fbf71' : '#e4434f')
@@ -294,7 +289,7 @@ function applyRange(allSeries) {
   chartOptions.value = {
     ...chartOptions.value,
     colors: [color],
-    markers: { ...chartOptions.value.markers, size: display.length === 1 ? 4 : 0 },
+    markers: { ...chartOptions.value.markers, size: display.length <= 12 ? 3 : 0 },
     xaxis: {
       ...chartOptions.value.xaxis,
       labels: {

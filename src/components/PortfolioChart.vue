@@ -10,11 +10,11 @@
     <div v-else>
       <div class="chart-top">
         <div v-if="summary">
-          <div class="portfolio-value">${{ currentValue.toFixed(2) }}</div>
-          <div class="portfolio-change" :class="totalChange >= 0 ? 'text-success' : 'text-danger'">
+          <div class="portfolio-value">{{ currentValue == null ? 'No valuation yet' : '$' + currentValue.toFixed(2) }}</div>
+          <div v-if="totalChange != null" class="portfolio-change" :class="totalChange >= 0 ? 'text-success' : 'text-danger'">
             {{ totalChange >= 0 ? '▲' : '▼' }}
             ${{ Math.abs(totalChange).toFixed(2) }}
-            ({{ Math.abs(totalChangePct).toFixed(1) }}%)
+            <template v-if="totalChangePct != null">({{ Math.abs(totalChangePct).toFixed(1) }}%)</template>
             <span class="text-muted">from cost basis</span>
           </div>
         </div>
@@ -35,8 +35,9 @@
       </div>
 
       <p class="history-note" aria-live="polite">
-        {{ selected.covered }} of {{ selected.total }} {{ selected.total === 1 ? 'holding' : 'holdings' }} · {{ filtered.length }} {{ filtered.length === 1 ? 'date' : 'dates' }}
+        {{ selected.covered }} of {{ selected.total }} {{ selected.total === 1 ? 'holding' : 'holdings' }} · {{ filtered.length }} recorded {{ filtered.length === 1 ? 'date' : 'dates' }}
         <span v-if="filtered.length > 1"> · {{ dateText(filtered[0].x) }} to {{ dateText(filtered.at(-1).x) }}</span>
+        <span v-if="filtered.length"> · Range ends at the last observation.</span>
       </p>
       <apexchart v-if="filtered.length > 1"
         type="area"
@@ -45,12 +46,16 @@
         :series="chartSeries"
       />
       <p v-else class="history-empty" role="status">
-        <span v-if="filtered.length">{{ dateText(filtered[0].x) }} · ${{ filtered[0].y.toFixed(2) }}.</span>
-        Two shared dates are needed for a trend. Try a longer period or another source.
+        <template v-if="filtered.length">
+          One recorded value: {{ dateText(filtered[0].x) }} · ${{ filtered[0].y.toFixed(2) }}.
+        </template>
+        <template v-else>No shared observations for this source.</template>
+        A trend needs two shared dates. Try a longer period or another source.
       </p>
       <p class="history-note">
         {{ source === 'archive' ? 'Market history for matched singles only. Sealed products and slabs use shelf history.' : 'Shelf values saved on this device. Missing prices may use your purchase cost.' }}
         Uses current quantities, not past transactions.
+        <template v-if="filtered.length > 1">The line connects recorded dates. It does not fill in missing values.</template>
       </p>
     </div>
   </div>
@@ -59,7 +64,7 @@
 <script setup>
 import RbIcon from './icons/RbIcon.vue'
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
-import { DAY, exactSeries, sharedHistory } from '../utils/portfolioHistory'
+import { exactSeries, observedWindow, sharedHistory } from '../utils/portfolioHistory'
 import { fetchPriceHistory, itemHistoryRef } from '../services/priceHistory'
 import { usePortfolioStore } from '../stores/portfolio'
 
@@ -81,11 +86,7 @@ const source = ref(null)
 const archives = ref({ points: [], covered: 0, total: 0 })
 const saved = ref({ points: [], covered: 0, total: 0 })
 const selected = computed(() => source.value === 'shelf' ? saved.value : archives.value)
-const filtered = computed(() => {
-  const days = { '7d': 7, '1m': 30, '6m': 182, '1y': 365, '3y': 1095 }[activeRange.value]
-  const end = Math.floor(Date.now() / DAY) * DAY
-  return selected.value.points.filter(p => p.x >= end - (days - 1) * DAY && p.x <= end)
-})
+const filtered = computed(() => observedWindow(selected.value.points, activeRange.value))
 const dateText = ms => new Date(ms).toLocaleDateString(undefined, { timeZone: 'UTC', dateStyle: 'medium' })
 
 const ranges = [
@@ -105,25 +106,22 @@ const rangeDateFormats = {
   '3y': { format: 'MMM yyyy' },
 }
 
-const currentValue = computed(() => {
-  const finite = v => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-  return props.portfolios.flatMap(p => p.items).reduce((sum, item) => {
-    const qty = item.quantity || 1
-    const val = item.type === 'card'
-      ? (finite(item.currentMarketPrice) ?? finite(item.purchasePrice) ?? 0)
-      : (finite(item.currentValue) ?? finite(item.purchasePrice) ?? 0)
-    return sum + val * qty
-  }, 0)
-})
+const finiteMoney = v => Number.isFinite(v) && v >= 0 ? v : null
+const currentValue = computed(() => props.portfolios.flatMap(p => p.items).reduce((sum, item) => {
+  const qty = item.quantity || 1
+  const quote = finiteMoney(item.type === 'card' ? item.currentMarketPrice : item.currentValue)
+  const value = quote ?? finiteMoney(item.purchasePrice)
+  return value == null ? sum : (sum ?? 0) + value * qty
+}, null))
 
 const totalCost = computed(() => {
-  return props.portfolios.flatMap(p => p.items).reduce((sum, item) => {
-    return sum + (item.purchasePrice || 0) * (item.quantity || 1)
-  }, 0)
+  const items = props.portfolios.flatMap(p => p.items)
+  if (!items.length || items.some(i => finiteMoney(i.purchasePrice) == null)) return null
+  return items.reduce((sum, item) => sum + item.purchasePrice * (item.quantity || 1), 0)
 })
 
-const totalChange = computed(() => currentValue.value - totalCost.value)
-const totalChangePct = computed(() => totalCost.value > 0 ? (totalChange.value / totalCost.value) * 100 : 0)
+const totalChange = computed(() => currentValue.value != null && totalCost.value != null ? currentValue.value - totalCost.value : null)
+const totalChangePct = computed(() => totalChange.value != null && totalCost.value > 0 ? totalChange.value / totalCost.value * 100 : null)
 
 const dark = () => document.documentElement.dataset.theme === 'dark'
 const themeChunk = () => ({
@@ -247,6 +245,7 @@ watch([filtered, activeRange], ([display]) => {
   chartOptions.value = {
     ...chartOptions.value,
     colors: [color],
+    markers: { ...chartOptions.value.markers, size: display.length <= 12 ? 3 : 0 },
     xaxis: {
       ...chartOptions.value.xaxis,
       labels: {

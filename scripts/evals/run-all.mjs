@@ -21,6 +21,7 @@ const evals = [
   'scripts/evals/trade-comparison.mjs',
   'scripts/evals/portfolio-history.mjs',
   'scripts/evals/booth-inventory.mjs',
+  'scripts/evals/slab-guide.mjs',
   'scripts/evals/shelf-link.mjs',
   'scripts/evals/master-set-compact-mode.mjs',
   'scripts/evals/backup-roundtrip.mjs',

@@ -239,27 +239,39 @@ export function buildRecordedChartSeries(historyData, variantKey = null) {
   if (variantKey && !availableVariants.includes(variantKey)) {
     return { series: [], key: variantKey, availableVariants, conflictDays: 0 }
   }
-  const { series, key } = buildChartSeries(historyData, null, variantKey)
+  const key = chooseChartVariant(availableVariants, variantKey)
   const observations = new Map()
   const ambiguous = new Set()
-  for (const { x, y } of series) {
-    if (!Number.isFinite(x) || !Number.isFinite(y) || y < 0) continue
-    const day = Math.floor(x / 86_400_000) * 86_400_000
-    if (observations.has(day) && observations.get(day) !== y) ambiguous.add(day)
-    observations.set(day, y)
+  const rawPoints = historyData?.variants?.[key]
+  for (const point of Array.isArray(rawPoints) ? rawPoints : []) {
+    // Validate the raw observation before arithmetic: null and '' would
+    // otherwise become 0, which is a legitimate recorded price.
+    if (typeof point?.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(point.date) ||
+        !Number.isFinite(point.price) || point.price < 0) continue
+    const day = Date.parse(point.date + 'T00:00:00Z')
+    if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== point.date) continue
+    const cents = Math.round(point.price * 100)
+    if (!Number.isSafeInteger(cents)) continue
+    const price = cents / 100
+    if (observations.has(day) && observations.get(day) !== price) ambiguous.add(day)
+    observations.set(day, price)
   }
   const safe = [...observations].filter(([day]) => !ambiguous.has(day))
     .map(([x, y]) => ({ x, y })).sort((a, b) => a.x - b.x)
   return { series: safe, key, availableVariants, conflictDays: ambiguous.size }
 }
 
-export function buildChartSeries(historyData, currentPrice, variantKey = null) {
-  const available = historyData?.variants ? Object.keys(historyData.variants) : []
-  let key = variantKey && available.includes(variantKey)
-    ? variantKey
+function chooseChartVariant(available, requested) {
+  return requested && available.includes(requested)
+    ? requested
     : available.includes('normal') ? 'normal'
       : available.includes('holofoil') ? 'holofoil'
         : available[0] || null
+}
+
+export function buildChartSeries(historyData, currentPrice, variantKey = null) {
+  const available = historyData?.variants ? Object.keys(historyData.variants) : []
+  const key = chooseChartVariant(available, variantKey)
 
   let series = []
   if (key && historyData.variants[key]) {
