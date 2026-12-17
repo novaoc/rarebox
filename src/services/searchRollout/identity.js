@@ -96,8 +96,6 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
     }))).filter(Boolean)
     if (!cards.length || cards.length !== out.results.length || signal?.aborted) return null
     return {cards, sealed: [], understood: [], total: cards.length, unified: true}
-  // A cold mobile download of the verified set catalog can need a
-  // little extra time; the existing provider fallback starts in parallel.
-  })(), signal, scope.game === 'pokemon' ? 2400 : 5100)
+  })(), signal, scope.game === 'pokemon' ? 2400 : scope.game === 'riftbound' ? 8900 : 5100)
   return result
 }

@@ -479,12 +479,17 @@ export async function smartSearch(q, options = {}) {
   const { pageSize = 24, providers = null, sealedOnly = null, signal } = options
   if ((sealedOnly ?? explicitlySealedSearch(q)) || typeof Worker !== 'function') return legacySearch(q, options)
   const engine = await import('../services/searchRollout/identity.js').catch(() => null)
-  if (!engine?.scopedCatalog(q, providers)) return legacySearch(q, options)
+  const scope = engine?.scopedCatalog(q, providers)
+  if (!scope) return legacySearch(q, options)
   // Give a warm local lookup first chance; on cold connections start the
   // existing source path in parallel rather than adding two serial waits.
   let fallback
   const start = () => fallback ||= legacySearch(q, options)
-  const timer = setTimeout(() => { if (!signal?.aborted) start().catch(() => {}) }, 350)
+  // For a known Riftbound set, fetching the single local identity index is
+  // cheaper than letting an all-set network search compete with the same
+  // cold download. Only use that live fallback if the local lookup misses.
+  const timer = scope.game === 'riftbound' ? null
+    : setTimeout(() => { if (!signal?.aborted) start().catch(() => {}) }, 350)
   let exact
   try {
     exact = await engine.searchExactPublicCards(q, {pageSize, providers, signal})

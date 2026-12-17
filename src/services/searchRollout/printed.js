@@ -261,8 +261,11 @@ function blockConflictingProducts(rows) {
 const loadCached = async game => (await import('../tcg/cardCache.js')).getGameCards(game)
 const loadLorSet = async setId => (await import('../tcg/providers.js')).getProvider('lorcana').getSetCards(setId)
 const getJson = async url => {
+  const identity = url === PRINTINGS_URL
   const response = await fetch(url, {
-    credentials: 'omit', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4500),
+    credentials: 'omit', headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(identity ? 8000 : 4500),
+    priority: identity ? 'high' : 'low',
   })
   if (!response.ok) throw new Error('printing_feed_unavailable')
   return response.json()
