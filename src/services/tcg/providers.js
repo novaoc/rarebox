@@ -24,7 +24,7 @@ async function getJson(url, { signal } = {}) {
 }
 
 import db from '../../db.js'
-import { magicPrinting, magicQuote, yugiohPrintings } from './printingSearch.js'
+import { magicPrinting, magicQuote, yugiohPrintings, isMagicCollectorNumber } from './printingSearch.js'
 import { lorcastQuote, riftQuote } from './printedCatalog.js'
 import {
   detectRiftboundVariant,
@@ -115,11 +115,11 @@ const MTG_SET_TYPES = new Set([
 
 // Do not pull every page of a large set just to find one printed number.
 export async function findMagicPrinting(setId, number, finish) {
-  if (!/^[a-z0-9]{2,8}$/i.test(setId) || !/^\d{1,5}[a-z]?$/i.test(number)) return []
+  if (!/^[a-z0-9]{2,8}$/i.test(setId) || !isMagicCollectorNumber(number)) return []
   const set = setId.toLowerCase()
-  const collector = String(number).toLowerCase().replace(/^0+(?=\d)/, '')
+  const collector = String(number).toLowerCase()
   const c = await cached('mtg:printing:' + set + ':' + collector, 600_000,
-    signal => getJson(SCRY + '/cards/' + set + '/' + collector, { signal }))
+    signal => getJson(SCRY + '/cards/' + set + '/' + encodeURIComponent(collector), { signal }))
   if (!c?.id || c.set !== set || c.lang !== 'en' || String(c.collector_number).toLowerCase() !== collector) return []
   if (finish && c.finishes && !c.finishes.includes(finish === 'normal' ? 'nonfoil' : finish)) return []
   return [magicPrinting(c, finish)]
@@ -676,10 +676,18 @@ export async function quoteYgoMarkets(rows) {
       if (!d.market || !Number.isFinite(Date.parse(d.stamp))) throw new Error('missing_ygo_market')
       return { market: d.market, stamp: d.stamp }
     })).catch(() => null)
+  const printingKey = row => [ygoSlug(row.set), String(row.number || '').toUpperCase(), ygoSlug(row.rarity)].join('|')
+  const owners = new Map()
+  const collisions = new Set()
+  for (const row of rows) {
+    const key = printingKey(row)
+    if (owners.has(key) && owners.get(key) !== row.id) collisions.add(key)
+    else owners.set(key, row.id)
+  }
   return rows.map(row => {
-    const key = [ygoSlug(row.set), String(row.number || '').toUpperCase(), ygoSlug(row.rarity)].join('|')
+    const key = printingKey(row)
     const price = asset?.market?.[key]
-    const valid = row.set && row.number && row.rarity && Number.isFinite(price) && price >= 0
+    const valid = !collisions.has(key) && row.set && row.number && row.rarity && Number.isFinite(price) && price >= 0
     return { ...row, price: valid ? price : null, priceStamp: valid ? asset.stamp : null, priceSource: valid ? 'market' : null }
   })
 }

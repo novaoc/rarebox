@@ -69,9 +69,12 @@ export function matchGradedGuide(slab, url, { confirmedProduct = false } = {}) {
   const formatSet = text => {
     if (game === 'riftbound') return normalizeRiftboundSetKey(text)
     const label = setKey(stripLocale(normalize(text).replace(gamePrefix, '').replace(/^tcg\b/, '')))
-    // TCGdex "Pokémon Card 151" and PriceCharting Japanese Scarlet &
-    // Violet 151 are the same named set, not an alias for a neighboring set.
-    return game === 'pokemon' && intendedJP && label === 'card 151' ? '151' : label
+    // Only independently verified full set-title aliases. Do not strip
+    // qualifiers such as Commander, branded reprints, language, or finish.
+    if (game === 'pokemon' && intendedJP && label === 'card 151') return '151'
+    if ((game === 'mtg' || game === 'magic') && label === 'the lord of the rings tales of middle earth') return 'lord of the rings'
+    if (game === 'lorcana' && label === 'the first chapter') return 'first chapter'
+    return label
   }
   const expectedSet = formatSet(setLabel)
   const actualSet = formatSet(setSlug)

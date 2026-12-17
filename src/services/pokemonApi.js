@@ -485,6 +485,11 @@ function jpTcgPrices(price, variantPrices) {
 }
 
 function jpPriceFields(key, jpPrices, jpVariants, jpIdx) {
+  if (jpIdx.ambiguous?.has(key)) {
+    // Distinct marketplace products can share one printed coordinate.
+    // A set/number-only quote cannot identify which was selected.
+    return { _lang: 'ja', _exactJpPrices: false }
+  }
   const variants = jpVariants[key] || {}
   // The legacy price asset could promote its cheapest separately listed
   // finish into the base slot. The JP name index records the base product
@@ -516,13 +521,22 @@ async function getJpIndex() {
       const names = {}
       const pids = {}
       const baseQuotes = {}
+      const native = new Map()
+      const ambiguous = new Set()
       for (const [sid, lid, name, guide, pid] of d.cards || []) {
         const k = jpPriceKey(sid, lid)
+        if ((names[k] && names[k] !== name) || (pids[k] && pid && String(pids[k]) !== String(pid))) ambiguous.add(k)
         names[k] = name
         if (pid) pids[k] = pid
         if (Number.isFinite(guide) && guide > 0) baseQuotes[k] = guide
+        native.set((sid + '-' + lid).toLowerCase(), { setId: sid, localId: lid })
       }
-      _jpIndex = { names, pids, baseQuotes, stamp: d.stamp, sets: d.sets || {} }
+      for (const key of ambiguous) {
+        delete names[key]
+        delete pids[key]
+        delete baseQuotes[key]
+      }
+      _jpIndex = { names, pids, baseQuotes, native, ambiguous, stamp: d.stamp, sets: d.sets || {} }
       _jpIndexExpires = Date.now() + 15 * 60 * 1000
     }
   } catch { /* retry next call */ }
@@ -661,17 +675,21 @@ export { jpDetailFromIndex as getJapaneseCatalogCard }
 async function jpDetailFromIndex(cardId) {
   const at = String(cardId).lastIndexOf('-')
   if (at <= 0) return null
-  const setId = cardId.slice(0, at)
-  const localId = cardId.slice(at + 1)
-  const key = jpPriceKey(setId, localId)
   const [jpIdx, jpPrices, jpVariants] = await Promise.all([getJpIndex(), getJpPriceMap(), getJpVariantMap()])
+  // Some verified native IDs contain a dash inside the printed collector
+  // identifier itself, such as card SV-P within set SV-P.
+  const coordinate = jpIdx.native?.get(String(cardId).toLowerCase())
+  const setId = coordinate?.setId ?? cardId.slice(0, at)
+  const localId = coordinate?.localId ?? cardId.slice(at + 1)
+  const key = jpPriceKey(setId, localId)
+  if (jpIdx.ambiguous?.has(key)) return null
   const en = jpIdx.names[key]
   if (!en) return null
   return {
     id: cardId,
     name: `${en} (JP)`,
     number: localId,
-    set: { id: setId, name: JP_EN_NAMES[setId] || setId },
+    set: { id: setId, name: JP_EN_NAMES[setId] || jpIdx.sets[String(setId).toLowerCase()]?.en || setId },
     images: jpIndexImages(jpIdx, setId, localId, key),
     supertype: 'Pokémon',
     subtypes: [],

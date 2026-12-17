@@ -99,6 +99,27 @@ try {
     ['Riftbound OGN Viktor champion deck display', '635373'],
   ]
   for (const [needle, id] of exact) assert.deepEqual(ids(await searchSealed(needle)), [id], needle)
+  // Publisher titles may contain several format words and tokens that
+  // happen to be game aliases. A complete label stays an exact SKU.
+  const mtgJapaneseTitle = 'Secret Lair x FINAL FANTASY: Weapons - JP Rainbow Foil Edition'
+  const literal = [
+    ['Costco Pokemon TCG 2-Pack: Evolving Skies Elite Trainer Box (Jolteon, Flareon, Umbreon & Leafeon) + Mew V Tin', 'pokemon', '738012'],
+    ['Special DON!! Card Pack DP-12', 'one-piece', '737871'],
+    ['Secrets of Strixhaven 60-Card Theme Deck Display', 'mtg', '675581'],
+    ["Magic Ruler Booster Box [Unlimited Edition North American English]", 'yugioh', '57173'],
+    ['Paradox Rift Elite Trainer Boxes [Set of 2]', 'pokemon', '512834'],
+    ['Theros Beyond Death - Collector Booster Pack Display', 'mtg', '202302'],
+    ['2025 World Championship Deck: Yuyu Okita (JP Raging Bolt)', 'pokemon', '696638'],
+    ['Trainer Battle Deck - Misty of Cerulean City Gym (JP Pokemon Center Exclusive)', 'pokemon', '272000'],
+    [mtgJapaneseTitle, 'mtg', '637476'],
+  ]
+  for (const [needle, game, id] of literal)
+    assert.deepEqual(ids(await searchSealed(needle, { games: [game] })), [id], needle)
+  const ambiguousLiteral = literal[3][0]
+  assert.deepEqual(ids(await searchSealed(ambiguousLiteral)), ['57173'])
+  assert.deepEqual(ids(await searchSealed(ambiguousLiteral, { games: ['mtg'] })), [])
+  assert.deepEqual(ids(await searchSealed('MTG ' + ambiguousLiteral)), [])
+  assert.deepEqual(ids(await searchSealed('MTG EN ' + mtgJapaneseTitle)), [])
   assert.ok(transferred >= 86, 'the browser protocol must be exercised')
   const [japanese] = await searchSealed('MTG Final Fantasy JP Basic Booster Display')
   assert.equal(japanese.upc, '195166301167')
