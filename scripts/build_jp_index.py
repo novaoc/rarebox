@@ -37,6 +37,12 @@ TCGCSV = "https://tcgcsv.com/tcgplayer"
 TCGDEX_SETS = "https://api.tcgdex.net/v2/ja/sets"
 JP_CATEGORY = 85
 OUT = Path(__file__).resolve().parent.parent / "public" / "jp-index.json"
+# TCGplayer Pokemon Japan group 23826 has official Japanese sGG cards,
+# but the deck is missing from TCGdex. Keep its publisher set code and
+# exact TCGplayer product identifiers rather than aliasing it to English.
+TCGCSV_ONLY = {"sgg": (23826, "sGG", "Gengar VMAX High-Class Deck")}
+SGG_CORE = {("002", 593913), ("020", 593931)}
+SGG_NUMBERS = {f"{i:03d}" for i in range(1, 21)}
 
 HEADERS = {
     "User-Agent": "Rarebox/1.4 (+https://rarebox.io)",
@@ -59,6 +65,41 @@ def clean_name(product_name: str) -> str:
 def local_id(number: str) -> str:
     """'001/187' → '001' (keep zero padding — tcgdex localIds are padded)."""
     return (number or "").split("/")[0].strip()
+
+
+def catalog_set(group: dict, tcgdex_ids: dict):
+    abbr = (group.get("abbreviation") or "").strip().lower()
+    fallback = TCGCSV_ONLY.get(abbr)
+    if fallback:
+        gid, code, label = fallback
+        return (code, label, False) if group.get("groupId") == gid else None
+    code = tcgdex_ids.get(abbr)
+    return (code, None, True) if code else None
+
+
+def sgg_complete(cards):
+    hits = [r for r in cards if str(r[0]).lower() == "sgg"]
+    return len(hits) == len(SGG_NUMBERS) and {r[1] for r in hits} == SGG_NUMBERS and len({r[4] for r in hits}) == len(hits) and SGG_CORE <= {
+        (r[1], r[4]) for r in hits if r[2] == "Gengar VMAX"
+    }
+
+
+def keep_verified_sgg(cards, sets, prior, stamp):
+    if sgg_complete(cards):
+        return cards
+    # Do not erase verified printings if this one optional catalog source
+    # times out, and don't carry an old price under a fresh snapshot date.
+    if not sgg_complete(prior.get("cards", [])):
+        raise ValueError("sGG catalog is missing an exact Gengar VMAX printing")
+    rest = [r for r in cards if str(r[0]).lower() != "sgg"]
+    old = [list(r) for r in prior["cards"] if str(r[0]).lower() == "sgg"]
+    if prior.get("stamp") != stamp:
+        for row in old:
+            row[3] = 0
+    sets["sgg"] = prior.get("sets", {}).get("sgg") or {
+        "en": TCGCSV_ONLY["sgg"][2], "logo": "", "scans": False,
+    }
+    return rest + old
 
 
 def slugify(s: str) -> str:
@@ -138,9 +179,11 @@ def tcgdex_has_scans(set_id: str) -> bool:
 
 def main() -> int:
     stamp = fetch("https://tcgcsv.com/last-updated.txt").strip()
+    prior = {}
     if OUT.exists():
         try:
-            if json.loads(OUT.read_text()).get("stamp") == stamp:
+            prior = json.loads(OUT.read_text())
+            if prior.get("stamp") == stamp and sgg_complete(prior.get("cards", [])):
                 print(f"up to date ({stamp}), nothing to do")
                 return 0
         except (ValueError, OSError):
@@ -158,13 +201,14 @@ def main() -> int:
     sets_meta = {}
     for g in groups:
         abbr = (g.get("abbreviation") or "").strip()
-        set_id = tcgdex_ids.get(abbr.lower())
-        if not set_id:
-            continue  # group with no tcgdex counterpart
+        target = catalog_set(g, tcgdex_ids)
+        if not target:
+            continue  # no verified stable set identity
+        set_id, verified_label, may_have_scans = target
         en_name = re.sub(r"\s*\(.*\)$", "", g.get("name") or "").strip()
         # logo match: community name (the app's table) first, then the
         # tcgcsv group name, then containment fuzz
-        community = en_names.get(set_id, "")
+        community = verified_label or en_names.get(set_id, "")
         logo = logos.get(slugify(community)) or logos.get(slugify(en_name)) or ""
         if not logo:
             for lslug, lurl in logos.items():
@@ -174,7 +218,7 @@ def main() -> int:
         sets_meta[set_id.lower()] = {
             "en": community or en_name,
             "logo": logo,
-            "scans": tcgdex_has_scans(set_id),
+            "scans": may_have_scans and tcgdex_has_scans(set_id),
         }
         try:
             prods = json.loads(fetch(f"{TCGCSV}/{JP_CATEGORY}/{g['groupId']}/products"))["results"]
@@ -204,6 +248,7 @@ def main() -> int:
             cards.append([set_id, lid, name, by_pid.get(p["productId"]) or 0, p["productId"]])
         time.sleep(0.1)
 
+    cards = keep_verified_sgg(cards, sets_meta, prior, stamp)
     OUT.write_text(json.dumps({"stamp": stamp, "cards": cards, "sets": sets_meta}, separators=(",", ":"), ensure_ascii=False))
     nologo = [k for k, v in sets_meta.items() if not v["logo"]]
     noscan = [k for k, v in sets_meta.items() if not v["scans"]]
