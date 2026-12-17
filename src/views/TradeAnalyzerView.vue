@@ -333,7 +333,7 @@ async function doSearch() {
   if (q.length < 2 || !side) return
   searchBusy.value = true
   try {
-    const res = await smartSearch(q, { pageSize: 30, sealedLimit: 30 })
+    const res = await smartSearch(q, { pageSize: 30, sealedLimit: 30, sealedOnly: cat === 'sealed' })
     if (seq !== searchSequence || showSearch.value !== side) return
     const cards = ((cat === 'sealed' ? res.sealed : res.cards) || []) as SearchResult[]
     searchCache.set(`${cat}:${q}`, cards)

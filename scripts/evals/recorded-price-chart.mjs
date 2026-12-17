@@ -110,3 +110,24 @@ assert.equal(sealedDetailHistoryItem({ type: 'sealed', pcProductId: '91594' }), 
 assert.equal(sealedDetailHistoryItem({ type: 'graded', tcgplayerId: '91594' }), null)
 assert.equal(sealedDetailHistoryItem({ type: 'sealed', tcgplayerId: '91594', _lang: 'en', cardData: { _lang: 'ja' } }), null)
 console.log('PASS individual history chart only accepts canonical sealed identity, never slabs or guessed SKUs')
+
+let releaseSet
+const sharedFetch = new Promise(resolve => { releaseSet = resolve })
+const requests = []
+globalThis.fetch = async (url, { signal } = {}) => {
+  assert(signal instanceof AbortSignal, 'history network requests have a timeout')
+  requests.push(String(url))
+  if (String(url).endsWith('/fixture-history-pool.json')) return sharedFetch
+  return { ok: false, status: 404 }
+}
+const firstCard = fetchPriceHistory('fixture-history-pool-1')
+const secondCard = fetchPriceHistory('fixture-history-pool-2')
+assert.equal(requests.filter(url => url.endsWith('/fixture-history-pool.json')).length, 1)
+assert.equal(requests.filter(url => url.endsWith('.tcgplayer.json')).length, 2,
+  'independent legacy routes do not wait for the shared market file')
+releaseSet({ ok: true, json: async () => ({ cards: {
+  '1': { normal: [[20803, 10.20]] }, '2': { normal: [[20803, 12.30]] },
+} }) })
+assert.equal((await firstCard).variants.normal[0].price, 10.20)
+assert.equal((await secondCard).variants.normal[0].price, 12.30)
+console.log('PASS raw histories share bounded set requests without serial legacy loading')

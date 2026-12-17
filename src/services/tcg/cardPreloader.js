@@ -1,3 +1,4 @@
+import { lorcastQuote } from './printedCatalog.js'
 /**
  * Card Preloader — Fetches TCG card data and stores in IndexedDB.
  *
@@ -11,6 +12,7 @@
 import { saveGameCards, isCacheFresh, getGameCards } from './cardCache.js'
 import { getOpPriceMap, opPriceFor, opVariantSlug, getYgoPriceMap, ygoPriceFor } from './providers.js'
 import { getEnPriceAsset, getEnPriceMap, enPriceForCardId } from './enPrices.js'
+import { magicQuote } from './printingSearch.js'
 import { getProvider } from './providers.js'
 import { dsPokemonSets } from '../datasetFallback.js'
 import { englishSetCards } from '../englishPokemonCatalog.js'
@@ -183,7 +185,7 @@ async function fetchMtg(onProgress) {
       setId: c.set,
       number: c.collector_number || '',
       image: img?.small || '',
-      price: num(c.prices?.usd) || num(c.prices?.usd_foil),
+      ...magicQuote(c),
       rarity: c.rarity || '',
     })
   }
@@ -221,8 +223,8 @@ async function fetchLorcana(onProgress) {
         set: set_name,
         setId: s.code,
         number: c.collector_number || c.number || '',
-        image: c.image_uris?.small || c.image || '',
-        price: num(c.prices?.usd) || num(c.prices?.usd_foil) || num(c.tcgplayer?.prices?.holofoil?.market || c.tcgplayer?.prices?.normal?.market),
+        image: c.image_uris?.digital?.small || c.image_uris?.small || c.image || '',
+        ...lorcastQuote(c),
         rarity: c.rarity || '',
       })
     }
@@ -394,6 +396,9 @@ async function fetchRiftbound(onProgress) {
           set: c.set || s.name,
           setId: s.id,
           tcgplayerId: c.tcgplayerId,
+          priceVariant: c.priceVariant,
+          priceSource: c.priceSource,
+          priceStamp: c.priceStamp,
           number: c.number,
           image: c.image,
           price: c.price ?? null,

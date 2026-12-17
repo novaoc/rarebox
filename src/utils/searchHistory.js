@@ -17,7 +17,7 @@ export function searchHistoryRef(card) {
     setName: card.set?.name || card.setName || (typeof card.set === 'string' ? card.set : null),
     number: card.number ?? raw?.number ?? null,
     cardId: card.id || null,
-    lang: card._lang || raw?._lang || null,
+    lang: card._lang || raw?._lang || raw?.lang || (card.jp ? 'ja' : null),
     tcgplayerId: card.tcgplayerId || raw?.tcgplayer_id || null,
   }
 }

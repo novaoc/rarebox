@@ -683,7 +683,7 @@ runEval('AddItemModal exposes Riftbound graded + grade-aware payload path', () =
 
   const picker = read('src/components/SlabGuidePicker.vue')
   const service = read('src/services/priceServer.js')
-  assert(/SlabGuidePicker :slab="gradedSlab"/.test(add), 'AddItem passes exact printing identity to the shared picker')
+  assert(/<SlabGuidePicker\b[^>]*\s:slab="gradedSlab"/.test(add), 'AddItem passes exact printing identity to the shared picker')
   assert(/lookupSlabGuide\(slab, source.value\)/.test(picker), 'Picker calls the graded-only exact resolver')
   assert(/verifiedSlabQuote/.test(service) && /pcGradeForItem\(slab\)/.test(service),
     'Exact result must verify the printing and grade token')
@@ -739,9 +739,9 @@ runEval('portfolio refresh never routes graded non-Pokémon through raw getTcgPr
   assert(/otherTcgRawItems/.test(view),
     'PortfolioView must keep a raw-only non-Pokémon bucket')
 
-  // Raw bucket must exclude graded
-  assert(/i\.type !== 'graded'/.test(view),
-    'raw non-Pokémon refresh filter must exclude type graded')
+  // Raw bucket must explicitly accept singles only, not sealed or graded.
+  assert(/const otherTcgRawItems = itemsSnapshot\.filter\(\s*i =>[^)]*i\.type === 'card'/.test(view),
+    'raw non-Pokémon refresh must select only type card')
 
   assert(/filter\(i => i.type === 'graded' && guideIsStored\(i\)\)/.test(view),
     'linked slabs refresh only the pinned guide')
