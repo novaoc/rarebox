@@ -95,13 +95,13 @@ function detectPlatform() {
 }
 
 function isInStandaloneMode() {
-  return window.matchMedia('(display-mode: standalone)').matches ||
+  return window.matchMedia?.('(display-mode: standalone)')?.matches ||
     window.navigator.standalone === true // iOS
 }
 
 function shouldShow() {
   if (isInStandaloneMode()) return false // already installed
-  if (localStorage.getItem(STORAGE_KEY)) return false // dismissed
+  try { if (localStorage.getItem(STORAGE_KEY)) return false } catch { return false }
   const p = detectPlatform()
   if (p === 'desktop') return false // no prompt on desktop
   return true

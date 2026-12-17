@@ -7,22 +7,35 @@
          hashed theme bootstrap below, and WASM (tesseract OCR). img https:
          is by design (booth images are arbitrary https URLs); connect https:
          keeps the six game APIs + future sources working. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-g2FAoWAhTfNhpsX5in/GMZUApX8W4ETL6lOpQeEbzTI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-PtMUlC0AksbCAdn+iEaVhqUKOTZ1hV67L+ucOe+3JN0='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href="https://rarebox.io/" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f2f6f5" />
+    <style>
+      :root { color-scheme: light; background: #f2f6f5; }
+      :root[data-theme="dark"] { color-scheme: dark; background: #101a1b; }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) { color-scheme: dark; background: #101a1b; }
+      }
+    </style>
     <script>
-      try {
-        var t = localStorage.getItem('rarebox_theme') || 'light'
-        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-        document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'
-      } catch (e) {}
+      (function () {
+        var preference
+        try { preference = localStorage.getItem('rarebox_theme') } catch (e) {}
+        var dark = preference === 'dark'
+        if (preference !== 'light' && preference !== 'dark') {
+          try { dark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches } catch (e) {}
+        }
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        document.querySelector('meta[name="theme-color"]').content = dark ? '#101a1b' : '#f2f6f5'
+      })()
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
     <title>Rarebox — TCG Collection Tracker</title>
 
     <!-- PWA Manifest -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#faf6ef" />
 
     <!-- iOS -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
