@@ -1,3 +1,5 @@
+import { sealedHistoryRef } from '../services/sealedHistory.js'
+
 // Search returns both flat cached rows and live provider rows. A localized
 // display label is not a set ID, and a collector number alone is not a set.
 export function searchHistoryRef(card) {
@@ -18,4 +20,16 @@ export function searchHistoryRef(card) {
     lang: card._lang || raw?._lang || null,
     tcgplayerId: card.tcgplayerId || raw?.tcgplayer_id || null,
   }
+}
+export function sealedDetailHistoryItem(item) {
+  const ref = sealedHistoryRef(item)
+  return ref ? { type: 'sealed', game: ref.game, _lang: ref.lang, tcgplayerId: ref.sku } : null
+}
+
+// Search's sealed lane is fed exclusively by the TCGplayer catalog index,
+// not the PriceCharting lookup. Its image is also keyed by the same SKU.
+export function sealedSearchHistoryItem(card) {
+  if (!card?.sealed || !card.game || typeof card.id !== 'string' ||
+      card.image !== 'https://tcgplayer-cdn.tcgplayer.com/product/' + card.id + '_200w.jpg') return null
+  return sealedDetailHistoryItem({ type: 'sealed', game: card.game, tcgplayerId: card.id, _lang: card._lang })
 }

@@ -1,4 +1,4 @@
-import { buildRecordedChartSeries } from '../services/priceHistory.js'
+import { buildRecordedChartSeries, isLegacyHistorySeries } from '../services/priceHistory.js'
 
 export const DAY = 86400000
 const RANGE_DAYS = { '7d': 7, '1m': 30, '6m': 182, '1y': 365, '3y': 1095 }
@@ -42,8 +42,12 @@ export function savedShelfEstimates(rows, itemId) {
 
 // Do not silently substitute a normal printing for a foil, or vice versa.
 export function exactSeries(history, variant) {
-  if (!variant && Object.keys(history?.variants || {}).length !== 1) return []
-  return buildRecordedChartSeries(history, variant || null).series
+  // Legacy condition averages are available in item charts, but a shelf
+  // lot's saved finish isn't an exact identity for one of those averages.
+  const keys = Object.keys(history?.variants || {})
+  const match = variant || (keys.length === 1 ? keys[0] : null)
+  if (!match || isLegacyHistorySeries(match) || history?.sources?.[match] === 'tcgdex') return []
+  return buildRecordedChartSeries(history, match).series
 }
 
 // Compare today's quantities only on dates shared by every participating

@@ -111,6 +111,10 @@
             <PriceChart :cardId="selectedCard.id" :cardRef="selectedHistoryRef"
               :priceVariant="selectedCard.priceVariant || null" :currentPrice="getPrice(selectedCard)" :height="280" />
           </div>
+          <div v-else-if="kind === 'sealed' && selectedSealedHistoryItem" class="panel-chart">
+            <div class="section-title mb-3">Price History</div>
+            <PriceChart :sealedItem="selectedSealedHistoryItem" :currentPrice="getPrice(selectedCard)" :height="280" />
+          </div>
           <div class="price-list" v-if="kind === 'card' && variants.length">
             <div class="price-row" v-for="v in variants" :key="v.key">
               <span>{{ v.label }}{{ v.market == null ? ' · mid' : '' }}</span>
@@ -187,7 +191,7 @@ import { getMarketPrice, getAllVariants, getJapaneseCatalogCard } from '../servi
 import { multiSearch } from '../services/tcg/multiSearch'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
 import { getAlertsForCard, addAlert, removeAlert, requestNotificationPermission } from '../utils/alerts'
-import { searchHistoryRef } from '../utils/searchHistory.js'
+import { searchHistoryRef, sealedSearchHistoryItem } from '../utils/searchHistory.js'
 import PriceChart from '../components/PriceChart.vue'
 import AddItemModal from '../components/AddItemModal.vue'
 
@@ -202,6 +206,7 @@ const pageSize = 30
 const totalPages = computed(() => Math.ceil(totalCount.value / pageSize))
 const selectedCard = ref(null)
 const selectedHistoryRef = computed(() => searchHistoryRef(selectedCard.value))
+const selectedSealedHistoryItem = computed(() => sealedSearchHistoryItem(selectedCard.value))
 const sheetTouchY = ref(0) // grab-handle swipe-down start
 const showAddModal = ref(false)
 const modalCard = ref(null)
