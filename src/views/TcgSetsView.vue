@@ -105,14 +105,10 @@
 
       <div v-else>
         <div class="cards-grid">
-          <div v-for="card in filteredCards" :key="card.id" class="card-result" :class="{ revealed: revealedCard === card.id }" @click="tapCard(card)">
+          <div v-for="(card, index) in filteredCards" :key="card.id" class="card-result" :class="{ revealed: revealedCard === card.id }" @click="tapCard(card)">
             <div class="card-img-wrap">
-              <img v-if="card.image" :src="card.image" :alt="card.name" class="card-img" loading="lazy" draggable="false"
-                   @error="$event.target.style.display='none'; $event.target.nextElementSibling.style.display='flex'" />
-              <div class="card-img-ph" :style="card.image ? 'display:none' : ''">
-                <span>{{ card.name }}</span>
-                <span class="card-img-num">#{{ card.number }}</span>
-              </div>
+              <SetCardArtwork :name="card.name" :number="card.number"
+                :primary="card.image" :eager="index < 9" :retry-signal="artworkRetry" />
               <div class="card-overlay">
                 <button class="btn btn-primary btn-sm" @click.stop="addCard(card)">+ Add</button>
                 <button class="btn btn-secondary btn-sm" @click.stop="detailCard = card">Details</button>
@@ -235,6 +231,9 @@
 </template>
 
 <script setup>
+import SetCardArtwork from '../components/SetCardArtwork.vue'
+import { useSetArtworkRetry } from '../utils/setArtworkRetry.js'
+
 import RbIcon from '../components/icons/RbIcon.vue'
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { tokenMatch } from '../utils/search.js'
@@ -246,6 +245,7 @@ import { usePortfolioStore } from '../stores/portfolio'
 import AddItemModal from '../components/AddItemModal.vue'
 import PriceChart from '../components/PriceChart.vue'
 
+const artworkRetry = useSetArtworkRetry()
 const store = usePortfolioStore()
 
 const route = useRoute()
