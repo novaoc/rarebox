@@ -1,0 +1,1926 @@
+{
+  "schema": 1,
+  "source": {
+    "provider": "TCGplayer via TCGCSV published daily archive",
+    "credit": "TCGplayer guide via TCGCSV",
+    "documentation": "https://tcgcsv.com/docs",
+    "archive": "https://tcgcsv.com/archive/tcgplayer/prices-{}.ppmd.7z",
+    "dateConvention": "UTC date in archive URL and validated member path, not HTTP modification, Git commit or retrieval date.",
+    "quoteConvention": "Positive Normal-subtype marketPrice, or midPrice (listed median) when market is absent. When no positive Normal quote exists, accept just one unambiguous positive guide price across documented subtypes. Never blend prices or use low/high, ask, sale or raw-card quotes. Omit conflicting or missing rows.",
+    "catalog": "https://github.com/novaoc/rarebox",
+    "catalogRevision": "d497ff3c974e42cc5e4313b42e19f65b6fcc07bc",
+    "catalogFiles": {
+      "mtg": {
+        "path": "public/sealed-index/mtg.json",
+        "stamp": "2026-12-16T20:06:25Z",
+        "sha256": "f1609374744e799e1e57e7a4486084c66d9501722b96a16681b921654f3df2b9",
+        "rows": 3858
+      },
+      "yugioh": {
+        "path": "public/sealed-index/yugioh.json",
+        "stamp": "2026-12-16T20:06:25Z",
+        "sha256": "11658fcd569b352c2cc9beff1876f25d1dd98ac976d6f53a2ba9d6b022ade73c",
+        "rows": 1223
+      },
+      "pokemon": {
+        "path": "public/sealed-index/pokemon.json",
+        "stamp": "2026-12-16T20:06:25Z",
+        "sha256": "b145baf0123353a8b58b9556e99c6cd239138dae696605f0eaf5b6dcaa6805e6",
+        "rows": 2991
+      },
+      "one-piece": {
+        "path": "public/sealed-index/one-piece.json",
+        "stamp": "2026-12-16T20:06:25Z",
+        "sha256": "1b1b6be068c7cef1cd7b0d85b64219a18d0139e52bc834e2510b52343564c8dc",
+        "rows": 467
+      },
+      "lorcana": {
+        "path": "public/sealed-index/lorcana.json",
+        "stamp": "2026-12-16T20:06:25Z",
+        "sha256": "cfa5bec4bcf81b164a28d43c3cc28d401de10a3308be9c005633ad196dc930d5",
+        "rows": 188
+      },
+      "pokemon-jp": {
+        "path": "public/sealed-index/pokemon-jp.json",
+        "stamp": "2026-12-16T20:06:25Z",
+        "sha256": "7b6b1ab2aac0fd7ca3fdaf6fa149692cd4afa65b6faa5a94ea37e068e77a7412",
+        "rows": 383
+      },
+      "riftbound": {
+        "path": "public/sealed-index/riftbound.json",
+        "stamp": "2026-12-16T20:06:25Z",
+        "sha256": "f7521ad17dad9aa6133bc434220f572e8f30f75e67bb4859214a81ed3c739caf",
+        "rows": 86
+      }
+    },
+    "currency": "USD",
+    "scope": "Present-day immutable catalog identities joined to historical archive quotes. Can omit discontinued/unlisted IDs and is not a market census.",
+    "methodTags": "mid-price-fallback.json gives date indexes for each product/league selected from the listed median fallback. Every recorded point not listed there selected marketPrice."
+  },
+  "requestedDates": 35,
+  "days": {
+    "2026-11-12": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-12.ppmd.7z",
+      "sha256": "2cf8985395732cf2d582960549d60353898560e54d3de33cdba0fbabcd46d520",
+      "archiveBytes": 4202661,
+      "archiveUTCDate": "2026-11-12",
+      "priceGroupFiles": {
+        "71": 21,
+        "68": 87,
+        "89": 15,
+        "3": 221,
+        "85": 461,
+        "1": 457,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2782,
+          "midPrice": 462
+        },
+        "yugioh": {
+          "marketPrice": 681,
+          "midPrice": 284
+        },
+        "pokemon": {
+          "marketPrice": 1926,
+          "midPrice": 309
+        },
+        "one-piece": {
+          "marketPrice": 364,
+          "midPrice": 36
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 180
+        },
+        "pokemon-jp": {
+          "marketPrice": 193,
+          "midPrice": 79
+        },
+        "riftbound": {
+          "marketPrice": 69,
+          "midPrice": 6
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-13": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-13.ppmd.7z",
+      "sha256": "f3d97ed33373b9040ff60a261af4f13d8b551c7d90b5e21553ae40186649cee9",
+      "archiveBytes": 4213055,
+      "archiveUTCDate": "2026-11-13",
+      "priceGroupFiles": {
+        "71": 21,
+        "68": 87,
+        "89": 15,
+        "85": 462,
+        "3": 221,
+        "1": 457,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2785,
+          "midPrice": 461
+        },
+        "yugioh": {
+          "marketPrice": 677,
+          "midPrice": 286
+        },
+        "pokemon": {
+          "marketPrice": 1920,
+          "midPrice": 315
+        },
+        "one-piece": {
+          "marketPrice": 363,
+          "midPrice": 38
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 180
+        },
+        "pokemon-jp": {
+          "marketPrice": 193,
+          "midPrice": 79
+        },
+        "riftbound": {
+          "midPrice": 7,
+          "marketPrice": 70
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-14": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-14.ppmd.7z",
+      "sha256": "3b391fc781fb79dbbb81cf1aba2aa912443c90a4f63c49ec54bb0e3d2e33940e",
+      "archiveBytes": 4205970,
+      "archiveUTCDate": "2026-11-14",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 88,
+        "3": 221,
+        "85": 462,
+        "1": 457,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2792,
+          "midPrice": 456
+        },
+        "yugioh": {
+          "marketPrice": 678,
+          "midPrice": 286
+        },
+        "pokemon": {
+          "marketPrice": 1921,
+          "midPrice": 312
+        },
+        "one-piece": {
+          "marketPrice": 363,
+          "midPrice": 39
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 180
+        },
+        "pokemon-jp": {
+          "marketPrice": 192,
+          "midPrice": 79
+        },
+        "riftbound": {
+          "marketPrice": 70,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-15": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-15.ppmd.7z",
+      "sha256": "a3202dc761bff5410db543715a3b1f787c29be725a9e33097e693fa5e1b0c486",
+      "archiveBytes": 4205253,
+      "archiveUTCDate": "2026-11-15",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 88,
+        "85": 462,
+        "3": 221,
+        "1": 457,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2785,
+          "midPrice": 456
+        },
+        "yugioh": {
+          "marketPrice": 678,
+          "midPrice": 283
+        },
+        "pokemon": {
+          "marketPrice": 1916,
+          "midPrice": 315
+        },
+        "one-piece": {
+          "midPrice": 41,
+          "marketPrice": 363
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 180
+        },
+        "pokemon-jp": {
+          "marketPrice": 195,
+          "midPrice": 76
+        },
+        "riftbound": {
+          "marketPrice": 72,
+          "midPrice": 5
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-16": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-16.ppmd.7z",
+      "sha256": "6b8515bfd3fb57ef5ce092f68bf7c16475e7f6a430b6cc5e4c0ec4fb0a51ba01",
+      "archiveBytes": 4202450,
+      "archiveUTCDate": "2026-11-16",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 88,
+        "3": 221,
+        "85": 462,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2790,
+          "midPrice": 467
+        },
+        "yugioh": {
+          "marketPrice": 679,
+          "midPrice": 282
+        },
+        "pokemon": {
+          "marketPrice": 1912,
+          "midPrice": 311
+        },
+        "one-piece": {
+          "midPrice": 40,
+          "marketPrice": 364
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 179
+        },
+        "pokemon-jp": {
+          "marketPrice": 194,
+          "midPrice": 75
+        },
+        "riftbound": {
+          "marketPrice": 73,
+          "midPrice": 4
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-17": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-17.ppmd.7z",
+      "sha256": "88909c60706a9a1be478ad65ab2c6723b37bbb42439c37e5bada735a1a7616b5",
+      "archiveBytes": 4207387,
+      "archiveUTCDate": "2026-11-17",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 88,
+        "3": 221,
+        "85": 462,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "midPrice": 478,
+          "marketPrice": 2780
+        },
+        "yugioh": {
+          "marketPrice": 677,
+          "midPrice": 283
+        },
+        "pokemon": {
+          "marketPrice": 1921,
+          "midPrice": 310
+        },
+        "one-piece": {
+          "midPrice": 43,
+          "marketPrice": 363
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 179
+        },
+        "pokemon-jp": {
+          "marketPrice": 195,
+          "midPrice": 74
+        },
+        "riftbound": {
+          "marketPrice": 74,
+          "midPrice": 3
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-18": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-18.ppmd.7z",
+      "sha256": "69d17c0ffd32f084ecc2b519429625db7a59903b5fec9334754021a0adb77f6f",
+      "archiveBytes": 4208035,
+      "archiveUTCDate": "2026-11-18",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 88,
+        "3": 221,
+        "85": 462,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2800,
+          "midPrice": 479
+        },
+        "yugioh": {
+          "marketPrice": 676,
+          "midPrice": 288
+        },
+        "pokemon": {
+          "marketPrice": 1924,
+          "midPrice": 308
+        },
+        "one-piece": {
+          "marketPrice": 363,
+          "midPrice": 41
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 179
+        },
+        "pokemon-jp": {
+          "marketPrice": 194,
+          "midPrice": 74
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 2
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-19": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-19.ppmd.7z",
+      "sha256": "2a4db776a9a2396028846eb777786f516c0875364a095309ddc1faf71abcdfd8",
+      "archiveBytes": 4225745,
+      "archiveUTCDate": "2026-11-19",
+      "priceGroupFiles": {
+        "68": 88,
+        "71": 21,
+        "89": 15,
+        "3": 222,
+        "85": 462,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2798,
+          "midPrice": 470
+        },
+        "yugioh": {
+          "marketPrice": 671,
+          "midPrice": 284
+        },
+        "pokemon": {
+          "marketPrice": 1920,
+          "midPrice": 313
+        },
+        "one-piece": {
+          "midPrice": 41,
+          "marketPrice": 364
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 179
+        },
+        "pokemon-jp": {
+          "marketPrice": 194,
+          "midPrice": 76
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 2
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-20": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-20.ppmd.7z",
+      "sha256": "1adf92808c4e80bd91eef038a8aab490749d58551c18c5da2ff858fd319398a7",
+      "archiveBytes": 4218543,
+      "archiveUTCDate": "2026-11-20",
+      "priceGroupFiles": {
+        "71": 21,
+        "68": 88,
+        "89": 15,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2803,
+          "midPrice": 475
+        },
+        "yugioh": {
+          "marketPrice": 670,
+          "midPrice": 283
+        },
+        "pokemon": {
+          "marketPrice": 1924,
+          "midPrice": 333
+        },
+        "one-piece": {
+          "midPrice": 39,
+          "marketPrice": 366
+        },
+        "lorcana": {
+          "marketPrice": 179,
+          "midPrice": 2
+        },
+        "pokemon-jp": {
+          "marketPrice": 194,
+          "midPrice": 77
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 2
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-21": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-21.ppmd.7z",
+      "sha256": "fa28890813ef3aac7be7957b5ca0c82770167261e1f91a352f3abacfa3631591",
+      "archiveBytes": 4245651,
+      "archiveUTCDate": "2026-11-21",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 88,
+        "3": 222,
+        "85": 463,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2799,
+          "midPrice": 478
+        },
+        "yugioh": {
+          "marketPrice": 674,
+          "midPrice": 283
+        },
+        "pokemon": {
+          "midPrice": 330,
+          "marketPrice": 1927
+        },
+        "one-piece": {
+          "midPrice": 41,
+          "marketPrice": 367
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 179
+        },
+        "pokemon-jp": {
+          "marketPrice": 194,
+          "midPrice": 77
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 2
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-22": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-22.ppmd.7z",
+      "sha256": "44550ab9a458a92e01b22dd4c64e40063504604d7edcf5c4beca66c62c4b22c2",
+      "archiveBytes": 4227028,
+      "archiveUTCDate": "2026-11-22",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 88,
+        "3": 222,
+        "85": 463,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2795,
+          "midPrice": 481
+        },
+        "yugioh": {
+          "marketPrice": 674,
+          "midPrice": 283
+        },
+        "pokemon": {
+          "marketPrice": 1916,
+          "midPrice": 326
+        },
+        "one-piece": {
+          "midPrice": 40,
+          "marketPrice": 366
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 179
+        },
+        "pokemon-jp": {
+          "marketPrice": 195,
+          "midPrice": 77
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 2
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-23": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-23.ppmd.7z",
+      "sha256": "4832850d8e9d702481d3d18a5fa10ae94ff7a44b74cf53ab6f265bd2dba3bb23",
+      "archiveBytes": 4213621,
+      "archiveUTCDate": "2026-11-23",
+      "priceGroupFiles": {
+        "89": 15,
+        "68": 88,
+        "71": 21,
+        "3": 222,
+        "85": 463,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2793,
+          "midPrice": 483
+        },
+        "yugioh": {
+          "marketPrice": 674,
+          "midPrice": 283
+        },
+        "pokemon": {
+          "midPrice": 326,
+          "marketPrice": 1920
+        },
+        "one-piece": {
+          "midPrice": 40,
+          "marketPrice": 366
+        },
+        "lorcana": {
+          "midPrice": 2,
+          "marketPrice": 179
+        },
+        "pokemon-jp": {
+          "marketPrice": 195,
+          "midPrice": 80
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 2
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-24": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-24.ppmd.7z",
+      "sha256": "d265a0a42055d9c38d2858b19d9515c57cbd2291765f08d0f7bc6d571a36cae9",
+      "archiveBytes": 4238483,
+      "archiveUTCDate": "2026-11-24",
+      "priceGroupFiles": {
+        "89": 15,
+        "68": 90,
+        "71": 21,
+        "3": 222,
+        "85": 463,
+        "1": 459,
+        "2": 660
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2798,
+          "midPrice": 485
+        },
+        "yugioh": {
+          "marketPrice": 674,
+          "midPrice": 283
+        },
+        "pokemon": {
+          "midPrice": 327,
+          "marketPrice": 1922
+        },
+        "one-piece": {
+          "midPrice": 41,
+          "marketPrice": 368
+        },
+        "lorcana": {
+          "marketPrice": 181,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 196,
+          "midPrice": 79
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 2
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-25": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-25.ppmd.7z",
+      "sha256": "00536da52eb6899b6710c622ed2571455d1633173bc9af9522c1d9e09906d135",
+      "archiveBytes": 4219073,
+      "archiveUTCDate": "2026-11-25",
+      "priceGroupFiles": {
+        "89": 15,
+        "68": 90,
+        "71": 21,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2797,
+          "midPrice": 482
+        },
+        "yugioh": {
+          "marketPrice": 674,
+          "midPrice": 283
+        },
+        "pokemon": {
+          "midPrice": 329,
+          "marketPrice": 1931
+        },
+        "one-piece": {
+          "midPrice": 43,
+          "marketPrice": 368
+        },
+        "lorcana": {
+          "marketPrice": 181,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 196,
+          "midPrice": 81
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 3
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-26": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-26.ppmd.7z",
+      "sha256": "ff2290c84aa0e4dcb908cb3ed0f642c7d695c96637575831e203c8d5ed4ed019",
+      "archiveBytes": 4237666,
+      "archiveUTCDate": "2026-11-26",
+      "priceGroupFiles": {
+        "89": 15,
+        "68": 90,
+        "71": 21,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2800,
+          "midPrice": 490
+        },
+        "yugioh": {
+          "marketPrice": 675,
+          "midPrice": 285
+        },
+        "pokemon": {
+          "midPrice": 335,
+          "marketPrice": 1927
+        },
+        "one-piece": {
+          "midPrice": 45,
+          "marketPrice": 368
+        },
+        "lorcana": {
+          "marketPrice": 181,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 193,
+          "midPrice": 83
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 3
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-27": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-27.ppmd.7z",
+      "sha256": "7429afcea4023b4ee1a86dd3a55a4605d193f073e10d11c89550f5799b0136c2",
+      "archiveBytes": 4229852,
+      "archiveUTCDate": "2026-11-27",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 90,
+        "3": 222,
+        "85": 463,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "midPrice": 479,
+          "marketPrice": 2812
+        },
+        "yugioh": {
+          "marketPrice": 683,
+          "midPrice": 282
+        },
+        "pokemon": {
+          "midPrice": 327,
+          "marketPrice": 1928
+        },
+        "one-piece": {
+          "midPrice": 44,
+          "marketPrice": 371
+        },
+        "lorcana": {
+          "marketPrice": 181,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 194,
+          "midPrice": 86
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 3
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-28": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-28.ppmd.7z",
+      "sha256": "84bfd41e18fee7e2471adba55fde25b4e131959a6aa2ec81fdbc6cf246d65bcc",
+      "archiveBytes": 4248572,
+      "archiveUTCDate": "2026-11-28",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 90,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "midPrice": 477,
+          "marketPrice": 2811
+        },
+        "yugioh": {
+          "marketPrice": 688,
+          "midPrice": 278
+        },
+        "pokemon": {
+          "marketPrice": 1927,
+          "midPrice": 334
+        },
+        "one-piece": {
+          "marketPrice": 372,
+          "midPrice": 45
+        },
+        "lorcana": {
+          "marketPrice": 181,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 195,
+          "midPrice": 86
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 3
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-29": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-29.ppmd.7z",
+      "sha256": "75fe59844c7ef22f47b3c6fd4e920b44c7c12a399b0cf9468c3f295a7d7cfbee",
+      "archiveBytes": 4230948,
+      "archiveUTCDate": "2026-11-29",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 90,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2811,
+          "midPrice": 473
+        },
+        "yugioh": {
+          "marketPrice": 688,
+          "midPrice": 278
+        },
+        "pokemon": {
+          "marketPrice": 1929,
+          "midPrice": 331
+        },
+        "one-piece": {
+          "marketPrice": 372,
+          "midPrice": 47
+        },
+        "lorcana": {
+          "marketPrice": 181,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 195,
+          "midPrice": 84
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 3
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-11-30": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-11-30.ppmd.7z",
+      "sha256": "e663cdc17435d7df4167ddff9bca302f74d817992c7315c23e148d0c375f8126",
+      "archiveBytes": 4225113,
+      "archiveUTCDate": "2026-11-30",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 90,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2814,
+          "midPrice": 469
+        },
+        "yugioh": {
+          "marketPrice": 687,
+          "midPrice": 276
+        },
+        "pokemon": {
+          "marketPrice": 1933,
+          "midPrice": 332
+        },
+        "one-piece": {
+          "midPrice": 45,
+          "marketPrice": 373
+        },
+        "lorcana": {
+          "marketPrice": 181,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 195,
+          "midPrice": 83
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 3
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-01": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-01.ppmd.7z",
+      "sha256": "adfdeee3cd27d668b36addcd33d52af71d58ddaf429657a5a9f1ee9256408cdf",
+      "archiveBytes": 4241933,
+      "archiveUTCDate": "2026-12-01",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 90,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2812,
+          "midPrice": 469
+        },
+        "yugioh": {
+          "marketPrice": 687,
+          "midPrice": 274
+        },
+        "pokemon": {
+          "marketPrice": 1932,
+          "midPrice": 331
+        },
+        "one-piece": {
+          "midPrice": 44,
+          "marketPrice": 375
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "midPrice": 84,
+          "marketPrice": 194
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 2
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-02": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-02.ppmd.7z",
+      "sha256": "77da36be1e2e66a5dea846f2f1feb954ed349d7f89f4ac5987a7a0b11afb4d4c",
+      "archiveBytes": 4238839,
+      "archiveUTCDate": "2026-12-02",
+      "priceGroupFiles": {
+        "68": 90,
+        "89": 15,
+        "71": 21,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2809,
+          "midPrice": 469
+        },
+        "yugioh": {
+          "marketPrice": 687,
+          "midPrice": 274
+        },
+        "pokemon": {
+          "marketPrice": 1938,
+          "midPrice": 332
+        },
+        "one-piece": {
+          "marketPrice": 375,
+          "midPrice": 44
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 194,
+          "midPrice": 84
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 6
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-03": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-03.ppmd.7z",
+      "sha256": "526fd9f5c949847aa333a65166c4faa9b847f794eae722000c0117d7d2ba9e04",
+      "archiveBytes": 4232418,
+      "archiveUTCDate": "2026-12-03",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 90,
+        "3": 222,
+        "85": 463,
+        "1": 459,
+        "2": 661
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2803,
+          "midPrice": 468
+        },
+        "yugioh": {
+          "marketPrice": 687,
+          "midPrice": 273
+        },
+        "pokemon": {
+          "marketPrice": 1947,
+          "midPrice": 324
+        },
+        "one-piece": {
+          "marketPrice": 374,
+          "midPrice": 45
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "midPrice": 84,
+          "marketPrice": 195
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-04": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-04.ppmd.7z",
+      "sha256": "959ad2890f8076ebdc4c3e10e3f88352c89fde497c743c892002f6cb69e4c38b",
+      "archiveBytes": 4251482,
+      "archiveUTCDate": "2026-12-04",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 92,
+        "3": 222,
+        "85": 463,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2804,
+          "midPrice": 464
+        },
+        "yugioh": {
+          "midPrice": 273,
+          "marketPrice": 689
+        },
+        "pokemon": {
+          "marketPrice": 1952,
+          "midPrice": 324
+        },
+        "one-piece": {
+          "midPrice": 42,
+          "marketPrice": 377
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 194,
+          "midPrice": 85
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-05": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-05.ppmd.7z",
+      "sha256": "d32208e7e1aa8853b30e8d1300053b5e49f9e7093b93aaf795cd8d0acbc0393a",
+      "archiveBytes": 4251207,
+      "archiveUTCDate": "2026-12-05",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 92,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "midPrice": 460,
+          "marketPrice": 2807
+        },
+        "yugioh": {
+          "midPrice": 272,
+          "marketPrice": 688
+        },
+        "pokemon": {
+          "marketPrice": 1946,
+          "midPrice": 321
+        },
+        "one-piece": {
+          "midPrice": 43,
+          "marketPrice": 377
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 196,
+          "midPrice": 85
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-06": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-06.ppmd.7z",
+      "sha256": "6f1be22a643f8768af2e8eaf63c472b5fb428d20142788f15f4303f1f093c646",
+      "archiveBytes": 4244301,
+      "archiveUTCDate": "2026-12-06",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 92,
+        "85": 463,
+        "3": 222,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2810,
+          "midPrice": 453
+        },
+        "yugioh": {
+          "marketPrice": 688,
+          "midPrice": 270
+        },
+        "pokemon": {
+          "marketPrice": 1944,
+          "midPrice": 321
+        },
+        "one-piece": {
+          "marketPrice": 376,
+          "midPrice": 43
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 198,
+          "midPrice": 83
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-07": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-07.ppmd.7z",
+      "sha256": "a43a9e0aa6dcf437664d03d84e14ab451368ced14b2381cc17b7b558d926e792",
+      "archiveBytes": 4233993,
+      "archiveUTCDate": "2026-12-07",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 92,
+        "85": 464,
+        "3": 222,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2811,
+          "midPrice": 456
+        },
+        "yugioh": {
+          "midPrice": 270,
+          "marketPrice": 689
+        },
+        "pokemon": {
+          "marketPrice": 1941,
+          "midPrice": 320
+        },
+        "one-piece": {
+          "marketPrice": 375,
+          "midPrice": 44
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 198,
+          "midPrice": 83
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-08": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-08.ppmd.7z",
+      "sha256": "2d5d2bc24e2f028816ec99a067a0c2a9c8ed24b6e841827c54214c5eaf4c6727",
+      "archiveBytes": 4239984,
+      "archiveUTCDate": "2026-12-08",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 92,
+        "3": 222,
+        "85": 464,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2811,
+          "midPrice": 456
+        },
+        "yugioh": {
+          "marketPrice": 689,
+          "midPrice": 271
+        },
+        "pokemon": {
+          "marketPrice": 1940,
+          "midPrice": 324
+        },
+        "one-piece": {
+          "marketPrice": 375,
+          "midPrice": 44
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 199,
+          "midPrice": 82
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-09": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-09.ppmd.7z",
+      "sha256": "f30b8ff4706d8c7b7957eb988b5a30bff505b8217e79e0ef5c21fa214bbd9306",
+      "archiveBytes": 4234904,
+      "archiveUTCDate": "2026-12-09",
+      "priceGroupFiles": {
+        "89": 15,
+        "68": 92,
+        "71": 21,
+        "3": 222,
+        "85": 464,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2810,
+          "midPrice": 456
+        },
+        "yugioh": {
+          "midPrice": 271,
+          "marketPrice": 688
+        },
+        "pokemon": {
+          "marketPrice": 1948,
+          "midPrice": 318
+        },
+        "one-piece": {
+          "marketPrice": 375,
+          "midPrice": 45
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 201,
+          "midPrice": 79
+        },
+        "riftbound": {
+          "marketPrice": 76,
+          "midPrice": 6
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-10": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-10.ppmd.7z",
+      "sha256": "8dae699ac2993d96ece2c9d6c61654a3710f89ac56b0b5ec66b3aac47c7f2e0c",
+      "archiveBytes": 4241402,
+      "archiveUTCDate": "2026-12-10",
+      "priceGroupFiles": {
+        "89": 15,
+        "71": 21,
+        "68": 92,
+        "85": 464,
+        "3": 222,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2811,
+          "midPrice": 460
+        },
+        "yugioh": {
+          "midPrice": 272,
+          "marketPrice": 689
+        },
+        "pokemon": {
+          "marketPrice": 1944,
+          "midPrice": 320
+        },
+        "one-piece": {
+          "marketPrice": 376,
+          "midPrice": 45
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 201,
+          "midPrice": 78
+        },
+        "riftbound": {
+          "marketPrice": 76,
+          "midPrice": 6
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-11": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-11.ppmd.7z",
+      "sha256": "62ce3a106cdfc82fe087d2d9c72602722c057f44a563ca8a0bc465a6c2dc6eaa",
+      "archiveBytes": 4250677,
+      "archiveUTCDate": "2026-12-11",
+      "priceGroupFiles": {
+        "89": 16,
+        "71": 21,
+        "68": 92,
+        "3": 222,
+        "85": 464,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2813,
+          "midPrice": 461
+        },
+        "yugioh": {
+          "marketPrice": 691,
+          "midPrice": 272
+        },
+        "pokemon": {
+          "marketPrice": 1948,
+          "midPrice": 322
+        },
+        "one-piece": {
+          "marketPrice": 376,
+          "midPrice": 47
+        },
+        "lorcana": {
+          "marketPrice": 180,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 201,
+          "midPrice": 78
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-12": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-12.ppmd.7z",
+      "sha256": "827cf35dc7e4e144f24d7909d62a7991d349036e3dc5604bb36185873d3178c2",
+      "archiveBytes": 4273042,
+      "archiveUTCDate": "2026-12-12",
+      "priceGroupFiles": {
+        "89": 16,
+        "71": 21,
+        "68": 92,
+        "3": 222,
+        "85": 464,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2814,
+          "midPrice": 462
+        },
+        "yugioh": {
+          "marketPrice": 689,
+          "midPrice": 272
+        },
+        "pokemon": {
+          "marketPrice": 1943,
+          "midPrice": 324
+        },
+        "one-piece": {
+          "marketPrice": 377,
+          "midPrice": 47
+        },
+        "lorcana": {
+          "marketPrice": 179,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 201,
+          "midPrice": 77
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 7
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-13": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-13.ppmd.7z",
+      "sha256": "6669fd0773c7765244edc4534de8fd418ee3c7b3e081e1ff3f4e36de996c8301",
+      "archiveBytes": 4255686,
+      "archiveUTCDate": "2026-12-13",
+      "priceGroupFiles": {
+        "89": 16,
+        "71": 21,
+        "68": 92,
+        "3": 222,
+        "85": 464,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2815,
+          "midPrice": 458
+        },
+        "yugioh": {
+          "midPrice": 271,
+          "marketPrice": 690
+        },
+        "pokemon": {
+          "marketPrice": 1944,
+          "midPrice": 319
+        },
+        "one-piece": {
+          "marketPrice": 376,
+          "midPrice": 48
+        },
+        "lorcana": {
+          "marketPrice": 179,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 202,
+          "midPrice": 74
+        },
+        "riftbound": {
+          "marketPrice": 75,
+          "midPrice": 6
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-14": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-14.ppmd.7z",
+      "sha256": "91b86f9663ffe7d48e28cc6c5733045b1cc272cf86aac8c6466276d642a71269",
+      "archiveBytes": 4239619,
+      "archiveUTCDate": "2026-12-14",
+      "priceGroupFiles": {
+        "89": 16,
+        "68": 92,
+        "71": 21,
+        "3": 222,
+        "85": 464,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2818,
+          "midPrice": 454
+        },
+        "yugioh": {
+          "marketPrice": 690,
+          "midPrice": 272
+        },
+        "pokemon": {
+          "marketPrice": 1948,
+          "midPrice": 318
+        },
+        "one-piece": {
+          "marketPrice": 376,
+          "midPrice": 48
+        },
+        "lorcana": {
+          "marketPrice": 179,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 202,
+          "midPrice": 75
+        },
+        "riftbound": {
+          "marketPrice": 76,
+          "midPrice": 5
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-15": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-15.ppmd.7z",
+      "sha256": "b4ecc98dd2b696fcbf528689bfe642d6f12cf346322133a46481fef7c65468b5",
+      "archiveBytes": 4264957,
+      "archiveUTCDate": "2026-12-15",
+      "priceGroupFiles": {
+        "89": 12,
+        "68": 92,
+        "71": 21,
+        "3": 222,
+        "85": 464,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2826,
+          "midPrice": 452
+        },
+        "yugioh": {
+          "midPrice": 271,
+          "marketPrice": 691
+        },
+        "pokemon": {
+          "marketPrice": 1949,
+          "midPrice": 316
+        },
+        "one-piece": {
+          "marketPrice": 376,
+          "midPrice": 48
+        },
+        "lorcana": {
+          "marketPrice": 179,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 203,
+          "midPrice": 76
+        },
+        "riftbound": {
+          "marketPrice": 76,
+          "midPrice": 6
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    },
+    "2026-12-16": {
+      "status": "verified",
+      "url": "https://tcgcsv.com/archive/tcgplayer/prices-2026-12-16.ppmd.7z",
+      "sha256": "2ab3ae970b2c11e7cd4fb9cea979e6a148f1e2bdfbd54874b2cb59f726328946",
+      "archiveBytes": 4258835,
+      "archiveUTCDate": "2026-12-16",
+      "priceGroupFiles": {
+        "89": 12,
+        "71": 21,
+        "68": 92,
+        "3": 222,
+        "85": 464,
+        "1": 459,
+        "2": 662
+      },
+      "quotes": {
+        "mtg": {
+          "marketPrice": 2827,
+          "midPrice": 453
+        },
+        "yugioh": {
+          "midPrice": 264,
+          "marketPrice": 694
+        },
+        "pokemon": {
+          "marketPrice": 1962,
+          "midPrice": 321
+        },
+        "one-piece": {
+          "marketPrice": 375,
+          "midPrice": 50
+        },
+        "lorcana": {
+          "marketPrice": 179,
+          "midPrice": 1
+        },
+        "pokemon-jp": {
+          "marketPrice": 203,
+          "midPrice": 77
+        },
+        "riftbound": {
+          "marketPrice": 77,
+          "midPrice": 5
+        },
+        "one-piece-jp": {
+          "marketPrice": 3
+        }
+      },
+      "conflictingProducts": {},
+      "multipleGroupProducts": {}
+    }
+  },
+  "excludedIdentities": {
+    "explicit_other_language": 26,
+    "conflicting_identity": 0
+  },
+  "files": {
+    "mtg": {
+      "products": 3378,
+      "observedDates": 35,
+      "productsWithHistory": 3371,
+      "quotes": 114498,
+      "midPriceFallback": 16352,
+      "first": "2026-11-12",
+      "last": "2026-12-16"
+    },
+    "yugioh": {
+      "products": 992,
+      "observedDates": 35,
+      "productsWithHistory": 988,
+      "quotes": 33619,
+      "midPriceFallback": 9715,
+      "first": "2026-11-12",
+      "last": "2026-12-16"
+    },
+    "pokemon": {
+      "products": 2423,
+      "observedDates": 35,
+      "productsWithHistory": 2400,
+      "quotes": 78948,
+      "midPriceFallback": 11278,
+      "first": "2026-11-12",
+      "last": "2026-12-16"
+    },
+    "one-piece": {
+      "products": 425,
+      "observedDates": 35,
+      "productsWithHistory": 424,
+      "quotes": 14491,
+      "midPriceFallback": 1516,
+      "first": "2026-11-12",
+      "last": "2026-12-16"
+    },
+    "lorcana": {
+      "products": 183,
+      "observedDates": 35,
+      "productsWithHistory": 183,
+      "quotes": 6341,
+      "midPriceFallback": 47,
+      "first": "2026-11-12",
+      "last": "2026-12-16"
+    },
+    "pokemon-jp": {
+      "products": 288,
+      "observedDates": 35,
+      "productsWithHistory": 286,
+      "quotes": 9663,
+      "midPriceFallback": 2789,
+      "first": "2026-11-12",
+      "last": "2026-12-16"
+    },
+    "riftbound": {
+      "products": 84,
+      "observedDates": 35,
+      "productsWithHistory": 84,
+      "quotes": 2771,
+      "midPriceFallback": 162,
+      "first": "2026-11-12",
+      "last": "2026-12-16"
+    },
+    "one-piece-jp": {
+      "products": 3,
+      "observedDates": 35,
+      "productsWithHistory": 3,
+      "quotes": 105,
+      "midPriceFallback": 0,
+      "first": "2026-11-12",
+      "last": "2026-12-16"
+    }
+  }
+}
