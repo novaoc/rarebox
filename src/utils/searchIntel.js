@@ -143,6 +143,77 @@ async function codeIndexFast() {
   ])
 }
 
+// A separated regional collector suffix signals an exact printing: "DR3 EN013".
+// Do not infer a code from generic letters followed by digits: "Dragon LV3"
+// is an ordinary title. A legacy hyphenated
+// printing (e.g. LOB-001) is eligible when its native set is already verified.
+const YGO_REGION_COLLECTOR = /^(?:EN[A-Z]?|AE|DE|ES|FR|IT|JP|KR|PT|SC|SP|TC)\d{2,4}$/
+const YGO_LEGACY_COLLECTOR = /^(?:[AEFGIS])?\d{1,4}$/
+const YGO_SET_PREFIX = /^[A-Z0-9]{2,8}$/
+
+function scopedYgoCode(tokens, index) {
+  const canon = tokens.map(token => token.replace(/[\u2010-\u2015\u2212]/g, '-').toUpperCase())
+  // An explicit compound always outranks inferred whitespace.
+  for (const regional of [true, false]) {
+    for (let at = 0; at < canon.length; at++) {
+      const [prefix, collector, extra] = canon[at].split('-')
+      if (extra !== undefined || !collector || !YGO_SET_PREFIX.test(prefix)) continue
+      if (regional ? YGO_REGION_COLLECTOR.test(collector) :
+          YGO_LEGACY_COLLECTOR.test(collector) && index?.get(prefix)?.some(set => set.game === 'yugioh')) {
+        return { code: canon[at], at, consumeNext: false }
+      }
+    }
+  }
+  for (let at = 0; at + 1 < canon.length; at++) {
+    const [prefix, collector] = canon.slice(at, at + 2)
+    if (YGO_SET_PREFIX.test(prefix) && YGO_REGION_COLLECTOR.test(collector)) {
+      return { code: prefix + '-' + collector, at, consumeNext: true }
+    }
+  }
+  return null
+}
+
+// Do not wait for every game's cold registry on an explicit YGO printing.
+// Public name rows can identify a native set title, never supply a card/
+// rarity/quote: the existing exact provider path must still verify all three.
+async function ygoExactCodeIndex(index, code) {
+  const prefix = code.split('-')[0]
+  if (index?.get(prefix)?.some(set => set.game === 'yugioh')) return index
+  const onceAvailable = promise => promise.then(rows => {
+    if (!rows?.length) throw new Error('No matching Yu-Gi-Oh set')
+    return rows
+  })
+  const native = onceAvailable(getProvider('yugioh').getSets().then(rows =>
+    rows.filter(row => String(row.code).toUpperCase() === prefix)))
+  const shipped = onceAvailable(import('../services/nameSearch.js').then(async ({ loadIndex }) => {
+    const titles = new Set()
+    const literal = new Set()
+    for (const [game, title, printed] of await loadIndex()) {
+      if (game !== 'yugioh' || typeof title !== 'string' || !title || title.length > 160 ||
+          typeof printed !== 'string' || !printed.toUpperCase().startsWith(prefix + '-')) continue
+      titles.add(title)
+      if (printed.toUpperCase() === code) literal.add(title)
+    }
+    const candidates = literal.size ? literal : titles
+    return candidates.size <= 3 ? [...candidates].map(name => ({ id: name, name, total: 0 })) : []
+  }))
+  let timer
+  try {
+    const rows = await Promise.race([
+      Promise.any([native, shipped]).catch(() => null),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1700) }),
+    ])
+    if (!rows?.length) return index
+    // Scope provisional hints to this query. Do not poison the authoritative
+    // registry, or replace other games sharing the same set abbreviation.
+    const partial = new Map(index || [])
+    partial.NAMES = index?.NAMES
+    partial.set(prefix, [...(index?.get(prefix) || []),
+      ...rows.map(row => ({ game: 'yugioh', setId: row.id, name: row.name, lang: null, total: row.total || 0 }))])
+    return partial
+  } finally { clearTimeout(timer) }
+}
+
 /** Token looks like a deliberate set code, not a word. */
 function codeLike(rawToken) {
   // digit-bearing: EB2, OP-05, SV8a, sv3pt5, 2x2 — letters/digits mixed tails
@@ -226,7 +297,9 @@ export async function parseQuery(q, { game } = {}) {
   const soft = [] // code-shaped tokens that resolved to nothing — dropped from clean text
   const understood = []
   const rest = []
-  const index = await codeIndexFast()
+  let index = await codeIndexFast()
+  const ygoCode = game === 'yugioh' ? scopedYgoCode(tokens, index) : null
+  if (ygoCode) index = await ygoExactCodeIndex(index, ygoCode.code)
   const names = index?.NAMES || null
   const magicScope = game === 'mtg' || (!game && tokens.some(t =>
     index?.get(t.toUpperCase())?.some(set => set.game === 'mtg')))
@@ -238,7 +311,8 @@ export async function parseQuery(q, { game } = {}) {
   if (names) {
     for (let n = 3; n >= 2; n--) {
       for (let i = 0; i + n <= tokens.length; i++) {
-        if ([...Array(n).keys()].some(k => consumed.has(i + k))) continue
+        if ([...Array(n).keys()].some(k => consumed.has(i + k) ||
+            (ygoCode && (i + k === ygoCode.at || (ygoCode.consumeNext && i + k === ygoCode.at + 1))))) continue
         const key = tokens.slice(i, i + n).join('').toUpperCase().replace(/[^A-Z0-9]/g, '')
         const hits = names.get(key)
         if (hits?.length) {
@@ -252,12 +326,18 @@ export async function parseQuery(q, { game } = {}) {
   // A real compound printing code outranks digits in a name, e.g.
   // M-Warrior #1 LOB-EN076. Resolve before considering bare/# numbers.
   const explicitCodes = new Map()
-  for (let i = 0; i < tokens.length; i++) {
-    if (consumed.has(i)) continue
-    const hit = splitPrintingCode(index, tokens[i], consumed.has(i + 1) ? null : tokens[i + 1])
-    if (hit && (!game || hit.sets.some(set => set.game === game))) {
-      explicitCodes.set(i, hit)
-      if (hit.consumeNext) i++
+  if (ygoCode) {
+    const hit = splitPrintingCode(index, ygoCode.code)
+    const ygoSets = hit?.sets.filter(set => set.game === 'yugioh')
+    if (ygoSets?.length) explicitCodes.set(ygoCode.at, { ...hit, sets: ygoSets, consumeNext: ygoCode.consumeNext })
+  } else if (game !== 'yugioh') {
+    for (let i = 0; i < tokens.length; i++) {
+      if (consumed.has(i)) continue
+      const hit = splitPrintingCode(index, tokens[i], consumed.has(i + 1) ? null : tokens[i + 1])
+      if (hit && (!game || hit.sets.some(set => set.game === game))) {
+        explicitCodes.set(i, hit)
+        if (hit.consumeNext) i++
+      }
     }
   }
   for (let i = 0; i < tokens.length; i++) {
@@ -306,9 +386,14 @@ export async function parseQuery(q, { game } = {}) {
       // never when they're common words ("ice charizard")
       const lower = !/\d/.test(t) && t !== t.toUpperCase()
       if (!(lower && CODE_STOPWORDS.has(tl))) {
-        const hits = resolveCode(index, t, { exactOnly: lower })
-        if (hits) { sets.push(...hits); continue }
+        const hits = game === 'yugioh'
+          ? index.get(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))?.filter(set => set.game === 'yugioh')
+          : resolveCode(index, t, { exactOnly: lower })
+        if (hits?.length) { sets.push(...hits); continue }
       }
+      // Preserve verified card-name syntax such as "Armed Dragon LV3" in
+      // the YGO name lane; an unknown word is not an exact set or printing.
+      if (game === 'yugioh') { rest.push(t); continue }
       // A digit-bearing code-shaped token that resolved to NOTHING ("eb9",
       // a typo'd set) must not stay in the text — name matching would then
       // demand the literal token in the card name and zero the results.
@@ -343,7 +428,7 @@ export async function parseQuery(q, { game } = {}) {
     ? tokens.map(t => t === uncertain ? 'SV0' + t.slice(-1) : t).join(' ')
     : null
   const conflictingLanguage = sets.length > 0 && !setsFinal.length
-  return { clean: rest.join(' '), lang, conflictingLanguage, printingCode, sets: dedupeSets(setsFinal), number, rarity, soft, understood, suggestion }
+  return { unresolvedYgoCode: printingCode ? null : (ygoCode?.code || null), clean: rest.join(' '), lang, conflictingLanguage, printingCode, sets: dedupeSets(setsFinal), number, rarity, soft, understood, suggestion }
 }
 
 function dedupeSets(sets) {
@@ -564,7 +649,11 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // the game is explicit and a separate collector number follows it.
   const lorcanaSet = requestedGame === 'lorcana' && /^(?:set\s*)?(\d{1,2})[\s-]+#?(\d{1,3})(?:\s|$)/i.exec(scope.text)
   const parseText = lorcanaSet ? scope.text.replace(lorcanaSet[0], '#' + lorcanaSet[2] + ' ') : scope.text
-  const parsed = await parseQuery(nick ? nick.q : parseText, { game: requestedGame })
+  const ygoScoped = provSet?.size === 1 && provSet.has('yugioh')
+  const parsed = await parseQuery(nick ? nick.q : parseText, { game: requestedGame || (ygoScoped ? 'yugioh' : null) })
+  if (parsed.unresolvedYgoCode) {
+    return { cards: [], sealed: [], total: 0, understood: ['Printing: ' + parsed.unresolvedYgoCode] }
+  }
   if (lorcanaSet) {
     const setId = String(Number(lorcanaSet[1]))
     const name = printedSets.lorcana[setId]
