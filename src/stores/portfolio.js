@@ -7,21 +7,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { loadState, saveState, isStale as _isStale, hasNeverPriced as _hasNeverPriced } from '../db.js'
 import { findSafeRiftboundGradedMatch } from '../utils/riftboundVariant.js'
-import { compareShelfCosts, exactCurrentObservation, matchesSavedObservation } from '../utils/shelfValuation.js'
+import { compareShelfCosts, estimatedUnit, exactCurrentObservation, finiteMoney, matchesSavedObservation } from '../utils/shelfValuation.js'
 import { mergeObservedPrices } from '../utils/portfolioHistory.js'
-
-/** Finite shelf display value; $0 is valid (never collapse with ||). */
-function finiteMoney(v) {
-  return typeof v === 'number' && Number.isFinite(v) ? v : null
-}
-function itemShelfValue(item) {
-  if (!item) return 0
-  if (item.type === 'card') {
-    return finiteMoney(item.currentMarketPrice) ?? finiteMoney(item.purchasePrice) ?? 0
-  }
-  if (item.type === 'sealed') return finiteMoney(item.currentValue)
-  return finiteMoney(item.currentValue) ?? finiteMoney(item.purchasePrice) ?? 0
-}
 
 // Legacy localStorage keys (for migration)
 const LEGACY_PORTFOLIOS_KEY = 'rarebox_portfolios'
@@ -162,22 +149,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     portfolios.value.find(p => p.id === activePortfolioId.value) || portfolios.value[0]
   )
 
-  const totalPortfolioValue = computed(() => {
-    return portfolios.value.reduce((total, p) => {
-      return total + p.items.reduce((sum, item) => {
-        const qty = item.quantity || 1
-        return sum + itemShelfValue(item) * qty
-      }, 0)
-    }, 0)
-  })
-
-  const totalCostBasis = computed(() => {
-    return portfolios.value.reduce((total, p) => {
-      return total + p.items.reduce((sum, item) => {
-        return sum + (item.purchasePrice || 0) * (item.quantity || 1)
-      }, 0)
-    }, 0)
-  })
+  const allShelfStats = computed(() => compareShelfCosts(portfolios.value.flatMap(p => p.items)))
+  const totalPortfolioValue = computed(() => allShelfStats.value.estimated)
+  const totalCostBasis = computed(() => allShelfStats.value.recordedPaid)
 
   // ── Portfolio CRUD ───────────────────────────────────────────────────
 
@@ -375,12 +349,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     for (const item of portfolio.items) {
       const quote = exactCurrentObservation(item)
       if (quote) marketQuotes[item.id] = quote
-      const price = itemShelfValue(item)
-      // Include explicit $0 market values; skip only when nothing finite exists.
-      if (finiteMoney(item.type === 'card' ? item.currentMarketPrice : item.currentValue) != null
-        || finiteMoney(item.purchasePrice) != null) {
-        if (Number.isFinite(price)) values[item.id] = price
-      }
+      // Display estimates may be saved, but purchase cost is not a price.
+      const estimate = estimatedUnit(item)
+      if (estimate != null) values[item.id] = estimate
     }
 
     if (Object.keys(values).length === 0) return
@@ -388,9 +359,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     const list = snapshots.value[portfolioId] || []
     const todayIdx = list.findIndex(s => s.date === today)
     if (todayIdx >= 0) {
-      list[todayIdx] = { date: today, ts, values, marketQuotes }
+      list[todayIdx] = { date: today, ts, values, marketQuotes, valuesKind: 'estimate-v1' }
     } else {
-      list.push({ date: today, ts, values, marketQuotes })
+      list.push({ date: today, ts, values, marketQuotes, valuesKind: 'estimate-v1' })
     }
 
     if (list.length > MAX_SNAPSHOTS) list.splice(0, list.length - MAX_SNAPSHOTS)

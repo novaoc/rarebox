@@ -1,7 +1,11 @@
 // Cost and market are separate observations. Legacy add paths stored a blank
 // purchase as 0, so only a confirmed zero is a known acquisition cost.
 export const finiteMoney = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null
-export const lotQuantity = item => Number.isSafeInteger(item?.quantity) && item.quantity > 0 ? item.quantity : 1
+export function lotQuantity(item) {
+  const input = item?.quantity
+  const quantity = typeof input === 'string' && /^\d+$/.test(input.trim()) ? Number(input) : input
+  return Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 1
+}
 export function paidUnit(item) {
   const paid = finiteMoney(item?.purchasePrice)
   return paid > 0 || (paid === 0 && item.purchasePriceRecorded === true) ? paid : null
@@ -11,26 +15,32 @@ const usd = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD
 export const money = value => value == null ? '—' : usd.format(value)
 export const signedMoney = value => value == null ? '—' : (value > 0 ? '+' : value < 0 ? '−' : '') + money(Math.abs(value))
 export const signedPct = value => value == null ? '—' : (value > 0 ? '+' : value < 0 ? '−' : '') + Math.abs(value).toFixed(1) + '%'
-export const paidTotal = item => paidUnit(item) == null ? null : paidUnit(item) * lotQuantity(item)
+const toCents = (amount, quantity) => Math.round(amount * quantity * 100 + 1e-8)
+export const paidTotal = item => paidUnit(item) == null ? null : toCents(paidUnit(item), lotQuantity(item)) / 100
+export const estimatedTotal = item => estimatedUnit(item) == null ? null : toCents(estimatedUnit(item), lotQuantity(item)) / 100
 
 export function compareShelfCosts(items) {
-  let total = 0, priced = 0, comparable = 0, paid = 0, pricedCost = 0, costed = 0
+  let total = 0, priced = 0, comparable = 0, paid = 0, pricedCost = 0, costed = 0, recordedPaid = 0
   for (const item of items) {
     const qty = lotQuantity(item)
     const value = estimatedUnit(item)
     const purchase = paidUnit(item)
-    if (purchase != null) costed++
+    if (purchase != null) {
+      costed++
+      recordedPaid += toCents(purchase, qty)
+    }
     if (value == null) continue
-    const cents = Math.round(value * 100) * qty
+    const cents = toCents(value, qty)
     total += cents
     priced++
     if (purchase == null) continue
     comparable++
-    paid += Math.round(purchase * 100) * qty
+    paid += toCents(purchase, qty)
     pricedCost += cents
   }
   return {
     count: items.length, priced, costed, comparable,
+    recordedPaid: costed ? recordedPaid / 100 : null,
     estimated: priced ? total / 100 : null,
     compareEstimated: comparable ? pricedCost / 100 : null,
     paid: comparable ? paid / 100 : null,
@@ -42,7 +52,8 @@ export function compareShelfCosts(items) {
 export function lotGain(item) {
   const value = estimatedUnit(item)
   const paid = paidUnit(item)
-  return value == null || paid == null ? null : (Math.round(value * 100) - Math.round(paid * 100)) * lotQuantity(item) / 100
+  const quantity = lotQuantity(item)
+  return value == null || paid == null ? null : (toCents(value, quantity) - toCents(paid, quantity)) / 100
 }
 
 export function lotGainPct(item) {

@@ -804,12 +804,10 @@ runEval('portfolio refresh never routes graded non-Pokémon through raw getTcgPr
     'DashboardView must not collapse graded/sealed $0 into cost')
 
   const excel = read('src/utils/excel.js')
-  assert(/function finiteMoney|Number\.isFinite/.test(excel),
-    'excel getCurrentValue must use finite/nullish semantics')
-  assert(/finiteMoney\(item\.currentMarketPrice\)\s*\?\?\s*finiteMoney\(item\.purchasePrice\)/.test(excel),
-    'excel must preserve explicit card $0 (no || purchase fallback)')
-  assert(/finiteMoney\(item\.currentValue\)\s*\?\?\s*finiteMoney\(item\.purchasePrice\)/.test(excel),
-    'excel must preserve explicit graded/sealed $0')
+  assert(/estimatedUnit\(item\)/.test(excel) && /estimatedTotal\(item\)/.test(excel) && /compareShelfCosts\(/.test(excel),
+    'Excel must share finite estimate and matched-cost semantics with Binder')
+  assert(/paidTotal\(item\)/.test(excel) && /lotGain\(item\)/.test(excel),
+    'Excel must keep missing paid amounts and estimates out of gain/loss')
   assert(!/item\.currentMarketPrice \|\| item\.purchasePrice \|\| 0/.test(excel),
     'excel must not collapse card $0 with || purchasePrice')
   assert(!/item\.currentValue \|\| item\.purchasePrice \|\| 0/.test(excel),

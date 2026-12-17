@@ -2,7 +2,7 @@
   <section class="portfolio-chart-wrapper" aria-label="Value History">
     <div class="chart-top">
       <h2 class="section-title">Value History</h2>
-      <div v-if="!loading && selected.points.length > 1" class="chart-controls" aria-label="Time period">
+      <div v-if="!loading && hasRecorded" class="chart-controls" aria-label="Time period">
         <button v-for="r in ranges" :key="r.value" class="range-btn"
           :class="{ active: activeRange === r.value }" :aria-pressed="activeRange === r.value"
           @click="activeRange = r.value">{{ r.label }}</button>
@@ -11,6 +11,7 @@
     <p v-if="loading" class="history-note" role="status">Loading recorded prices…</p>
     <template v-else>
       <p v-if="filtered.length" class="history-note history-coverage" aria-live="polite">
+        <strong>{{ selected.source === 'saved' ? 'Saved shelf estimates' : 'Recorded prices' }}</strong> ·
         {{ selected.covered }} of {{ selected.total }} {{ selected.total === 1 ? 'holding' : 'holdings' }}
         · {{ filtered.length }} recorded {{ filtered.length === 1 ? 'date' : 'dates' }}
         <template v-if="filtered.length > 1"> · {{ dateText(filtered[0].x) }} to {{ dateText(filtered.at(-1).x) }}</template>
@@ -23,10 +24,18 @@
           <p>One dated observation. A trend needs two dates.</p>
         </div>
       </div>
-      <p v-else class="history-empty" role="status">No matching dated prices to chart yet.</p>
+      <p v-else class="history-empty" role="status">{{ hasRecorded ? 'No dated prices or saved estimates in this period.' : 'No dated prices or saved estimates yet.' }}</p>
+      <button v-if="filtered.length < 2 && hasRecorded && activeRange !== 'all'"
+        type="button" class="range-btn" @click="activeRange = 'all'">View all dates</button>
+      <p v-if="filtered.length && selected.covered < selected.total" class="history-note">
+        The line covers only these holdings, not your full shelf value.
+      </p>
       <p v-if="filtered.length" class="history-note">
-        Dates are UTC. The chart tracks the same holdings at each date using current quantities, not past transactions.
-        <template v-if="filtered.length > 1"> The line connects recorded dates only. Conflicting prices for the same day are omitted.</template>
+        Dates are UTC. The same holdings and current quantities are used at every point.
+        <template v-if="selected.source === 'saved'">
+          Older snapshots may include purchase costs. These are saved shelf estimates, not verified historical market prices.
+        </template>
+        <template v-else-if="filtered.length > 1">The line connects recorded dates only. Conflicting prices for the same day are omitted.</template>
       </p>
     </template>
   </section>
@@ -34,9 +43,10 @@
 
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
-import { comparableHistory, exactSeries, mergeObservedPrices, observedWindow } from '../utils/portfolioHistory'
-import { exactCurrentObservation, lotQuantity, matchesSavedObservation, money } from '../utils/shelfValuation.js'
+import { exactSeries, mergeObservedPrices, savedShelfEstimates, selectShelfHistory } from '../utils/portfolioHistory'
+import { estimatedTotal, exactCurrentObservation, lotQuantity, matchesSavedObservation, money } from '../utils/shelfValuation.js'
 import { fetchPriceHistory, itemHistoryRef } from '../services/priceHistory'
+import { fetchSealedHistory } from '../services/sealedHistory.js'
 import { usePortfolioStore } from '../stores/portfolio'
 
 const store = usePortfolioStore()
@@ -49,8 +59,10 @@ const props = defineProps({
 const loading = ref(true)
 const chartSeries = ref([])
 const activeRange = ref('all')
-const selected = ref({ points: [], covered: 0, total: 0 })
-const filtered = computed(() => observedWindow(selected.value.points, activeRange.value))
+const measured = ref([])
+const hasRecorded = computed(() => measured.value.some(lot => lot.exact.length || lot.saved.length))
+const selected = computed(() => selectShelfHistory(measured.value, activeRange.value))
+const filtered = computed(() => selected.value.points)
 const dateText = ms => new Date(ms).toLocaleDateString(undefined, { timeZone: 'UTC', dateStyle: 'medium' })
 
 const ranges = [
@@ -157,17 +169,18 @@ async function buildPortfolioHistory() {
   const id = ++request
   const lots = props.portfolios.flatMap(p => p.items.map(item => ({ item, shelfId: p.id })))
   if (!lots.length) {
-    selected.value = { points: [], covered: 0, total: 0 }
+    measured.value = []
     loading.value = false
     return
   }
-  const measured = []
+  const records = []
   for (let i = 0; i < lots.length; i += 5) {
     if (request !== id) return
     const batch = await Promise.all(lots.slice(i, i + 5).map(async ({ item, shelfId }) => {
       // Legacy snapshot "values" may be cost fallbacks or a previous grade.
       // Only explicit quotes with a matching identity are safe to combine.
-      const saved = (store.snapshots[shelfId] || []).map(row => row.marketQuotes?.[item.id])
+      const local = store.snapshots[shelfId] || []
+      const observed = local.map(row => row.marketQuotes?.[item.id])
         .filter(row => matchesSavedObservation(item, row))
       const live = exactCurrentObservation(item)
       let archive = []
@@ -176,13 +189,21 @@ async function buildPortfolioHistory() {
           const history = await fetchPriceHistory(itemHistoryRef(item))
           archive = exactSeries(history, item.priceVariant)
         } catch { /* Exact archive searches may have no matching series. */ }
+      } else if (item.type === 'sealed') {
+        archive = await fetchSealedHistory(item)
       }
-      return { quantity: lotQuantity(item), series: mergeObservedPrices(archive, saved, live ? [live] : []) }
+      const quantity = lotQuantity(item)
+      return {
+        quantity,
+        currentCents: Math.round((estimatedTotal(item) ?? 0) * 100),
+        exact: mergeObservedPrices(archive, observed, live ? [live] : []),
+        saved: savedShelfEstimates(local, item.id),
+      }
     }))
-    measured.push(...batch)
+    records.push(...batch)
   }
   if (id !== request) return
-  selected.value = comparableHistory(measured)
+  measured.value = records
   loading.value = false
 }
 
@@ -210,7 +231,7 @@ watch([filtered, activeRange], ([display]) => {
       tickAmount: activeRange.value === '7d' ? 7 : activeRange.value === '1m' ? 6 : undefined,
     },
   }
-  chartSeries.value = [{ name: 'Estimated value', data: display }]
+  chartSeries.value = [{ name: selected.value.source === 'saved' ? 'Saved shelf estimates' : 'Recorded prices', data: display }]
 })
 
 // Debounce rebuild so rapid price refreshes don't trigger multiple full chart rebuilds

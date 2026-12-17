@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { DAY, exactSeries, observedWindow, sharedHistory } from '../../src/utils/portfolioHistory.js'
+import { DAY, exactSeries, observedWindow, sharedHistory, shelfWindow, savedShelfEstimates, selectShelfHistory } from '../../src/utils/portfolioHistory.js'
 
 const data = { variants: {
   normal: [{ date: '2026-01-01', price: 11 }],
@@ -71,7 +71,7 @@ assert.equal(lotGain(gifted), 20)
 assert.equal(lotGainPct(gifted), null, 'real zero cost has dollar change but no percent')
 assert.equal(lotGain(devalued), -50, 'true $0 market is priced')
 assert.deepEqual(compareShelfCosts([grade, known, unpriced, gifted]), {
-  count: 4, priced: 3, costed: 3, comparable: 2, estimated: 2165, compareEstimated: 140,
+  count: 4, priced: 3, costed: 3, comparable: 2, recordedPaid: 140, estimated: 2165, compareEstimated: 140,
   paid: 100, gain: 40, gainPct: 40
 })
 assert.equal(compareShelfCosts([{ ...grade, purchasePrice: null }]).gain, null)
@@ -108,5 +108,55 @@ assert.equal(onDifferentDates.points.length, 2)
 assert.deepEqual(comparableHistory([
   { quantity: 1, series: [{ x: x + 20, y: 0 }, { x: x + 500, y: 0 }] },
   { quantity: 2, series: [point('2027-03-01', 5)] },
-], stale), { covered: 1, total: 2, points: [{ x, y: 0 }] })
+], stale), { covered: 1, total: 2, coveredCents: 0, points: [{ x, y: 0 }] })
 console.log('PASS 232-holding staggered history chooses a fixed observed subset')
+
+const today = Date.parse('2026-12-17T02:12:00Z')
+const oldDates = [point('2026-10-22', 4), point('2026-12-10', 6)]
+const recent = [point('2026-12-12', 11), point('2026-12-16', 15)]
+assert.deepEqual(shelfWindow(oldDates, '7d', today), [])
+assert.deepEqual(shelfWindow(oldDates, '1m', today), oldDates.slice(1))
+assert.deepEqual(shelfWindow(oldDates, '6m', today), oldDates)
+assert.deepEqual(shelfWindow(oldDates, '1y', today), oldDates)
+assert.deepEqual(shelfWindow(oldDates, 'all', today), oldDates)
+const legacy = savedShelfEstimates([
+  { date: '2026-10-22', values: { box: 500 } },
+  { date: '2026-12-12', values: { box: 0 } },
+  { date: '2026-12-13', values: { box: 600 } },
+  { date: '2026-12-16', values: { box: 605 } },
+  { date: '2026-12-17', values: { box: 0 }, valuesKind: 'estimate-v1' },
+  { date: '2026-02-30', values: { box: 100 } },
+], 'box')
+assert.deepEqual(legacy.map(p => p.y), [500, 600, 605, 0])
+const collections = [
+  ...Array.from({ length: 195 }, () => ({ quantity: 1, currentCents: 600, exact: oldDates })),
+  ...Array.from({ length: 14 }, () => ({ quantity: 1, currentCents: 1500, exact: recent })),
+  ...Array.from({ length: 23 }, () => ({ quantity: 1, currentCents: 60500, exact: [], saved: legacy })),
+]
+const allRange = selectShelfHistory(collections, 'all', today)
+assert.equal(allRange.total, 232)
+assert.equal(allRange.covered, 23)
+assert.equal(allRange.source, 'saved', 'preserve valuable legacy estimates distinctly from cheap exact-printing history')
+assert.equal(allRange.points.length, 4)
+const exact7 = selectShelfHistory(collections.slice(0, 209), '7d', today)
+assert.equal(exact7.covered, 14, 'reselect a stable basket for each time window')
+assert.deepEqual(exact7.points.map(p => p.y), [154, 210])
+const exactOne = selectShelfHistory([{ quantity: 1, exact: recent.slice(1) }], '7d', today)
+assert.equal(exactOne.points.length, 1)
+const unequalDays = selectShelfHistory([
+  { quantity: 1, exact: recent.slice(0, 1) },
+  { quantity: 2, exact: recent.slice(1) },
+], '7d', today)
+assert.deepEqual(unequalDays.points, [point('2026-12-16', 30)], 'do not pretend mismatched quotes share a date')
+const correctQuantity = compareShelfCosts([{ ...known, quantity: '3', currentMarketPrice: 0.335, purchasePrice: 0.123 }, unpriced])
+assert.equal(correctQuantity.estimated, 1.01)
+assert.equal(correctQuantity.recordedPaid, 40.37)
+assert.equal(correctQuantity.paid, 0.37)
+assert.equal(correctQuantity.gain, .64)
+const { buildSummarySheet } = await import('../../src/utils/excel.js')
+const exported = Object.fromEntries(buildSummarySheet({name:'Sample',items:[{ ...known, quantity: '3', currentMarketPrice: 0.335, purchasePrice: 0.123 }, unpriced]}))
+assert.equal(exported['Total Quantity'], 4)
+assert.equal(exported['Recorded Purchase Cost'], 40.37)
+assert.equal(exported['Estimated Value'], 1.01)
+assert.equal(exported['Estimated Gain/Loss'], .64)
+console.log('PASS calendar windows, dated legacy values, dollar coverage, totals and Excel')
