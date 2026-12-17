@@ -197,7 +197,7 @@ export function convertRow(row) {
 // Full RFC-4180-style parse over the whole text: handles escaped quotes
 // ("") inside quoted fields and newlines inside quoted fields (e.g. Notes),
 // which a per-line split silently corrupts into extra bogus rows.
-function parseCsvRows(text) {
+export function parseCsvRows(text) {
   const rows = []
   let row = []
   let field = ''

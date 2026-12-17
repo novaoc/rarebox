@@ -26,6 +26,7 @@ const evals = [
   'scripts/evals/sealed-history-recovered.mjs',
   'scripts/evals/booth-inventory.mjs',
   'scripts/evals/booth-excel.mjs',
+  'scripts/evals/spreadsheet-import.mjs',
   'scripts/evals/slab-guide.mjs',
   'scripts/evals/shelf-link.mjs',
   'scripts/evals/master-set-compact-mode.mjs',

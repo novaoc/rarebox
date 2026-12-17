@@ -32,6 +32,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   const settings = ref({ currency: 'USD', defaultPortfolioId: null })
   const snapshots = ref({})
   const initialized = ref(false)
+  let appImportInProgress = false
 
   // ── Persistence ──────────────────────────────────────────────────────
 
@@ -53,10 +54,10 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
   // Debounced save to IDB
   function persist() {
-    if (!initialized.value || (typeof window !== 'undefined' && window.__rareboxImporting)) return
+    if (!initialized.value || appImportInProgress || (typeof window !== 'undefined' && window.__rareboxImporting)) return
     if (debounceTimer) clearTimeout(debounceTimer)
     debounceTimer = setTimeout(async () => {
-      if (!initialized.value || (typeof window !== 'undefined' && window.__rareboxImporting)) return
+      if (!initialized.value || appImportInProgress || (typeof window !== 'undefined' && window.__rareboxImporting)) return
       try {
         await saveState(getState())
       } catch (e) {
@@ -67,7 +68,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
   // Immediate save (for beforeunload, reset, critical paths)
   async function persistNow() {
-    if (!initialized.value || (typeof window !== 'undefined' && window.__rareboxImporting)) return
+    if (!initialized.value || appImportInProgress || (typeof window !== 'undefined' && window.__rareboxImporting)) return
     if (debounceTimer) {
       clearTimeout(debounceTimer)
       debounceTimer = null
@@ -395,15 +396,41 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   // Adds the imported shelves alongside existing ones — an import must
   // never destroy the collection the user already has. Name collisions get
   // an "(imported)" suffix so both shelves stay distinguishable.
+  // Prepare the additive state without changing the loaded shelves. Failed
+  // writes leave the preview retryable and the active collection untouched.
   async function importAll(newPortfolios) {
-    const existingNames = new Set(portfolios.value.map(p => p.name.toLowerCase()))
-    for (const p of newPortfolios) {
-      if (existingNames.has(p.name.toLowerCase())) p.name = `${p.name} (imported)`
-      existingNames.add(p.name.toLowerCase())
+    if (!initialized.value || appImportInProgress || (typeof window !== 'undefined' && window.__rareboxImporting)) {
+      throw new Error('Collection storage unavailable')
     }
-    portfolios.value = [...portfolios.value, ...newPortfolios]
-    activePortfolioId.value = newPortfolios[0]?.id || activePortfolioId.value
-    await persistNow()
+    appImportInProgress = true
+    const pending = !!debounceTimer
+    if (debounceTimer) clearTimeout(debounceTimer)
+    debounceTimer = null
+    let committed = false
+    try {
+      const existingNames = new Set(portfolios.value.map(p => p.name.toLowerCase()))
+      const imported = newPortfolios.map(p => {
+        let name = p.name
+        for (let i = 1; existingNames.has(name.toLowerCase()); i++) {
+          name = p.name + (i === 1 ? ' (imported)' : ` (imported ${i})`)
+        }
+        existingNames.add(name.toLowerCase())
+        return { ...p, name }
+      })
+      const next = getState()
+      // Vue can supply proxied preview rows; store just serializable records.
+      const detached = JSON.parse(JSON.stringify(imported))
+      next.portfolios.push(...detached)
+      next.activePortfolioId = detached[0]?.id || next.activePortfolioId
+      if (!await saveState(next)) throw new Error('Collection import was not saved')
+      portfolios.value = [...portfolios.value, ...detached]
+      activePortfolioId.value = next.activePortfolioId
+      committed = true
+    } finally {
+      appImportInProgress = false
+      // Persist any in-memory updates queued while the additive save was running.
+      if (committed || pending) persist()
+    }
   }
 
   /**
