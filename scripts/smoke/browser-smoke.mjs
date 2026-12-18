@@ -430,26 +430,12 @@ async function installMasterSetCardIntercept(page) {
   const handler = (req) => {
     try {
       const url = req.url()
-      // pokemontcg.io set cards: q=set.id:…
-      if (
-        url.includes('api.pokemontcg.io')
-        && url.includes('/cards')
-        && (url.includes(`set.id:${SMOKE_MS_SET_ID}`) || url.includes(`set.id%3A${SMOKE_MS_SET_ID}`))
-      ) {
+      // Intercept the actual Rarebox Data set snapshot (not the retired API).
+      if (url.endsWith(`/catalog/pokemon/sets/${SMOKE_MS_SET_ID}.json`)) {
         hits += 1
-        const body = JSON.stringify({
-          data: SMOKE_MS_CARDS,
-          page: 1,
-          pageSize: 250,
-          count: SMOKE_MS_CARDS.length,
-          totalCount: SMOKE_MS_CARDS.length,
-        })
-        req.respond({
-          status: 200,
-          contentType: 'application/json',
-          headers: { 'access-control-allow-origin': '*' },
-          body,
-        })
+        const body = JSON.stringify(SMOKE_MS_CARDS.map(card => ({ ...card, image: card.images?.small || null })))
+        req.respond({ status: 200, contentType: 'application/json',
+          headers: { 'access-control-allow-origin': '*' }, body })
         return
       }
       // Do not stub /sets — empty responses would poison rarebox_en_sets localStorage.
@@ -1169,6 +1155,14 @@ async function main() {
       server = startPreview()
       await waitForHttp(`${BASE}/`)
       const page = await browser.newPage()
+      const retiredRequests = []
+      // Block the retired API even while normal external sources are reachable.
+      const network = await page.createCDPSession()
+      await network.send('Network.enable')
+      await network.send('Network.setBlockedURLs', {urls:['https://api.pokemontcg.io/*']})
+      page.on('request', request => {
+        if (new URL(request.url()).hostname === 'api.pokemontcg.io') retiredRequests.push(request.url())
+      })
 
       await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 })
       for (const route of Object.keys(ROUTES)) await assertPage(page, route)
@@ -1201,7 +1195,8 @@ async function main() {
       for (const route of ['/', '/search', '/sets', '/settings']) await assertPage(page, route)
       await assertMissingShelf(page, '/portfolio/smoke-missing-shelf-id')
 
-      console.log('\nBrowser smoke tests passed')
+      if (retiredRequests.length) throw new Error('Retired API requests: ' + retiredRequests.join(', '))
+      console.log('\nBrowser smoke tests passed (retired API blocked; zero requests)')
     } finally {
       await browser.close()
     }

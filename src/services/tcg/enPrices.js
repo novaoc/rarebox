@@ -1,11 +1,7 @@
-// EN Pokémon TCGplayer fallback prices — static asset built daily in CI
-// (scripts/build_en_prices.py) and shipped as /en-prices.json.
-//
-// Why: since Ascended Heroes (me2pt5, released 2026-01-30) api.pokemontcg.io
-// lists new-set cards but omits `tcgplayer.prices` entirely (URL only), and
-// Rarebox single-sourced EN spot prices from that field. Older sets (me1/me2
-// and back) still carry live prices, so this asset ONLY fills missing price
-// data — live pokemontcg.io prices stay authoritative (hasLivePrices gate).
+// English Pokémon daily TCGplayer guide asset built from TCGCSV in CI
+// (scripts/build_en_prices.py). Schema 2 retains exact printing variants,
+// quote dates and provenance. Older scalar assets are display-only fallback.
+// No live requests to the retired Pokémon TCG JSON API.
 //
 // Keys: `{pokemontcg set id}-{normalized collector number}` — lowercase, no
 // leading zeros ("001/217" → "1", "TG07" → "tg7", "SWSH001" → "swsh1"),
@@ -125,7 +121,7 @@ export function enPriceForCardId(priceMap, cardId) {
   return (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? v : null
 }
 
-/** Does this card carry usable live pokemontcg.io prices? 0 counts. */
+/** Does this card already carry usable TCGplayer prices? 0 counts. */
 export function hasLivePrices(tcgplayer) {
   const prices = tcgplayer?.prices
   if (!prices) return false

@@ -304,7 +304,7 @@ const types = [
   { value: 'sealed', label: 'Sealed Product', icon: 'box' },
 ]
 
-// Game / TCG. Pokémon keeps the rich pokemontcg.io flow; any other game is
+// Game / TCG. Pokémon keeps its dedicated catalog flow; any other game is
 // tracked via PriceCharting search (singles + sealed). A card passed in from
 // Pokémon search locks the game to pokemon.
 const game = ref(props.tcgCard?.game || 'pokemon')
@@ -326,7 +326,7 @@ const gradeOptions = computed(() => gradesByCompany[form.value.gradingCompany] |
 
 // Search legs can hand a FLAT Pokémon card (JP index results: `image`
 // instead of `images`, a string `set` like "Super Electric Breaker (SV8)",
-// top-level `price`) — normalize to the rich pokemontcg.io shape once so
+// top-level `price`) — normalize to the Pokémon card shape once so
 // the preview and both submit paths store images/set correctly. Cards
 // added through the raw flat shape saved with no picture and no set.
 const cardNorm = computed(() => {

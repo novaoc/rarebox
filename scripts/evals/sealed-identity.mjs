@@ -75,9 +75,23 @@ try {
   const casePoints = await fetchSealedHistory(card('Surging Sparks Booster Box Case'))
   const jpPoints = await fetchSealedHistory(Object.freeze(japanese))
   assert(result.length > 1 && casePoints.length > 1 && jpPoints.length > 1)
-  assert.equal(result.at(-1).y, 305)
-  assert.equal(casePoints.at(-1).y, 1845.52)
-  assert.equal(jpPoints.at(-1).y, 226.98)
+  const frozen = Date.parse('2026-12-16T00:00:00Z')
+  for (const [points, market, sku, oldQuote] of [
+    [result, 'pokemon', '565606', 305], [casePoints, 'pokemon', '580708', 1845.52],
+    [jpPoints, 'pokemon-jp', '565243', 226.98],
+  ]) {
+    assert.equal(points.find(p => p.x === frozen)?.y, oldQuote, 'published historical quote remains unchanged')
+    const current = await fixture(`/sealed-index/${market}.json`)
+    const archived = await fixture(`/sealed-history/${market}.json`)
+    const row = archived.series[sku]
+    const at = Date.parse(current.stamp)
+    const latestDate = Math.floor(at / 86400000) * 86400000
+    const finalArchiveDate = archived.days[row.at(-2)] * 86400000
+    const currentQuote = current.rows.find(r => String(r[0]) === sku)?.[4]
+    if (at <= Date.now() && latestDate > finalArchiveDate && Number.isFinite(currentQuote) && currentQuote > 0) {
+      assert.deepEqual(points.at(-1), { x: latestDate, y: currentQuote })
+    }
+  }
   assert.equal(legacy.tcgplayerId, undefined, 'recovered identity is ephemeral')
   for (const resource of ['/sealed-history/pokemon.json', '/sealed-history/pokemon-jp.json']) {
     assert.equal(calls.filter(x => x === resource).length, 1)

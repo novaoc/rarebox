@@ -563,7 +563,7 @@ async function refreshAllPrices() {
   const pokemonCards = allCardItems.filter(i => !i.game || i.game === 'pokemon')
   const otherTcgCards = allCardItems.filter(i => i.game && i.game !== 'pokemon')
 
-  // Pokemon EN cards — refresh all (pokemontcg.io is fast and bulk-friendly)
+  // Pokemon EN cards — refresh using Rarebox catalog and dated exact guides
   const enCards = pokemonCards.filter(i => !store.isJPCard(i))
   const jpCards = pokemonCards.filter(i => store.isJPCard(i))
 

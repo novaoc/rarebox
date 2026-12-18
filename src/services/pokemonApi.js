@@ -1,9 +1,7 @@
 import db from '../db.js'
 import { reviewedJpPromoAt, reviewedJpPromoById, reviewedJpPromosInSet } from './tcg/jpReviewedPromos.js'
-import { getEnPriceMap, enrichPokemonCard, hasLivePrices } from './tcg/enPrices.js'
-import { dsPokemonSets, dsPokemonSetCards, dsJapaneseSetCards, dsCardById } from './datasetFallback.js'
+import { dsPokemonSets, dsJapaneseSetCards } from './datasetFallback.js'
 import { englishCardById, englishCardsWithPrices, englishCatalogSetList, englishSetCards, searchEnglishCatalog } from './englishPokemonCatalog.js'
-const BASE_URL = 'https://api.pokemontcg.io/v2'
 
 const cache = new Map()
 const CACHE_TTL = 1000 * 60 * 60 // 1 hour in memory
@@ -81,75 +79,40 @@ function toDurableUrl(url, data) {
   db.state.put({ key: 'browse:url:' + url, value: JSON.parse(JSON.stringify(data)), ts: Date.now() }).catch(() => {})
 }
 
+// English Pokémon uses Rarebox's catalog and the dated static price asset only.
+// Errors remain errors; never fall back to the retired live JSON API.
 export async function searchCards(query, page = 1, pageSize = 20) {
-  try {
-    return await searchEnglishCatalog(query, { page, pageSize })
-  } catch {
-    const term = query.replace(/\s+/g, '*')
-    const url = `${BASE_URL}/cards?q=name:${encodeURIComponent(term)}*&page=${page}&pageSize=${pageSize}&orderBy=-set.releaseDate&select=id,name,number,set,supertype,rarity,tcgplayer,images`
-    const data = await fetchWithCache(url, { durable: false })
-    await enrichEnCards(data?.data)
-    return data
-  }
+  return searchEnglishCatalog(query, { page, pageSize })
 }
 
 export async function getCard(id, lang = null) {
-  // If explicitly marked as Japanese, use tcgdex
-  if (lang === 'ja') {
-    return getJapaneseCardDetail(id)
-  }
-  // x- ids live only in the EN extras supplement (TCGplayer-only cards
-  // like the ME promos) — pokemontcg.io would just 404 on them
+  if (lang === 'ja') return getJapaneseCardDetail(id)
+  // x- ids live only in the EN extras supplement (TCGplayer-only cards).
   if (/^x-/.test(String(id))) {
     const { extraCardById } = await import('./enExtras.js')
     const card = await extraCardById(id)
     if (card) return card
     throw new Error('extra card not in supplement')
   }
-  try { return await englishCardById(id) } catch { /* last-resort legacy cache/API */ }
-  const url = `${BASE_URL}/cards/${id}`
-  let data
-  try {
-    data = await fetchWithCache(url)
-  } catch (e) {
-    // pokemontcg.io down (500s for hours are routine) — the public dataset
-    // snapshot has the same card, at most a day behind
-    const card = await dsCardById(id).catch(() => null)
-    if (!card) throw e
-    await enrichEnCards([card])
-    return card
-  }
-  await enrichEnCards([data.data])
-  return data.data
+  return englishCardById(id)
 }
 
 export async function getSets() {
-  // Persist sets to localStorage — they rarely change
+  // Keep the existing local durable set list for offline use.
   const LS_KEY = 'rarebox_en_sets'
   const LS_TS = 'rarebox_en_sets_ts'
   const cached = localStorage.getItem(LS_KEY)
   const ts = localStorage.getItem(LS_TS)
-  // One corrupt localStorage write must not brick the sets list forever —
-  // parse failures fall through to the network
   try {
-    if (cached && ts && Date.now() - Number(ts) < 24 * 60 * 60 * 1000) {
-      return JSON.parse(cached)
-    }
-    if (cached && typeof navigator !== 'undefined' && !navigator.onLine) {
-      return JSON.parse(cached) // stale sets beat an offline error
-    }
+    if (cached && ts && Date.now() - Number(ts) < 24 * 60 * 60 * 1000) return JSON.parse(cached)
+    if (cached && typeof navigator !== 'undefined' && !navigator.onLine) return JSON.parse(cached)
   } catch { /* corrupt cache — refetch */ }
-  const url = `${BASE_URL}/sets?orderBy=-releaseDate&select=id,name,series,ptcgoCode,total,printedTotal,releaseDate,images`
   let sets
   try {
     sets = await englishCatalogSetList(dsPokemonSets)
   } catch (e) {
-    // stale localStorage beats an error; the dataset snapshot beats both
-    try {
-      if (cached) return JSON.parse(cached)
-    } catch { /* corrupt — try the dataset */ }
-    sets = (await fetchWithCache(url)).data
-    if (!sets) throw e
+    try { if (cached) return JSON.parse(cached) } catch { /* corrupt cache */ }
+    throw e
   }
   localStorage.setItem(LS_KEY, JSON.stringify(sets))
   localStorage.setItem(LS_TS, String(Date.now()))
@@ -157,40 +120,9 @@ export async function getSets() {
 }
 
 export async function getCardsBySet(setId, page = 1, pageSize = 36) {
-  try {
-    const all = await englishSetCards(setId)
-    const start = (page - 1) * pageSize
-    return { data: await englishCardsWithPrices(all.slice(start, start + pageSize)), totalCount: all.length }
-  } catch { /* try the legacy source or a cached result */ }
-  // orderBy=id, NOT number: the API's number sort is unstable across pages —
-  // page 2 of a >250-card set overlaps page 1 and silently drops the tail
-  // (verified on me2pt5: number→250 unique of 295, id→295). Ids embed the
-  // collector number, so display order is unchanged.
-  const url = `${BASE_URL}/cards?q=set.id:${setId}&page=${page}&pageSize=${pageSize}&orderBy=id&select=id,name,number,set,supertype,rarity,tcgplayer,images`
-  let data
-  try {
-    data = await fetchWithCache(url)
-  } catch (e) {
-    // API down — serve the dataset snapshot, paged the same way
-    const all = await dsPokemonSetCards(setId).catch(() => null)
-    if (!all) throw e
-    const start = (page - 1) * pageSize
-    data = { data: all.slice(start, start + pageSize), totalCount: all.length }
-  }
-  await enrichEnCards(data?.data)
-  return data
-}
-
-// Fill missing live prices from the CI-built static TCGplayer fallback
-// (/en-prices.json — scripts/build_en_prices.py). Since Ascended Heroes
-// (me2pt5) pokemontcg.io returns the tcgplayer URL only for new sets; older
-// sets still carry live prices, which always win — enrichment is a strict
-// no-op when tcgplayer.prices has usable data (see services/tcg/enPrices.js).
-async function enrichEnCards(cards) {
-  if (!Array.isArray(cards) || cards.length === 0) return
-  if (cards.every(c => hasLivePrices(c?.tcgplayer))) return
-  const priceMap = await getEnPriceMap()
-  for (const c of cards) enrichPokemonCard(c, priceMap)
+  const all = await englishSetCards(setId)
+  const start = (page - 1) * pageSize
+  return { data: await englishCardsWithPrices(all.slice(start, start + pageSize)), totalCount: all.length }
 }
 
 // Extract the best available market price from a card's TCGPlayer data.

@@ -59,22 +59,16 @@ function checkSets(sets, game, { totalsExpected = true } = {}) {
   ok(idDups === 0, `set ids unique when lowercased (${idDups} collisions)`)
 }
 
-// ── Pokémon EN (pokemontcg.io) ──────────────────────────────────────────────
+// ── Pokémon EN (Rarebox Data) ────────────────────────────────────────────────
+const EN_CATALOG = 'https://raw.githubusercontent.com/novaoc/rarebox-data/main/catalog/pokemon'
 async function testPokemonEN() {
-  console.log('\n━━ Pokémon EN (pokemontcg.io)')
-  const d = await getJson('https://api.pokemontcg.io/v2/sets?orderBy=-releaseDate&select=id,name,series,total,printedTotal,releaseDate')
-  const sets = (d.data || []).map(s => ({ id: s.id, name: s.name, total: s.total || s.printedTotal }))
+  console.log('\n━━ Pokémon EN (Rarebox Data)')
+  const sets = await getJson(EN_CATALOG + '/sets.json')
   checkSets(sets, 'pokemon')
-  const big = (d.data || []).filter(s => (s.total || 0) > 250)
-  info(`sets over the 250/page cap: ${big.map(s => `${s.name} (${s.total})`).join(', ') || 'none'}`)
-  // paginate the biggest one exactly like the app now does
-  const t = big[0] || d.data[0]
-  const cards = []
-  for (let page = 1; ; page++) {
-    const batch = (await getJson(`https://api.pokemontcg.io/v2/cards?q=set.id:${t.id}&page=${page}&pageSize=250&orderBy=id&select=id,name,number`)).data || []
-    cards.push(...batch)
-    if (batch.length < 250) break
-  }
+  const big = sets.filter(s => (s.total || 0) > 250)
+  info(`sets over 250 cards: ${big.map(s => `${s.name} (${s.total})`).join(', ') || 'none'}`)
+  const t = big[0] || sets[0]
+  const cards = await getJson(`${EN_CATALOG}/sets/${t.id}.json`)
   console.log(`  [${t.name}]`)
   checkCards(cards, { total: t.total })
 }
@@ -85,7 +79,7 @@ async function testPokemonJP() {
   const sets = await getJson('https://api.tcgdex.net/v2/ja/sets')
   ok(sets.length > 0, `${sets.length} JP sets`)
   // EN/JP id collision check — this caused JP logos on EN sets
-  const en = (await getJson('https://api.pokemontcg.io/v2/sets?select=id,name')).data || []
+  const en = await getJson(EN_CATALOG + '/sets.json')
   const enIds = new Set(en.map(s => String(s.id).toLowerCase()))
   const collisions = sets.filter(s => enIds.has(String(s.id).toLowerCase()))
   info(`JP ids colliding with EN ids when lowercased: ${collisions.length}` +

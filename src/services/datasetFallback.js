@@ -1,7 +1,6 @@
 /**
- * rarebox-data fallback — when a primary catalog API is down (pokemontcg.io
- * 500s for hours at a time; tcgdex too), Browse and card lookups fall back
- * to the public dataset the daily pipeline publishes:
+ * Rarebox Data — the primary English Pokémon catalog and a Japanese catalog
+ * fallback. Browse and card lookups use the public dataset published daily:
  * https://github.com/novaoc/rarebox-data (CC0, raw.githubusercontent, CORS *).
  *
  * The dataset is a daily snapshot — at most a day behind the APIs and

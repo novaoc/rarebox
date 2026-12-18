@@ -1455,7 +1455,7 @@ async function refreshPrices() {
 
   try {
     await Promise.allSettled([
-      // Raw EN cards — pokemontcg.io (bulk-friendly)
+      // Raw EN cards — Rarebox Data and dated exact guides
       mapPool(cardItems.filter(i => !store.isJPCard(i)), REFRESH_CONCURRENCY, async item => {
         try {
           const card = await getCard(item.cardId, item._lang)
