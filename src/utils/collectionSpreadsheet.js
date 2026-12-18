@@ -184,6 +184,7 @@ function providerItem(row, headers, rawHeaders) {
   if (sku) item.tcgplayerId = sku
   if (item.type === 'card') item.currentMarketPrice = estimate
   else item.currentValue = estimate
+  if (item.type === 'sealed' && estimate != null) item.sealedPriceMode = override != null ? 'manual' : 'imported-market'
   return item
 }
 const rowsOf = (workbook, name) => workbook?.Sheets?.[name]

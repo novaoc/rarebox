@@ -100,6 +100,22 @@ export function mergeSealedObservations(published, ...local) {
     !publishedDates.has(Math.floor(point?.x / DAY) * DAY)))
 }
 
+// Settle holdings independently with bounded concurrency. An inaccessible
+// or malformed holding cannot hold back the other slots in its old batch.
+export async function readHistoryLots(lots, read, onSettled, isCurrent = () => true) {
+  let cursor = 0
+  async function worker() {
+    while (isCurrent() && cursor < lots.length) {
+      const slot = cursor++
+      let rows = null
+      try { rows = await read(lots[slot]) } catch { /* leave this one holding unfilled */ }
+      if (!isCurrent()) return
+      onSettled(slot, rows)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(lots.length, 5) }, worker))
+}
+
 // If every holding has different recorded dates, choose a fixed subset
 // that actually overlaps. No value is carried forward or substituted.
 export function comparableHistory(lots, now = Date.now()) {
