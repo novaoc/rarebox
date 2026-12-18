@@ -1,5 +1,6 @@
 // Stable Rarebox IDs, with one bounded catalog load per set and a shared
 // compact search index. No queries to the retiring Pokémon TCG API here.
+import db from '../db.js'
 import { dsPokemonSets, dsPokemonSetCards } from './datasetFallback.js'
 import { attachExactEnPrices, enrichPokemonCard, getEnPriceAsset, normEnNumber } from './tcg/enPrices.js'
 
@@ -42,7 +43,32 @@ export function englishSetCards(setId) {
   const hit = sets.get(setId)
   if (hit && hit.expires > Date.now()) return hit.promise
   if (sets.size >= SET_LIMIT && !sets.has(setId)) sets.delete(sets.keys().next().value)
-  const promise = dsPokemonSetCards(setId)
+  // Persist only the price-free Rarebox catalog rows, never an old API
+  // response. A warmed browser can Browse and open exact printings offline;
+  // prices are attached from the separately dated asset at read time.
+  const key = 'browse:en:catalog-set:' + setId
+  const cachedRows = async () => {
+    try {
+      const rows = (await db.state.get(key))?.value
+      return Array.isArray(rows) && rows.length ? rows : null
+    } catch { return null }
+  }
+  const promise = (async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const rows = await cachedRows()
+      if (rows) return rows
+    }
+    try {
+      const rows = await dsPokemonSetCards(setId)
+      if (!rows.length) throw new Error('pokemon_catalog_empty')
+      db.state.put({ key, value: rows, ts: Date.now() }).catch(() => {})
+      return rows
+    } catch (e) {
+      const rows = await cachedRows()
+      if (rows) return rows
+      throw e
+    }
+  })()
   sets.set(setId, { promise, expires: Date.now() + TTL })
   promise.catch(() => { if (sets.get(setId)?.promise === promise) sets.delete(setId) })
   return promise
@@ -62,8 +88,12 @@ export async function englishCardsWithPrices(cards) {
 export async function englishCardById(id) {
   const split = String(id).lastIndexOf('-')
   if (split <= 0) throw new Error('pokemon_bad_id')
-  const [rows, asset] = await Promise.all([englishSetCards(id.slice(0, split)), getEnPriceAsset()])
-  const card = rows.find(c => c.id === id)
+  const [rows, asset] = await Promise.all([englishSetCards(id.slice(0, split)).catch(() => null), getEnPriceAsset()])
+  // An unavailable set snapshot is different from an available set which
+  // doesn't contain the id. Only use the exact compact-index identity in
+  // the former case; never substitute a related printing.
+  const row = rows ? null : (await englishIndex()).find(c => c.id === id)
+  const card = rows ? rows.find(c => c.id === id) : row && indexedCard(row)
   if (!card) throw new Error('pokemon_card_missing')
   return withPrices(card, asset)
 }

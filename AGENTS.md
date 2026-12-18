@@ -99,7 +99,7 @@ Default expectations:
 
 Important integrations:
 
-- Pokemon: pokemontcg.io plus official data/CDN patterns already in services.
+- English Pokemon: Rarebox Data catalog and bundled name/variant-price assets generated from TCGCSV. The retired Pokémon TCG JSON API must not be called, including on error; use cached exact catalog data or show unavailability. Static artwork URLs and static compatibility metadata remain separate.
 - Japanese Pokemon: tcgdex/Pokellector mappings; `_lang` must be preserved top-level and in cardData where expected.
 - MTG: Scryfall.
 - Yu-Gi-Oh: YGOPRODeck; set-specific prices often live in `card_sets[].set_price`.

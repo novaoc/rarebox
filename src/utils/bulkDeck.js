@@ -62,22 +62,9 @@ export async function lookupCard(entry) {
         .map(s => s.id)
       if (!setIds.length) return null
     }
-    let result
-    try {
-      result = await searchEnglishCatalog(entry.name, {
-        pageSize: 2, exactName: true, setIds, number: entry.number,
-      })
-    } catch {
-      // Only on catalog failure. Never retry a mismatch using fewer fields.
-      const name = entry.name.replace(/[^\p{L}\p{N} .'-]/gu, ' ')
-      const q = [`name:"${name}"`]
-      if (setIds) q.push('(' + setIds.map(s => `set.id:${s}`).join(' OR ') + ')')
-      if (entry.number) q.push(`number:${entry.number}`)
-      const response = await fetch('https://api.pokemontcg.io/v2/cards?pageSize=2&q=' + encodeURIComponent(q.join(' ')),
-        { signal: AbortSignal.timeout(15000) })
-      if (!response.ok) return null
-      result = await response.json()
-    }
+    const result = await searchEnglishCatalog(entry.name, {
+      pageSize: 2, exactName: true, setIds, number: entry.number,
+    })
     if (result.totalCount !== 1 || result.data?.length !== 1) return null
     const card = result.data[0]
     if (!card?.id || !fold(entry.name) || fold(card.name) !== fold(entry.name)) return null

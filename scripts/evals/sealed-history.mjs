@@ -5,7 +5,7 @@ import { fetchSealedHistory, readSealedSeries, sealedHistoryRef } from '../../sr
 const file = key => new URL('../../public/sealed-history/' + key + '.json', import.meta.url)
 const read = async key => JSON.parse(await readFile(file(key), 'utf8'))
 const day = text => Date.parse(text + 'T00:00:00Z')
-const now = day('2026-12-17')
+const now = day('2026-12-16') // freeze the historical anchor checks; current guide advances separately
 const product = (sku, extra) => ({ type: 'sealed', game: 'pokemon', tcgplayerId: sku, ...extra })
 const routes = await Promise.all(['pokemon', 'pokemon-jp', 'mtg', 'yugioh', 'lorcana', 'one-piece', 'one-piece-jp', 'riftbound']
   .map(async key => [key, await read(key)]))
@@ -52,8 +52,8 @@ for (const [key, doc] of routes) {
   count += products.length
   for (const [sku, row] of products) {
     assert(/^[1-9]\d*$/.test(sku) && Array.isArray(row) && row.length > 0 && row.length % 2 === 0)
-    const series = readSealedSeries(doc, { game: doc.game, lang: doc.lang, sku }, now)
-    assert.equal(series.length, row.length / 2)
+    const series = readSealedSeries(doc, { game: doc.game, lang: doc.lang, sku }, Date.now())
+    assert.equal(series.length, row.filter((_, i) => i % 2 === 0 && doc.days[row[i]] * 86400000 <= Date.now()).length)
     assert(series.every(({ x, y }, i) => y > 0 && (i === 0 || x > series[i - 1].x)))
   }
 }
@@ -77,13 +77,25 @@ globalThis.fetch = async url => {
   assert(Object.hasOwn(docs, n), 'same-origin game file only, no SKU or personal details in requests')
   return Response.json(docs[n])
 }
+// Independently derive the append expectation from the exact published catalog
+// row and its UTC stamp; daily asset refresh must not break an otherwise
+// identical integration test or encourage changing a valid dated quote.
+async function expectedWithLatest(item) {
+  const ref = sealedHistoryRef(item)
+  const archived = readSealedSeries(docs[ref.file], ref)
+  const index = JSON.parse(await readFile(new URL(`../../public/sealed-index/${ref.file}.json`, import.meta.url), 'utf8'))
+  const quote = index.rows.find(row => String(row[0]) === ref.sku)?.[4]
+  const stamp = Date.parse(index.stamp), x = Math.floor(stamp / 86400000) * 86400000
+  return Number.isFinite(quote) && quote > 0 && stamp <= Date.now() && x > (archived.at(-1)?.x ?? -Infinity)
+    ? [...archived, { x, y: quote }] : archived
+}
 try {
   const [a, b] = await Promise.all([fetchSealedHistory(product(503313)), fetchSealedHistory(product(506640))])
-  assert.equal(a.length, 58)
-  assert.equal(b.length, 58)
+  assert.deepEqual(a, await expectedWithLatest(product(503313)))
+  assert.deepEqual(b, await expectedWithLatest(product(506640)))
   assert.deepEqual([...calls].sort(), ['/sealed-history-recovered/manifest.json', '/sealed-history/pokemon.json', '/sealed-index/pokemon.json'].sort(),
     'without a recovered release, lots share one older-file request and the latest catalogue')
-  assert.equal((await fetchSealedHistory(jp)).length, 58)
+  assert.deepEqual(await fetchSealedHistory(jp), await expectedWithLatest(jp))
   assert.equal((await fetchSealedHistory(product('unknown product'))).length, 0)
   assert.deepEqual([...calls].sort(), ['/sealed-history-recovered/manifest.json', '/sealed-history/pokemon.json',
     '/sealed-index/pokemon.json', '/sealed-history/pokemon-jp.json', '/sealed-index/pokemon-jp.json'].sort())

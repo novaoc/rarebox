@@ -145,10 +145,10 @@ Pick Binder or Booth on first launch. Switch whenever you like without copying o
 ## Performance
 
 - Card database preloaded into IndexedDB — instant search with zero API calls for cached TCGs
-- Pokémon card data loads in ~10 seconds via the official bulk dataset on jsDelivr (20,000+ cards); prices stream in via a background pass with incremental saves and automatic resume
+- English Pokémon card data uses Rarebox Data’s public catalog snapshots and a compact local search index; exact TCGplayer market guides are built daily from TCGCSV.
 - Set data cached in localStorage for 24h — instant load on return visits
 - Multi-TCG API responses cached in memory (1h sets, 10min cards)
-- pokemontcg.io responses trimmed with `select=` — 50-60% smaller payloads
+- English Pokémon uses cached per-set snapshots; no requests to the retired Pokémon TCG JSON API.
 - DNS prefetch for all external domains (APIs and CDNs)
 - Chart rebuilds debounced (300ms), 404s cached as misses
 - Daily price snapshots use cached prices only — zero API calls
@@ -168,7 +168,7 @@ Pick Binder or Booth on first launch. Switch whenever you like without copying o
 - Vue Router (navigation)
 - XLSX (Excel export)
 - Tesseract.js (OCR for camera scan)
-- pokemontcg.io API (Pokémon card data + live prices)
+- [Rarebox Data](https://github.com/novaoc/rarebox-data) (English Pokémon catalog), TCGCSV (daily prices), static artwork CDNs and compatibility set metadata
 - tcgdex API (Japanese sets/cards, price history Nov 2022+)
 - Scryfall API (Magic sets/cards/prices, set symbol icons)
 - Lorcast API (Lorcana sets/cards/prices)
@@ -176,7 +176,7 @@ Pick Binder or Booth on first launch. Switch whenever you like without copying o
 - YGOPRODeck API (Yu-Gi-Oh! sets/cards/prices)
 - riftcodex.com API (Riftbound sets/cards/images)
 - PriceCharting JSON API (sealed + graded prices for all TCGs; Riftbound singles fallback)
-- tcgcsv.com TCGplayer dumps (Riftbound + Japanese Pokémon prices, via daily CI — see below)
+- tcgcsv.com TCGplayer dumps (English/Japanese Pokémon and Riftbound guides, via daily CI — see below)
 - Pokellector CDN (Japanese set logos)
 - Vercel (static hosting; the only serverless function left is `/api/og` for social-embed images)
 
@@ -204,7 +204,7 @@ getSetCards(id)  -> [{ id, name, number, image, price, rarity }]
 
 | TCG | Source | Status |
 |-----|--------|--------|
-| Pokémon | pokemontcg.io / tcgdex | ✅ dedicated `SetsView` with JP support |
+| Pokémon | Rarebox Data + TCGCSV / TCGdex | ✅ dedicated `SetsView` with JP support |
 | Magic | Scryfall (CORS `*`) | ✅ sets, cards, USD prices, set symbol icons |
 | Lorcana | Lorcast (CORS `*`) | ✅ sets, cards, USD prices |
 | One Piece | optcgapi (CORS allowed) | ✅ 20 sets, 3300+ cards, USD market prices |

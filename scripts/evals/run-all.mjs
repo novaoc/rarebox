@@ -58,6 +58,7 @@ const evals = [
   'scripts/evals/printing-routing.mjs',
   'scripts/evals/printing-search.mjs',
   'scripts/evals/english-pokemon-catalog.mjs',
+  'scripts/evals/retired-pokemon-api.mjs',
   ['python3', 'scripts/evals/pricecharting_full_grades.py'],
 ]
 

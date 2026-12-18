@@ -1,4 +1,4 @@
-// Multi-TCG search — fans out to Pokémon (pokemontcg.io), MTG (Scryfall),
+// Multi-TCG search — fans out to Pokémon (Rarebox Data), MTG (Scryfall),
 // Lorcana (Lorcast), One Piece (optcgapi), Riftbound (riftcodex), and
 // Yu-Gi-Oh! (YGOPRODeck) in parallel.
 // Results are normalised to a common shape so the search UI works for all.

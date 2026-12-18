@@ -6,7 +6,7 @@
 // IndexedDB (Dexie `prices_cache` table) so repeat lookups are instant and
 // survive reloads.
 //
-// Pokémon singles/graded continue to use the richer pokemontcg.io path; this
+// Pokémon singles/graded use the dedicated catalog and exact quote paths; this
 // service is what makes OTHER TCGs trackable in the app.
 
 import db from '../db'

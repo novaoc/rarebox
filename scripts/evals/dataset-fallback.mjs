@@ -60,8 +60,10 @@ await runEval('dataset fallback — app-shaped cards when upstream APIs die', as
   ok('set list maps to the app shape')
 
   const api = read('src/services/pokemonApi.js')
-  for (const fn of ['dsPokemonSets', 'dsPokemonSetCards', 'dsJapaneseSetCards', 'dsCardById']) {
-    assert(api.includes(fn), `pokemonApi must wire ${fn} into a failure path`)
+  const catalog = read('src/services/englishPokemonCatalog.js')
+  for (const fn of ['englishCatalogSetList', 'englishSetCards', 'englishCardById', 'dsJapaneseSetCards']) {
+    assert(api.includes(fn), `pokemonApi must wire ${fn} into the public catalog paths`)
   }
-  ok('pokemonApi failure paths wired to the dataset')
+  assert(catalog.includes('dsPokemonSetCards'), 'English browse must use the owned dataset')
+  ok('English primary and Japanese fallback paths wired to the dataset')
 })
