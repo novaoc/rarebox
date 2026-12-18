@@ -258,7 +258,9 @@ daily at 21:00 UTC (23:00 retry) and commits only when the data changed:
 |-------|----------|----------|
 | `public/riftbound-prices.json` | `scripts/build_riftbound_prices.py` | TCGplayer market prices for all Riftbound cards, keyed by product id |
 | `public/jp-prices.json` | `scripts/build_jp_prices.py` | TCGplayer prices for 16k+ Japanese Pokémon cards, keyed `set-number` |
-| `public/meta-decks/*.json` | `scripts/build_meta_decks.py` | Scraped meta decks per game (scrapers keep yesterday's file on failure) |
+| `public/meta-decks/*.json` | `scripts/build_meta_decks.py` | Labeled fallback snapshots; kept if the scraper fails |
+
+Meta Decks also queries the [Limitless public tournament API](https://docs.limitlesstcg.com/developer/tournaments) directly from the browser for Pokémon and supported Lorcana lists. It samples up to four recent events, caches the normalized lists for 24 hours on the device, respects a local request budget and provider cooldowns, and sends no collection or account data. The provider sees ordinary network requests (including the device’s network address); its limits may be shared by devices on the same network. These are played lists, not a global metagame ranking. Source dates and unmatched printings remain visible; when no recent complete lists are available, Rarebox labels saved snapshots and examples as fallbacks. Other games retain their existing source paths until complete-list payloads are verified.
 
 Each commit triggers the normal Vercel static deploy, so the app just fetches
 these as same-origin assets (works in plain `vite dev` too).

@@ -36,7 +36,7 @@
     </div>
 
     <div v-else class="meta-grid">
-      <div v-for="deck in metaDecks" :key="deck.name" class="meta-card">
+      <div v-for="deck in metaDecks" :key="[deck.name, deck.sourceUrl].join(':')" class="meta-card">
         <div class="meta-card-header">
           <h3>{{ deck.name }}</h3>
           <div class="meta-card-badges">
@@ -46,8 +46,8 @@
           </div>
         </div>
         <p class="meta-card-desc">{{ deck.description }}</p>
-        <p v-if="deck.listKind === 'event' && deck.eventDate === playedEvent.eventDate && deck.sourceUrl === playedEvent.sourceUrl" class="meta-card-desc">
-          Dec 3, 2026 · <a :href="playedEvent.sourceUrl" target="_blank" rel="noopener noreferrer">Original played list ↗</a>
+        <p v-if="deck.listKind === 'event' && deck.eventDate && deck.sourceUrl" class="meta-card-desc">
+          {{ deck.eventDate }} · <a :href="deck.sourceUrl" target="_blank" rel="noopener noreferrer">Original played list ↗</a>
         </p>
         <div class="meta-card-actions">
           <button
@@ -68,7 +68,7 @@
           <div v-for="card in deck.cards" :key="[card.name, card.setCode, card.number].join(':')" class="meta-card-row">
             <div class="meta-row-info">
               <div class="meta-row-name">{{ card.name }}</div>
-              <div class="meta-row-set">{{ card.setName || card.setCode }}</div>
+              <div class="meta-row-set">{{ card.setName || card.setCode }}<span v-if="card.identityStatus === 'source-only'"> · Unmatched printing</span></div>
             </div>
             <span class="meta-row-qty">×{{ card.quantity }}</span>
           </div>
@@ -81,7 +81,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import playedEvent from '../data/pokemonPlayedDeck.json'
 import { useDeckStore } from '../stores/decks'
 import { fetchLiveMetaDecks, getMetaExamples, META_SOURCES } from '../services/metaDecksApi'
 
@@ -110,14 +109,18 @@ const loading = ref(true)
 const source = ref('loading')
 const generatedAt = ref(null)
 const stale = ref(false)
+const cachedSource = ref(null)
 const sourceNote = computed(() => {
-  if (source.value === 'loading') return 'Checking the latest published snapshot.'
+  if (source.value === 'loading') return 'Checking tournament lists and saved snapshots.'
   if (source.value === 'examples') return 'No published tournament snapshot is available here. The lists below are not current meta rankings.'
   const day = generatedAt.value && new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium', timeZone: 'UTC',
   }).format(new Date(generatedAt.value))
+  if (source.value === 'limitless' || (source.value === 'cached' && cachedSource.value === 'limitless')) {
+    return `${source.value === 'cached' ? 'Saved copy. ' : ''}Recent played tournament lists (sampled events, not global rankings). Most recent event: ${day || 'unknown'} (UTC).${stale.value ? ' Most recent event is over two days old.' : ''}`
+  }
   const date = day ? `Snapshot generated ${day} (UTC).` : 'Snapshot date unavailable.'
-  return `${source.value === 'cached' ? 'Showing a saved copy.' : 'Published tournament snapshot.'} ${date}${stale.value ? ' This snapshot is over two days old.' : ''}`
+  return `${source.value === 'cached' ? 'Saved fallback snapshot, not necessarily current meta.' : 'Published fallback snapshot, not necessarily current meta.'} ${date}${stale.value ? ' This snapshot is over two days old.' : ''}`
 })
 const activeGame = ref('pokemon')
 
@@ -129,6 +132,7 @@ async function switchGame(game) {
   source.value = 'loading'
   generatedAt.value = null
   stale.value = false
+  cachedSource.value = null
   expanded.value = null
   const seq = ++switchSeq // rapid tab clicks: only the latest fetch may land
   const result = await fetchLiveMetaDecks(game).catch(() => getMetaExamples(game))
@@ -137,6 +141,7 @@ async function switchGame(game) {
   source.value = result.source
   generatedAt.value = result.generatedAt
   stale.value = result.stale
+  cachedSource.value = result.cachedSource || null
   loading.value = false
 }
 
