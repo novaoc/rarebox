@@ -16,6 +16,11 @@ try {
  for (const width of [390,1280]) {
   const ctx=await browser.createBrowserContext(),page=await ctx.newPage(),calls=[]
   await page.setViewport({width,height:800,isMobile:width===390})
+  await page.evaluateOnNewDocument(() => {
+   localStorage.setItem('rarebox_card_db_ready', '1')
+   localStorage.setItem('rarebox_workspace_v1', JSON.stringify({ role: 'collector' }))
+   localStorage.setItem('rarebox_deck_tour_seen', '1')
+  })
   await page.setBypassServiceWorker(true)
   await page.setRequestInterception(true)
   page.on('request',req=>{
@@ -40,8 +45,15 @@ try {
   const idx=await page.$$eval('.meta-card',els=>els.findIndex(el=>el.innerText.includes('Synthetic Played Deck')))
   assert.ok(idx>=0)
   const buttons=await card[idx].$$('button')
+  await buttons[1].evaluate(el => el.scrollIntoView({block:'center', inline:'center'}))
   await buttons[1].click()
-  await page.waitForFunction(()=>document.body.textContent.includes('Unmatched printing'))
+  try {
+   await page.waitForFunction(()=>document.body.textContent.includes('Unmatched printing'),{timeout:8000})
+  } catch(error) {
+   console.error('Expanded deck diagnostic',await card[idx].evaluate(el=>({text:el.innerText,buttons:[...el.querySelectorAll('button')].map(b=>({text:b.innerText,top:document.elementFromPoint(b.getBoundingClientRect().x+b.getBoundingClientRect().width/2,b.getBoundingClientRect().y+b.getBoundingClientRect().height/2)?.outerHTML.slice(0,180)}))})))
+   throw error
+  }
+  await buttons[0].evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}))
   await buttons[0].click()
   await page.waitForFunction(()=>document.querySelector('.deck-builder')?.textContent.includes('60 total'),{timeout:30000})
   const deck=JSON.parse(await page.evaluate(()=>localStorage.getItem('rarebox_decks'))).find(d=>d.name.includes('Synthetic Played Deck'))
