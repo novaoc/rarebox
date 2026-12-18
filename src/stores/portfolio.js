@@ -255,7 +255,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
       id: generateId(),
       addedAt: new Date().toISOString(),
       // A purchase cost or an empty form is not an observed quote. $0 is.
-      lastPriceUpdate: quote == null ? null : (item.lastPriceUpdate ?? new Date().toISOString())
+      lastPriceUpdate: quote == null ? null : (item.lastPriceUpdate ?? (item.type === 'sealed' ? null : new Date().toISOString()))
     }
     portfolio.items.push(newItem)
     persist()

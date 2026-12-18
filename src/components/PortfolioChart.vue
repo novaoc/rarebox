@@ -2,16 +2,16 @@
   <section class="portfolio-chart-wrapper" aria-label="Value History">
     <div class="chart-top">
       <h2 class="section-title">Value History</h2>
-      <div v-if="!loading && hasRecorded" class="chart-controls" aria-label="Time period">
+      <div v-if="measured.length" class="chart-controls" role="group" aria-label="Time period">
         <button v-for="r in ranges" :key="r.value" class="range-btn"
           :class="{ active: activeRange === r.value }" :aria-pressed="activeRange === r.value"
           @click="activeRange = r.value">{{ r.label }}</button>
       </div>
     </div>
-    <p v-if="loading" class="history-note" role="status">Loading recorded prices…</p>
-    <template v-else>
-      <p v-if="sealedShelf && !showSaved" class="history-note history-source" aria-live="polite">
-        Archived prices available for {{ exactCount }} of {{ measured.length }} sealed holdings.
+    <p v-if="pending" class="history-note" role="status">Checking recorded prices: {{ measured.length - pending }} of {{ measured.length }} holdings checked.</p>
+    <template v-if="measured.length">
+      <p v-if="sealedShelf && selected.source !== 'saved'" class="history-note history-source" aria-live="polite">
+        Recorded guides available for {{ exactCount }} of {{ measured.length }} sealed holdings.
       </p>
       <p v-if="filtered.length" class="history-note history-coverage" aria-live="polite">
         <strong>{{ sourceLabel }}</strong> ·
@@ -19,23 +19,24 @@
         · {{ filtered.length }} recorded {{ filtered.length === 1 ? 'date' : 'dates' }}
         <template v-if="filtered.length > 1"> · {{ dateText(filtered[0].x) }} to {{ dateText(filtered.at(-1).x) }}</template>
       </p>
-      <p v-if="sealedShelf && !showSaved && filtered.length > 1" class="history-note guide-change">
+      <p v-if="partial" class="history-note history-scope">
+        <strong>Matched holdings only.</strong> This history is not the full shelf estimate.
+      </p>
+      <p v-if="sealedShelf && selected.source !== 'saved' && filtered.length > 1" class="history-note guide-change">
         Change between these dates: <strong>{{ signedMoney(guideChange) }}</strong>
       </p>
       <apexchart v-if="filtered.length > 1" type="area" :height="Math.max(height, 280)"
         :options="chartOptions" :series="chartSeries" />
       <div v-else-if="filtered.length === 1" class="history-empty single-observation" role="status">
         <span class="single-observation-dot" aria-hidden="true"></span>
-        <div><strong>{{ money(filtered[0].y) }}</strong> · {{ dateText(filtered[0].x) }}
-          <p>One dated observation. A trend needs two dates.</p>
+        <div>
+          <strong>One dated observation. A trend needs two dates.</strong>
+          <p>{{ partial ? 'Matched holdings subtotal' : 'Recorded value' }}: {{ money(filtered[0].y) }} · {{ dateText(filtered[0].x) }}</p>
         </div>
       </div>
-      <p v-else class="history-empty" role="status">{{ emptyMessage }}</p>
-      <button v-if="filtered.length < 2 && hasMoreDates"
+      <p v-else-if="!pending" class="history-empty" role="status">{{ emptyMessage }}</p>
+      <button v-if="filtered.length < 2 && hasRecorded && activeRange !== 'all'"
         type="button" class="range-btn" @click="activeRange = 'all'">View all dates</button>
-      <p v-if="filtered.length && selected.covered < selected.total" class="history-note">
-        The line covers only these holdings, not your full shelf value.
-      </p>
       <p v-if="filtered.length" class="history-note">
         Dates are UTC. The same holdings and current quantities are used at every point.
         <template v-if="selected.source === 'saved'">
@@ -44,9 +45,8 @@
         <template v-else-if="sealedShelf"> These are archived price guides, not completed sales.</template>
         <template v-else-if="filtered.length > 1">The line connects recorded dates only. Conflicting prices for the same day are omitted.</template>
       </p>
-      <button v-if="sealedShelf && hasSaved" type="button" class="history-source-action"
-        :aria-pressed="showSaved" @click="showSaved = !showSaved">
-        {{ showSaved ? 'Back to archived sealed prices' : 'View saved shelf estimates instead' }}
+      <button v-if="hasSaved" type="button" class="history-source-action" @click="toggleSource">
+        {{ selected.source === 'saved' ? 'View recorded prices instead' : 'View saved shelf estimates instead' }}
       </button>
     </template>
   </section>
@@ -54,7 +54,7 @@
 
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
-import { DAY, exactSeries, mergeObservedPrices, mergeSealedObservations, savedShelfEstimates, selectShelfHistory } from '../utils/portfolioHistory'
+import { DAY, exactSeries, mergeObservedPrices, mergeSealedObservations, readHistoryLots, savedShelfEstimates, selectShelfHistory } from '../utils/portfolioHistory'
 import { estimatedTotal, exactCurrentObservation, lotQuantity, matchesSavedObservation, money, signedMoney } from '../utils/shelfValuation.js'
 import { fetchPriceHistory, itemHistoryRef } from '../services/priceHistory'
 import { fetchSealedHistory } from '../services/sealedHistory.js'
@@ -67,30 +67,30 @@ const props = defineProps({
   height: { type: Number, default: 300 }
 })
 
-const loading = ref(true)
+const pending = ref(0)
 const chartSeries = ref([])
 const activeRange = ref('all')
 const measured = ref([])
-const showSaved = ref(false)
+const preferredSource = ref(null)
 const sealedShelf = computed(() => measured.value.length > 0 && measured.value.every(lot => lot.type === 'sealed'))
 const exactCount = computed(() => measured.value.filter(lot => lot.exact.length > 0).length)
 const hasSaved = computed(() => measured.value.some(lot => lot.saved.length > 0))
-const basis = computed(() => sealedShelf.value ? (showSaved.value ? 'saved' : 'exact') : 'auto')
+const basis = computed(() => preferredSource.value || (sealedShelf.value ? 'exact' : 'auto'))
 const selected = computed(() => selectShelfHistory(measured.value, activeRange.value, Date.now(), basis.value))
 const filtered = computed(() => selected.value.points)
 const hasRecorded = computed(() => exactCount.value > 0 || hasSaved.value)
-const hasMoreDates = computed(() => activeRange.value !== 'all' &&
-  selectShelfHistory(measured.value, 'all', Date.now(), basis.value).points.length > filtered.value.length)
+const partial = computed(() => filtered.value.length > 0 && selected.value.covered < selected.value.total)
 const sourceLabel = computed(() => selected.value.source === 'saved'
   ? 'Saved shelf estimates'
   : sealedShelf.value ? 'Archived sealed prices' : 'Recorded prices')
 const emptyMessage = computed(() => {
-  if (sealedShelf.value) {
-    if (showSaved.value) return 'No saved shelf estimates in this period.'
-    return exactCount.value ? 'No archived sealed prices in this period.' : 'No archived prices matched these sealed products.'
-  }
-  return hasRecorded.value ? 'No dated prices or saved estimates in this period.' : 'No dated prices or saved estimates yet.'
+  if (selected.value.source === 'saved') return 'No saved shelf estimates in this period.'
+  if (exactCount.value) return 'No recorded prices in this period.'
+  return 'No dated prices matched these holdings. The current estimates above are not a price history.'
 })
+function toggleSource() {
+  preferredSource.value = selected.value.source === 'saved' ? 'exact' : 'saved'
+}
 const guideChange = computed(() => filtered.value.length > 1
   ? Math.round((filtered.value.at(-1).y - filtered.value[0].y) * 100) / 100
   : null)
@@ -196,47 +196,55 @@ function applyTheme() {
 // the plot. In particular, do not invent purchase dates, range anchors or a
 // price for today. Keep unique shelf/lot identity even after an import.
 let request = 0
+let availableArchives = new Map()
+function historyIdentity({ item, shelfId }) {
+  const ref = item.type === 'sealed'
+    ? [item.game, item._lang, item.cardData?._lang, item.tcgplayerId, item.upc, item.name, item.setName,
+        item.cardData?.name, item.cardData?.set?.name, item.tcgplayerUrl, item.productUrl, item.pcUrl,
+        item.imageUrl, item.cardData?.images?.small]
+    : [itemHistoryRef(item), item.priceVariant]
+  return JSON.stringify([shelfId, item.id, item.type, ref])
+}
+
+function measureLot({ item, shelfId }, archive) {
+  // Legacy "values" may include purchase costs: older estimates are a
+  // separate mode, never market observations for the holding's printing.
+  const local = store.snapshots[shelfId] || []
+  const observed = local.map(row => row.marketQuotes?.[item.id]).filter(row => matchesSavedObservation(item, row))
+  const live = exactCurrentObservation(item)
+  const merge = item.type === 'sealed' ? mergeSealedObservations : mergeObservedPrices
+  return {
+    type: item.type,
+    quantity: lotQuantity(item),
+    currentCents: Math.round((estimatedTotal(item) ?? 0) * 100),
+    exact: merge(archive, observed, live ? [live] : []),
+    saved: savedShelfEstimates(local, item.id),
+  }
+}
+
 async function buildPortfolioHistory() {
   const id = ++request
   const lots = props.portfolios.flatMap(p => p.items.map(item => ({ item, shelfId: p.id })))
-  if (!lots.length) {
-    measured.value = []
-    loading.value = false
-    return
-  }
-  const records = []
-  for (let i = 0; i < lots.length; i += 5) {
-    if (request !== id) return
-    const batch = await Promise.all(lots.slice(i, i + 5).map(async ({ item, shelfId }) => {
-      // Legacy snapshot "values" may be cost fallbacks or a previous grade.
-      // Only explicit quotes with a matching identity are safe to combine.
-      const local = store.snapshots[shelfId] || []
-      const observed = local.map(row => row.marketQuotes?.[item.id])
-        .filter(row => matchesSavedObservation(item, row))
-      const live = exactCurrentObservation(item)
-      let archive = []
-      if (item.type === 'card') {
-        try {
-          const history = await fetchPriceHistory(itemHistoryRef(item))
-          archive = exactSeries(history, item.priceVariant)
-        } catch { /* Exact archive searches may have no matching series. */ }
-      } else if (item.type === 'sealed') {
-        archive = await fetchSealedHistory(item)
-      }
-      const quantity = lotQuantity(item)
-      return {
-        type: item.type,
-        quantity,
-        currentCents: Math.round((estimatedTotal(item) ?? 0) * 100),
-        exact: (item.type === 'sealed' ? mergeSealedObservations : mergeObservedPrices)(archive, observed, live ? [live] : []),
-        saved: savedShelfEstimates(local, item.id),
-      }
-    }))
-    records.push(...batch)
-  }
-  if (id !== request) return
-  measured.value = records
-  loading.value = false
+  const keys = lots.map(historyIdentity)
+  const retained = new Map(keys.filter(key => availableArchives.has(key)).map(key => [key, availableArchives.get(key)]))
+  availableArchives = retained
+  // Keep the denominator, identities and quantities fixed even while
+  // archived quotes are being checked. Never wait to show already valid data.
+  measured.value = lots.map((lot, slot) => measureLot(lot, retained.get(keys[slot]) || []))
+  pending.value = lots.length
+  await readHistoryLots(lots, async ({ item }) => {
+    if (item.type === 'sealed') return fetchSealedHistory(item)
+    if (item.type === 'card') return exactSeries(await fetchPriceHistory(itemHistoryRef(item)), item.priceVariant)
+    return []
+  }, (slot, rows) => {
+    const key = keys[slot]
+    // A temporary source outage must not erase previously verified dates.
+    if (rows?.length) retained.set(key, lots[slot].item.type === 'sealed'
+      ? mergeSealedObservations(rows, retained.get(key) || [])
+      : rows)
+    measured.value[slot] = measureLot(lots[slot], retained.get(key) || [])
+    pending.value--
+  }, () => id === request)
 }
 
 watch([filtered, activeRange], ([display]) => {
@@ -278,7 +286,7 @@ watch([filtered, activeRange], ([display]) => {
       tickAmount: activeRange.value === '7d' ? 7 : activeRange.value === '1m' ? 6 : undefined,
     },
   }
-  chartSeries.value = [{ name: sourceLabel.value, data: display }]
+  chartSeries.value = [{ name: partial.value ? 'Matched holdings' : sourceLabel.value, data: display }]
 })
 
 // Debounce rebuild so rapid price refreshes don't trigger multiple full chart rebuilds
@@ -292,17 +300,20 @@ watch([() => props.portfolios, () => store.snapshots], debouncedRebuild, { deep:
 onMounted(() => {
   buildPortfolioHistory()
   window.addEventListener('rarebox-theme', applyTheme)
+  window.addEventListener('online', debouncedRebuild)
 })
 onBeforeUnmount(() => {
   request++
   clearTimeout(rebuildTimer)
   window.removeEventListener('rarebox-theme', applyTheme)
+  window.removeEventListener('online', debouncedRebuild)
 })
 </script>
 
 <style scoped>
 .history-note { color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
 .history-source, .guide-change { margin-block: 4px; }
+.history-scope { padding-left: 8px; border-left: 2px solid var(--rail); margin-block: 4px; }
 .history-source-action { min-height: 44px; padding: 6px 0; color: var(--text-primary); text-decoration: underline; background: none; border: none; cursor: pointer; text-align: left; font: inherit; font-size: .78rem; }
 .history-empty { padding: 18px 0; max-width: 48ch; }
 .single-observation { display: flex; align-items: flex-start; gap: 10px; }

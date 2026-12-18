@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { DAY, exactSeries, mergeSealedObservations, observedWindow, sharedHistory, shelfWindow, savedShelfEstimates, selectShelfHistory } from '../../src/utils/portfolioHistory.js'
+import { DAY, exactSeries, mergeSealedObservations, observedWindow, readHistoryLots, sharedHistory, shelfWindow, savedShelfEstimates, selectShelfHistory } from '../../src/utils/portfolioHistory.js'
 
 const data = { variants: {
   normal: [{ date: '2026-01-01', price: 11 }],
@@ -189,3 +189,48 @@ assert.deepEqual(mergeSealedObservations([
 ], [point('2026-12-10', 350), point('2026-12-12', 450)], [point('2026-12-16', 1)]),
 [point('2026-12-10', 400), point('2026-12-12', 450), point('2026-12-16', 510)],
 'Keep published sealed dates even when an older local quote disagrees; still include independently observed unarchived days.')
+
+const asOf = Date.parse('2026-12-17T04:30:00Z')
+const dec16 = Date.parse('2026-12-16')
+const recoveredGuides = Array.from({ length: 35 }, (_, i) => ({ x: dec16 - (34 - i) * DAY, y: 100 + i * 2 }))
+const hybridShelf = [
+  ...Array.from({ length: 10 }, (_, i) => ({
+    type: 'sealed', quantity: i % 2 === 0 ? 2 : 1, currentCents: 40_000, exact: recoveredGuides,
+  })),
+  ...Array.from({ length: 13 }, (_, i) => ({
+    type: i ? 'sealed' : 'card', quantity: 1, currentCents: 79_000,
+    // Current price exists, but exact older guide has no observation in this window.
+    exact: i % 2 ? [point('2026-10-10', 650)] : [],
+  })),
+]
+const seven = selectShelfHistory(hybridShelf, '7d', asOf, 'exact')
+assert.deepEqual([seven.covered, seven.total, seven.points.length], [10, 23, 6])
+assert.equal(seven.points.at(-1).y, 2520, '15 copies, never the headline or 23 copies')
+assert.equal(seven.points.at(-1).x, dec16, 'December 17 is not an archive day')
+const cohortMonth = selectShelfHistory(hybridShelf, '1m', asOf, 'exact')
+assert.deepEqual([cohortMonth.covered, cohortMonth.total, cohortMonth.points.length], [10, 23, 29])
+assert.equal(selectShelfHistory(hybridShelf, 'all', asOf, 'exact').points.length, 35)
+const missingRelease = hybridShelf.map((lot, i) => ({
+  ...lot, exact: i < 10 ? [point('2026-10-10', 150), recoveredGuides.at(-1)] : lot.exact,
+}))
+const singleDay = selectShelfHistory(missingRelease, '7d', asOf, 'exact')
+assert.deepEqual([singleDay.covered, singleDay.total, singleDay.points.length], [10, 23, 1])
+assert.equal(singleDay.points[0].y, 2520)
+assert(selectShelfHistory(missingRelease, 'all', asOf, 'exact').points.length > 1)
+
+let releaseSlow
+const slow = new Promise(resolve => { releaseSlow = resolve })
+const seen = new Map()
+const queued = readHistoryLots([1, 2, 3, 4, 5, 6], async value => {
+  if (value === 1) return slow
+  if (value === 2) throw new Error('rejected catalog identity')
+  return [value]
+}, (index, rows) => seen.set(index, rows))
+await new Promise(resolve => setImmediate(resolve))
+assert.equal(seen.has(0), false, 'unsettled archive is not plotted')
+assert.deepEqual(seen.get(1), null, 'one rejected lot remains unknown')
+assert.deepEqual(seen.get(5), [6], 'completed lot renders without waiting for the oldest worker')
+releaseSlow([1])
+await queued
+assert.equal(seen.size, 6, 'every lot eventually settles independently')
+console.log('PASS 23-lot calendar cohorts, recorded quantities, singleton fallback and independent archive work')

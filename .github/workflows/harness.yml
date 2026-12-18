@@ -60,3 +60,4 @@ jobs:
           node scripts/smoke/printing-search.mjs
           node scripts/smoke/search-parity.mjs
           node scripts/smoke/search-offline.mjs
+          node scripts/smoke/shelf-history-progressive.mjs
