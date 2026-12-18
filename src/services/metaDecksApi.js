@@ -1,15 +1,16 @@
 import pokemonPlayedDeck from '../data/pokemonPlayedDeck.json'
+import { fetchLimitlessMeta } from './limitlessMeta'
 
 // Static assets are built by the refresh job. Cache fetch time is never a source date.
 const CACHE_KEY = 'rarebox_meta_decks_cache'
 const CACHE_TTL = 1000 * 60 * 60 * 24
-const CACHE_VERSION = 3
+const CACHE_VERSION = 4
 const MAX_SNAPSHOT_AGE = 48 * 60 * 60 * 1000
 
 export const META_SOURCES = {
-  pokemon: { name: 'Limitless TCG', url: 'https://limitlesstcg.com/decks/lists' },
+  pokemon: { name: 'Limitless TCG', url: 'https://play.limitlesstcg.com/tournaments/completed' },
   mtg: { name: 'MTGTop8', url: 'https://www.mtgtop8.com/format?f=ST' },
-  lorcana: { name: 'inkDecks', url: 'https://inkdecks.com/lorcana-decks' },
+  lorcana: { name: 'Limitless TCG / inkDecks', url: 'https://play.limitlesstcg.com/tournaments/completed' },
   'one-piece': { name: 'OPTCG.ONE', url: 'https://www.optcg.one/decklists' },
   riftbound: { name: 'RiftDecks', url: 'https://riftdecks.com/riftbound-decks' },
   yugioh: { name: 'YGOPRODeck', url: 'https://ygoprodeck.com/tournaments/' },
@@ -39,13 +40,26 @@ export async function fetchLiveMetaDecks(game = 'pokemon') {
   let cached
   try {
     const entry = JSON.parse(localStorage.getItem(cacheKey))
-    if (entry?.version === CACHE_VERSION && entry.result?.decks?.length) {
+    if ([3, CACHE_VERSION].includes(entry?.version) && entry.result?.decks?.length) {
       cached = entry
-      if (Date.now() - cached.fetchedAt < CACHE_TTL) return withPlayedList(game, snapshotStatus(cached.result))
+      if (Date.now() - cached.fetchedAt < CACHE_TTL && (cached.result.source === 'limitless' || !['pokemon', 'lorcana'].includes(game))) {
+        return withPlayedList(game, { ...snapshotStatus(cached.result), source: 'cached', cachedSource: cached.result.source })
+      }
     }
   } catch {}
 
-  // No cross-origin calls are made from this screen. A missing JSON route may be SPA HTML.
+  // Direct browser API access uses the device's own network quota.
+  // Prefer cached played lists over older static/core snapshots.
+  const live = await fetchLimitlessMeta(game)
+  if (live?.decks?.length) {
+    try { localStorage.setItem(cacheKey, JSON.stringify({ version: CACHE_VERSION, fetchedAt: Date.now(), result: live })) } catch {}
+    return withPlayedList(game, snapshotStatus(live))
+  }
+  if (cached?.result?.source === 'limitless') return withPlayedList(game, { ...snapshotStatus(cached.result), source: 'cached', cachedSource: 'limitless' })
+
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) return withPlayedList(game, { ...snapshotStatus(cached.result), source: 'cached' })
+
+  // Static fallback. A missing JSON route may be SPA HTML.
   try {
     const res = await fetch(`/meta-decks/${game}.json`, { signal: AbortSignal.timeout(10000) })
     if (res.ok && res.headers.get('content-type')?.includes('application/json')) {

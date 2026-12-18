@@ -1206,7 +1206,8 @@ async function main() {
 }
 
 main()
-  .then(() => {
+  .then(async () => {
+    await import('./limitless-meta-browser.mjs')
     // In CI, browser/preview wrappers can leave open handles even after the
     // smoke contract has passed. Exit explicitly so the job cannot burn the
     // full workflow timeout after printing "Browser smoke tests passed".

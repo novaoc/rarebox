@@ -107,7 +107,7 @@ Important integrations:
 - One Piece: optcgapi (English). Japanese sets use a pre-built static index (`op-jp-index.json`) because the official card list does not send CORS headers. Always preserve `_lang: 'ja'` on sets and cards.
 - Riftbound: riftcodex card data; PriceCharting variant-aware prices.
 - PriceCharting: parse prices carefully; `$0` is a valid price, not null.
-- Limitless: scraped in serverless code; fragile by nature, cache aggressively.
+- Limitless: public tournament API for client-side Pokémon/Lorcana played lists. Respect provider quotas and 429 cooldowns, cache locally, never add a proxy or rotate IPs/keys to evade limits. Historical static core lists are a labeled fallback, not current meta rankings. Verify full lists and exact printing identity; retain unresolved source entries without prices.
 
 ### Historical Prices and Charts (Required Release Gate)
 

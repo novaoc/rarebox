@@ -4,6 +4,7 @@ const evals = [
   'scripts/evals/security-runtime.mjs',
   'scripts/smoke/browser-startup-test.mjs',
   ['python3', 'scripts/evals/meta-deck-resolver.py'],
+  'scripts/evals/limitless-meta.mjs',
   ['python3', 'scripts/test_build_en_prices.py'],
   ['python3', 'scripts/test_build_name_index.py'],
   ['python3', 'scripts/test_build_jp_index.py'],
