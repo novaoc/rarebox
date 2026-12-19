@@ -8,6 +8,7 @@ import {
   DECK_IDS,
   FORMATS,
   MODES,
+  REPLAY_SCHEMA,
 } from './constants.js'
 import { validateFormat } from './decks.js'
 import {
@@ -18,7 +19,13 @@ import {
   verifyReplayLegality,
 } from './engine.js'
 import { IllegalActionError } from './errors.js'
-import { collectHiddenLeaks, projectReplayForViewer } from './hiddenInfo.js'
+import {
+  collectHiddenLeaks,
+  isRecordedAdaptiveV5Match,
+  projectReplayForViewer,
+  recordedAdaptiveV5Facts,
+  stageLabel,
+} from './hiddenInfo.js'
 import {
   createReplayCursor,
   firstStep,
@@ -228,4 +235,128 @@ test('adaptive v5 stays blocked and never fabricates inference', async () => {
     () => adapter.run({ mode: MODES.ADAPTIVE_V5, seed: 7 }),
     /Private Bundle Required/,
   )
+})
+
+function omittedHandPlayer(id, handCount, extras = {}) {
+  return {
+    id,
+    name: `Player ${id + 1}`,
+    deckCount: extras.deckCount ?? 53,
+    discardCount: extras.discardCount ?? 0,
+    prizesRemaining: extras.prizesRemaining ?? 0,
+    handCount,
+    hand: null,
+    active: extras.active ?? null,
+    bench: extras.bench ?? [],
+  }
+}
+
+function syntheticRecordedReplay(stepCount = 74) {
+  const steps = Array.from({ length: stepCount }, (_, index) => ({
+    index,
+    turn: index === stepCount - 1 ? 12 : Math.min(12, Math.floor(index / 6)),
+    phase: 'main',
+    actor: index % 3 === 0 ? 0 : 1,
+    action: { id: `choice-${index}`, type: 'synthetic', label: `Synthetic action ${index}` },
+    legalActions: [{ id: `choice-${index}`, type: 'synthetic', label: `Synthetic action ${index}` }],
+    events: [],
+    board: {
+      stadium: null,
+      players: [
+        omittedHandPlayer(0, index === 0 || index === stepCount - 1 ? 7 : 6, {
+          prizesRemaining: index > 2 ? 6 : 0,
+          active: index > 2 ? { name: 'Applin', stage: 0, hp: 40, maxHp: 40, damage: 0, energy: 0 } : null,
+        }),
+        omittedHandPlayer(1, index === stepCount - 1 ? 2 : 7, {
+          prizesRemaining: index > 2 ? 6 : 0,
+          active: index > 2 ? { name: 'Bulbasaur', stage: 1, hp: 70, maxHp: 70, damage: 0, energy: 1 } : null,
+        }),
+      ],
+    },
+  }))
+  return {
+    schema: REPLAY_SCHEMA,
+    mode: 'adaptive-v5',
+    synthetic: false,
+    distributable: true,
+    label: 'Synthetic recorded adaptive v5 fixture',
+    seed: 'withheld',
+    provenance: {
+      recordedOnly: true,
+      policyActions: 25,
+      opponent: 'rules baseline',
+      privacy: 'both hands, deck order, prize identities withheld',
+    },
+    matchup: { p1: 'festival-lead-reduced', p2: 'mega-venusaur-reduced' },
+    players: [
+      { id: 0, name: 'Player 1', deckId: 'festival-lead-reduced' },
+      { id: 1, name: 'Player 2', deckId: 'mega-venusaur-reduced' },
+    ],
+    steps,
+    result: { winner: 1, draw: false, reason: 'opponent no pokemon', steps: stepCount, turns: 12 },
+  }
+}
+
+test('omitted hand:null preserves handCount for both players', () => {
+  const replay = adapter.loadReplayJson(syntheticRecordedReplay())
+  const viewer = adapter.projectForViewer(replay, 0)
+  for (const step of viewer.steps) {
+    for (const player of step.board.players) {
+      assert.equal(player.hand, null)
+      assert.equal(typeof player.handCount, 'number')
+      assert.ok(player.handCount > 0)
+    }
+  }
+  assert.equal(viewer.steps[0].board.players[0].handCount, 7)
+  assert.equal(viewer.steps[0].board.players[1].handCount, 7)
+  assert.equal(viewer.steps.at(-1).board.players[0].handCount, 7)
+  assert.equal(viewer.steps.at(-1).board.players[1].handCount, 2)
+  assert.equal(viewer.steps[0].board.players[0].deckCount, 53)
+  assert.equal(viewer.steps[3].board.players[0].prizesRemaining, 6)
+  assert.equal(viewer.steps[3].board.players[0].prizes.slots.length, 6)
+})
+
+test('numeric stage labels map 0/1/2 to Basic and evolution stages', () => {
+  assert.equal(stageLabel(0), 'Basic')
+  assert.equal(stageLabel('0'), 'Basic')
+  assert.equal(stageLabel('basic'), 'Basic')
+  assert.equal(stageLabel(1), 'Stage 1')
+  assert.equal(stageLabel('stage1'), 'Stage 1')
+  assert.equal(stageLabel(2), 'Stage 2')
+  assert.equal(stageLabel('stage2'), 'Stage 2')
+  const viewer = projectReplayForViewer(syntheticRecordedReplay(), 0)
+  assert.equal(viewer.steps[3].board.players[0].active.stageLabel, 'Basic')
+  assert.equal(viewer.steps[3].board.players[1].active.stageLabel, 'Stage 1')
+})
+
+test('recorded adaptive v5 labeling preserves provenance and stays recorded-only', () => {
+  const replay = adapter.loadReplayJson(syntheticRecordedReplay())
+  const viewer = adapter.projectForViewer(replay, 0)
+  assert.equal(viewer.mode, 'adaptive-v5')
+  assert.equal(viewer.synthetic, false)
+  assert.equal(viewer.distributable, true)
+  assert.equal(viewer.label, 'Synthetic recorded adaptive v5 fixture')
+  assert.equal(viewer.provenance.recordedOnly, true)
+  assert.equal(viewer.provenance.policyActions, 25)
+  assert.equal(viewer.seed, 'withheld')
+  assert.equal(isRecordedAdaptiveV5Match(viewer), true)
+  const facts = recordedAdaptiveV5Facts(viewer).join(' | ')
+  assert.match(facts, /25 model actions/)
+  assert.match(facts, /seed: withheld/)
+  assert.match(facts, /not live browser inference/)
+})
+
+test('74-step scrubber reaches the final recorded action', () => {
+  const replay = adapter.loadReplayJson(syntheticRecordedReplay(74))
+  assert.equal(replay.steps.length, 74)
+  assert.deepEqual(replay.steps.map(step => step.index), Array.from({ length: 74 }, (_, i) => i))
+  let cursor = createReplayCursor(replay)
+  assert.equal(cursor.index, 0)
+  cursor = lastStep(cursor)
+  assert.equal(cursor.index, 73)
+  cursor = jumpToStep(cursor, 73)
+  assert.equal(cursor.index, 73)
+  assert.equal(replay.steps[cursor.index].index, 73)
+  assert.equal(replay.result.turns, 12)
+  assert.equal(replay.result.winner, 1)
 })

@@ -8,7 +8,7 @@ export {
   runRulesBaselineMatch,
   verifyReplayLegality,
 } from './engine.js'
-export { projectReplayForViewer, collectHiddenLeaks } from './hiddenInfo.js'
+export { projectReplayForViewer, collectHiddenLeaks, stageLabel, isRecordedAdaptiveV5Match, recordedAdaptiveV5Facts } from './hiddenInfo.js'
 export {
   createReplayCursor,
   firstStep,

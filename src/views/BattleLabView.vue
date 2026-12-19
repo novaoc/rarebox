@@ -88,7 +88,12 @@
       </div>
 
       <div class="setup-actions run-row">
-        <button type="button" class="btn btn-primary" :disabled="running" @click="runSelected">Run</button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          :disabled="running || mode === 'adaptive-v5'"
+          @click="runSelected"
+        >{{ mode === 'adaptive-v5' ? 'Run adaptive v5 unavailable' : 'Run' }}</button>
         <button type="button" class="btn btn-danger" :disabled="!running" @click="cancelRun">Cancel</button>
       </div>
       <p v-if="statusMessage" class="status-line" :class="{ error: statusKind === 'error' }" role="status">{{ statusMessage }}</p>
@@ -97,7 +102,7 @@
     <section v-if="viewer" class="card viewer-panel">
       <div class="viewer-head">
         <h2>Replay</h2>
-        <span class="badge" :class="resultBadgeClass">{{ modeLabel }}</span>
+        <span class="badge" :class="resultBadgeClass">{{ replayBadge }}</span>
       </div>
 
       <div class="step-meta">
@@ -162,12 +167,18 @@
             <span v-for="(_, idx) in player.prizes.slots" :key="idx" class="prize-slot">Prize</span>
           </div>
           <div class="zone">
-            <p class="zone-label">{{ player.id === 0 ? 'Your hand' : 'Opponent hand (count only)' }}</p>
-            <div v-if="player.id === 0" class="hand-row">
-              <span v-for="card in player.hand" :key="card.instanceId" class="hand-card">{{ card.name }}</span>
-              <span v-if="!player.hand?.length" class="text-muted">No cards</span>
-            </div>
-            <p v-else class="hidden-hand">{{ player.handCount }} hidden card{{ player.handCount === 1 ? '' : 's' }}</p>
+            <template v-if="player.hand === null">
+              <p class="zone-label">{{ player.id === 0 ? 'Player 1 hand (count only)' : 'Opponent hand (count only)' }}</p>
+              <p class="hidden-hand">{{ player.handCount }} hidden card{{ player.handCount === 1 ? '' : 's' }} — withheld in recording</p>
+            </template>
+            <template v-else>
+              <p class="zone-label">{{ player.id === 0 ? 'Your hand' : 'Opponent hand (count only)' }}</p>
+              <div v-if="player.id === 0" class="hand-row">
+                <span v-for="card in player.hand" :key="card.instanceId" class="hand-card">{{ card.name }}</span>
+                <span v-if="!player.hand?.length" class="text-muted">No cards</span>
+              </div>
+              <p v-else class="hidden-hand">{{ player.handCount }} hidden card{{ player.handCount === 1 ? '' : 's' }}</p>
+            </template>
           </div>
         </article>
       </div>
@@ -180,10 +191,13 @@
       <div v-if="viewer.result" class="result-box">
         <h3>Result</h3>
         <p>
-          <span class="badge badge-accent">{{ modeLabel }}</span>
+          <span class="badge" :class="resultBadgeClass">{{ replayBadge }}</span>
           {{ resultText }}
         </p>
-        <p class="text-muted">Turns {{ viewer.result.turns }} · Steps {{ viewer.result.steps }} · Seed {{ viewer.result.seed ?? viewer.seed }}</p>
+        <p class="text-muted">Turns {{ viewer.result.turns }} · Steps {{ viewer.result.steps ?? viewer.steps.length }} · Seed {{ viewer.result.seed ?? viewer.seed ?? 'withheld' }}</p>
+        <ul v-if="provenanceFacts.length" class="provenance-facts">
+          <li v-for="fact in provenanceFacts" :key="fact">{{ fact }}</li>
+        </ul>
       </div>
 
       <div class="move-log">
@@ -208,6 +222,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { createBattleLabAdapter, getAdaptiveV5Status } from '../features/battleLab/adapter.js'
 import { DEFAULT_SEED, MODES } from '../features/battleLab/constants.js'
+import { isRecordedAdaptiveV5Match, recordedAdaptiveV5Facts, stageLabel } from '../features/battleLab/hiddenInfo.js'
 import {
   createReplayCursor,
   firstStep,
@@ -242,7 +257,13 @@ let completedViewer = null
 const currentStep = computed(() => viewer.value?.steps?.[cursor.value.index] || null)
 const orderedPlayers = computed(() => currentStep.value?.board?.players || [])
 const modeLabel = computed(() => modes.find(item => item.id === (viewer.value?.mode || mode.value))?.label || mode.value)
-const resultBadgeClass = computed(() => (viewer.value?.mode === 'sample-replay' ? 'badge-info' : 'badge-accent'))
+const recordedMatch = computed(() => isRecordedAdaptiveV5Match(viewer.value))
+const replayBadge = computed(() => (recordedMatch.value ? 'Recorded adaptive v5 match' : modeLabel.value))
+const provenanceFacts = computed(() => recordedAdaptiveV5Facts(viewer.value))
+const resultBadgeClass = computed(() => {
+  if (recordedMatch.value) return 'badge-danger'
+  return viewer.value?.mode === 'sample-replay' ? 'badge-info' : 'badge-accent'
+})
 const resultText = computed(() => {
   const result = viewer.value?.result
   if (!result) return ''
@@ -254,13 +275,6 @@ function badgeClass(item) {
   if (item.tone === 'blocked') return 'badge-danger'
   if (item.tone === 'sample') return 'badge-info'
   return 'badge-accent'
-}
-
-function stageLabel(stage) {
-  if (stage === 'basic') return 'Basic'
-  if (stage === 'stage1') return 'Stage 1'
-  if (stage === 'stage2') return 'Stage 2'
-  return stage || 'Pokémon'
 }
 
 function paddedBench(bench) {
@@ -338,7 +352,14 @@ async function onImport(event) {
   try {
     const text = await file.text()
     const replay = adapter.loadReplayJson(text)
-    showViewer(adapter.projectForViewer(replay, 0), 'Imported replay JSON. Hidden information stays projected in the default view.')
+    const viewerReplay = adapter.projectForViewer(replay, 0)
+    const recorded = isRecordedAdaptiveV5Match(viewerReplay)
+    showViewer(
+      viewerReplay,
+      recorded
+        ? 'Imported recorded adaptive v5 match. This is recorded-only playback, not live browser inference.'
+        : 'Imported replay JSON. Hidden information stays projected in the default view.',
+    )
   } catch (err) {
     statusKind.value = 'error'
     statusMessage.value = err.message
@@ -486,6 +507,7 @@ runSelected()
 .poke-slot strong, .poke-slot span, .hand-card { overflow-wrap: anywhere; }
 .prize-slot { min-width: 52px; text-align: center; font-size: 11px; font-weight: 800; }
 .hidden-hand { color: var(--text-secondary); }
+.provenance-facts { margin: 0; padding-left: 18px; color: var(--text-secondary); display: grid; gap: 4px; }
 .move-log ol { list-style: none; display: grid; gap: 6px; max-height: 280px; overflow: auto; }
 .log-btn {
   width: 100%;
