@@ -149,7 +149,7 @@ export async function restoreBackupData(data, {
   const validationError = backupValidationError(data)
   if (validationError) throw new Error(validationError)
 
-  const result = { portfolios: 0, snapshots: 0, caches: 0, decks: 0 }
+  const result = { portfolios: 0, snapshots: 0, caches: 0, decks: 0, skipped: [] }
   const raw = data.data.portfolios
   const state = Array.isArray(raw)
     ? { portfolios: raw, activePortfolioId: raw[0]?.id || null, settings: { currency: 'USD' } }
@@ -175,43 +175,55 @@ export async function restoreBackupData(data, {
   }
   const previous = new Map()
   for (const key of affectedKeys) previous.set(key, storage.getItem(key))
+  const changedKeys = new Set()
 
   function rollbackStorage() {
-    // Free every newly written key before restoring old values. Restoring in
-    // insertion order can hit quota while backup cache entries still occupy it.
-    for (const key of previous.keys()) {
+    // A failed write leaves its old value untouched. Clear only successful
+    // mutations, then restore old values after new cache entries release quota.
+    for (const key of changedKeys) {
       try { storage.removeItem(key) } catch { /* preserve the original restore error */ }
     }
-    for (const [key, value] of previous) {
+    for (const key of changedKeys) {
+      const value = previous.get(key)
       if (value == null) continue
       try { storage.setItem(key, value) } catch { /* preserve the original restore error */ }
     }
   }
 
-  function writeOptional(key, value) {
-    try { storage.setItem(key, JSON.stringify(value)) } catch { /* optional local data, quota */ }
+  function removeStored(key) {
+    storage.removeItem(key)
+    changedKeys.add(key)
+  }
+
+  function writeStored(key, value) {
+    storage.setItem(key, value)
+    changedKeys.add(key)
+  }
+
+  function writeOptional(field, key, value) {
+    try { writeStored(key, JSON.stringify(value)) } catch { result.skipped.push(field) }
   }
 
   try {
-    for (const key of Object.values(STORAGE_KEYS)) storage.removeItem(key)
+    for (const key of Object.values(STORAGE_KEYS)) removeStored(key)
     for (const key of localStorageKeys(storage)) {
-      if (key.startsWith('ph_cache_')) storage.removeItem(key)
+      if (key.startsWith('ph_cache_')) removeStored(key)
     }
 
     if (data.data.decks) {
-      writeOptional(DECKS_KEY, data.data.decks)
+      writeStored(DECKS_KEY, JSON.stringify(data.data.decks))
       result.decks = Array.isArray(data.data.decks) ? data.data.decks.length : 0
     }
     for (const [key, value] of Object.entries(data.data.priceCache || {})) {
       if (!key.startsWith('ph_cache_')) continue
-      storage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value))
+      writeStored(key, typeof value === 'string' ? value : JSON.stringify(value))
       result.caches++
     }
 
-    if (data.data.booths) writeOptional(BOOTHS_KEY, data.data.booths)
-    if (data.data.savedShops) writeOptional(SAVED_SHOPS_KEY, data.data.savedShops)
-    if (data.data.wantlist) writeOptional(WANTLIST_KEY, data.data.wantlist)
-    if (data.data.journal) writeOptional(JOURNAL_KEY, data.data.journal)
+    if (data.data.booths) writeOptional('booths', BOOTHS_KEY, data.data.booths)
+    if (data.data.savedShops) writeOptional('savedShops', SAVED_SHOPS_KEY, data.data.savedShops)
+    if (data.data.wantlist) writeOptional('wantlist', WANTLIST_KEY, data.data.wantlist)
+    if (data.data.journal) writeOptional('journal', JOURNAL_KEY, data.data.journal)
 
     // Commit the collection last. A side-data quota error must not replace the
     // only durable copy of the old collection before the caller can retry.

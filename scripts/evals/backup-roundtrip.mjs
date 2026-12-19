@@ -83,6 +83,7 @@ await runEval('backup restore behavior', async () => {
   assert(result.portfolios === 1, 'Restore should report restored shelf count', JSON.stringify(result))
   assert(result.snapshots === 1, 'Restore should count restored snapshots', JSON.stringify(result))
   assert(result.decks === 1, 'Restore should report restored deck count', JSON.stringify(result))
+  strictAssert.deepEqual(result.skipped, [], 'A complete restore should not report skipped fields')
   assert(result.caches === 1, 'Restore should restore only namespaced price-cache entries', JSON.stringify(result))
 
   assert(savedState?.portfolios?.[0]?.id === 'shelf-main', 'Restore should persist imported app state')
@@ -159,4 +160,63 @@ await runEval('malformed backup data requires decode or explicit repair', () => 
     strictAssert.match(validateBackup(data) || validateBackup(JSON.parse(JSON.stringify(data))), expected)
   }
   ok('malformed nested shelves and snapshots are rejected before restore')
+})
+
+await runEval('backup restore deck-write failure aborts before commit or reload', async () => {
+  const payload = readFixtureWithPollution()
+  payload.data.priceCache = {}
+  const seed = {
+    rarebox_portfolios: 'old-recovery-copy',
+    rarebox_settings: 'old-settings',
+    rarebox_snapshots: 'old-snapshots',
+    rarebox_decks: JSON.stringify([{ id: 'old-deck', name: 'Old deck' }]),
+    ph_cache_old: 'old-cache',
+    unrelated_user_key: 'keep-me',
+  }
+  const storage = createFakeStorage(seed)
+  const setItem = storage.setItem
+  storage.setItem = (key, value) => {
+    if (key === 'rarebox_decks') throw new Error('quota exceeded: rarebox_decks')
+    setItem(key, value)
+  }
+  let collectionWrites = 0
+  let reloads = 0
+  await strictAssert.rejects(restoreBackupData(payload, {
+    storage,
+    saveImportedBackupState: async () => { collectionWrites++; return true },
+    reload: () => { reloads++ },
+  }), /quota exceeded: rarebox_decks/)
+  strictAssert.equal(collectionWrites, 0, 'deck-write failure must abort before collection commit')
+  strictAssert.equal(reloads, 0, 'deck-write failure must not reload')
+  strictAssert.deepEqual(storage.dump(), seed, 'deck-write failure must preserve every old storage value')
+  ok('deck-write failure rolls back storage and skips collection commit and reload')
+})
+
+await runEval('backup restore reports best-effort fields that could not be written', async () => {
+  const payload = readFixtureWithPollution()
+  payload.data.priceCache = {}
+  payload.data.booths = [{ id: 'booth-new' }]
+  payload.data.savedShops = [{ id: 'shop-new' }]
+  payload.data.wantlist = [{ id: 'want-new' }]
+  payload.data.journal = [{ id: 'journal-new' }]
+  const optionalKeys = ['rarebox_booths', 'rarebox_saved_shops', 'rarebox_wantlist', 'rarebox_booth_journal']
+  const storage = createFakeStorage()
+  const setItem = storage.setItem
+  storage.setItem = (key, value) => {
+    if (optionalKeys.includes(key)) throw new Error(`quota exceeded: ${key}`)
+    setItem(key, value)
+  }
+  let collectionWrites = 0
+  let reloads = 0
+  const result = await restoreBackupData(payload, {
+    storage,
+    saveImportedBackupState: async () => { collectionWrites++; return true },
+    reload: () => { reloads++ },
+  })
+  strictAssert.deepEqual(result.skipped, ['booths', 'savedShops', 'wantlist', 'journal'])
+  strictAssert.equal(collectionWrites, 1, 'best-effort fields must not block collection restore')
+  strictAssert.equal(reloads, 1, 'a restore with reported skips still reloads')
+  strictAssert.equal(JSON.parse(storage.getItem('rarebox_decks'))[0].id, 'deck-main')
+  for (const key of optionalKeys) strictAssert.equal(storage.getItem(key), null)
+  ok('restore result names each skipped best-effort field')
 })
