@@ -10,6 +10,7 @@ const evals = [
   ['python3', 'scripts/test_build_jp_index.py'],
   ['python3', 'scripts/test_refresh_data_assets.py'],
   ['python3', 'scripts/test_build_op_jp_prices.py'],
+  ['python3', 'scripts/test_op_jp_card_image.py'],
   'scripts/evals/provider-shape.mjs',
   'scripts/evals/provider-normalization.mjs',
   'scripts/evals/sealed-filter.mjs',

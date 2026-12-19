@@ -17,7 +17,7 @@ import re
 import urllib.request
 from http.server import BaseHTTPRequestHandler
 
-ALLOWED_FILENAME = re.compile(r"^[A-Z0-9-]{2,30}(?:_p\d+)?\.png$")
+ALLOWED_FILENAME = re.compile(r"^[A-Z0-9-]{2,30}(?:_[pr]\d+)?\.png$")
 OFFICIAL_BASE = "https://www.onepiece-cardgame.com/images/cardlist/card/"
 
 
