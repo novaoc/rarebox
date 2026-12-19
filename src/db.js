@@ -61,6 +61,19 @@ export async function saveTradeState(state) {
   }
 }
 
+export async function saveBackupState(collection, trade) {
+  try {
+    await db.transaction('rw', db.state, async () => {
+      await db.state.put({ key: 'app_state', value: collection })
+      await db.state.put({ key: 'trade_state', value: trade })
+    })
+    return true
+  } catch (e) {
+    console.error('IDB backup save failed:', e)
+    return false
+  }
+}
+
 // ── Staleness helpers ──────────────────────────────────────────────────
 
 const STALE_THRESHOLDS = {

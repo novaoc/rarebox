@@ -261,7 +261,10 @@ const videoEl = ref(null)
 const collectorGot = ref(0)
 const collectorTotal = ref(0)
 
-const shelfCount = computed(() => parsedBackup.value?.data?.portfolios?.portfolios?.length || 0)
+const shelfCount = computed(() => {
+  const portfolios = parsedBackup.value?.data?.portfolios
+  return Array.isArray(portfolios) ? portfolios.length : portfolios?.portfolios?.length || 0
+})
 const parsedDeckCount = computed(() => Array.isArray(parsedBackup.value?.data?.decks) ? parsedBackup.value.data.decks.length : 0)
 
 let mediaStream = null
@@ -269,9 +272,11 @@ let scanTimer = null
 let collector = null
 let scanCanvas = null
 let scanGeneration = 0
+let payloadGeneration = 0
 
-async function acceptPayload(bytes) {
+async function acceptPayload(bytes, generation) {
   const json = await gunzip(bytes)
+  if (generation !== payloadGeneration) return
   const data = JSON.parse(json)
   const err = validateBackup(data)
   if (err) { parseError.value = err; return }
@@ -283,6 +288,7 @@ async function startScan() {
   parseError.value = ''
   parsedBackup.value = null
   const attempt = ++scanGeneration
+  payloadGeneration++
   collector = new FrameCollector()
   collectorGot.value = 0
   collectorTotal.value = 0
@@ -340,14 +346,16 @@ async function scanTick() {
     }
     if (collector.done) {
       stopScan()
-      try { await acceptPayload(collector.assemble()) }
-      catch { parseError.value = 'Transfer corrupted — try scanning again.' }
+      const generation = ++payloadGeneration
+      try { await acceptPayload(collector.assemble(), generation) }
+      catch { if (generation === payloadGeneration) parseError.value = 'Transfer corrupted — try scanning again.' }
     }
   } else {
     // Legacy single-QR transfer: the whole gzip blob in one code
     stopScan()
-    try { await acceptPayload(bytes) }
-    catch { parseError.value = 'Not a Rarebox transfer code.' }
+    const generation = ++payloadGeneration
+    try { await acceptPayload(bytes, generation) }
+    catch { if (generation === payloadGeneration) parseError.value = 'Not a Rarebox transfer code.' }
   }
 }
 
@@ -359,6 +367,7 @@ function stopScan() {
 }
 
 watch(receiveInput, async (val) => {
+  const generation = ++payloadGeneration
   parseError.value = ''
   parsedBackup.value = null
   if (!val.trim()) return
@@ -376,9 +385,9 @@ watch(receiveInput, async (val) => {
 
   // gzip + base64
   try {
-    await acceptPayload(base64ToBytes(input))
+    await acceptPayload(base64ToBytes(input), generation)
   } catch {
-    parseError.value = 'Invalid data — make sure you copied the full text'
+    if (generation === payloadGeneration) parseError.value = 'Invalid data — make sure you copied the full text'
   }
 })
 

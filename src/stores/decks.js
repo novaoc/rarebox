@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { usePortfolioStore } from './portfolio'
 import { getMarketPrice } from '../services/pokemonApi'
-import { multiSearch, resolveCard, searchRiftboundBySet, searchLorcanaBySet } from '../services/tcg/multiSearch'
+import { multiSearch, resolveCard, searchRiftboundBySet, searchLorcanaBySet, collectorNumberKey } from '../services/tcg/multiSearch'
 
 const STORAGE_KEY = 'rarebox_decks'
 export const hasDeckPrice = price => Number.isFinite(price) && price >= 0
@@ -20,6 +20,14 @@ function loadFromStorage() {
 
 function saveToStorage(decks) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(decks)) } catch {}
+}
+
+function metaCardNameKey(value) {
+  return String(value ?? '').trim().toLowerCase()
+}
+
+function setDisplayName(set, fallback = '') {
+  return (typeof set === 'object' ? set?.name : set) || fallback
 }
 
 export const useDeckStore = defineStore('decks', () => {
@@ -68,7 +76,7 @@ export const useDeckStore = defineStore('decks', () => {
       existing.quantity += quantity
     } else {
       const rawSet = card.set
-      const setName = typeof rawSet === 'object' ? (rawSet?.name || '') : (rawSet || '')
+      const setName = setDisplayName(rawSet)
       const setCode = typeof rawSet === 'object' ? (rawSet?.id || '') : ''
       // $0 is a real market price — never collapse with || null
       const raw = card.price != null ? card.price : getMarketPrice(card)
@@ -190,15 +198,15 @@ export const useDeckStore = defineStore('decks', () => {
 
   // ── Import from meta deck data ────────────────────────────────────────
 
-  async function findRegularCard(name, setCode, game = 'pokemon') {
+  async function findRegularCard(name, setCode, game = 'pokemon', number) {
     // Riftbound fast path: only fetch one set's cards instead of all sets
     if (game === 'riftbound') {
-      return await searchRiftboundBySet(name, setCode)
+      return await searchRiftboundBySet(name, setCode, number)
     }
 
     // Lorcana fast path: fetch only the matching set's cards
     if (game === 'lorcana') {
-      return await searchLorcanaBySet(name, setCode)
+      return await searchLorcanaBySet(name, setCode, number)
     }
 
     const result = await multiSearch(name, { page: 1, pageSize: 50, providers: [game] })
@@ -230,7 +238,12 @@ export const useDeckStore = defineStore('decks', () => {
       return false
     })
 
-    const candidates = matches.length > 0 ? matches : result.cards
+    const hasNumber = number != null && String(number).trim() !== ''
+    const scoped = matches.length > 0 || hasNumber ? matches : result.cards
+    const candidates = hasNumber
+      ? scoped.filter(card => metaCardNameKey(card.name) === metaCardNameKey(name)
+        && collectorNumberKey(card.number) === collectorNumberKey(number))
+      : scoped
     candidates.sort((a, b) => (a.price ?? 999) - (b.price ?? 999))
 
     return candidates[0] || null
@@ -263,14 +276,14 @@ export const useDeckStore = defineStore('decks', () => {
 
       let fullCard = null
       try {
-        fullCard = await findRegularCard(card.name, card.setCode, metaDeck.game || 'pokemon')
+        fullCard = await findRegularCard(card.name, card.setCode, metaDeck.game || 'pokemon', card.number)
       } catch {}
 
       if (fullCard) {
         addCardRaw(deck.id, {
           cardId: fullCard.id,
           name: card.name,
-          setName: fullCard.set || card.setName || '',
+          setName: setDisplayName(fullCard.set, card.setName || ''),
           setCode: card.setCode || '',
           number: fullCard.number || '',
           quantity: card.quantity,
@@ -297,6 +310,7 @@ export const useDeckStore = defineStore('decks', () => {
           number: card.number || '',
           quantity: card.quantity,
           price: null,
+          identityStatus: 'source-only',
           image: '',
           game,
         })

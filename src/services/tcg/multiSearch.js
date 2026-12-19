@@ -15,6 +15,23 @@ import { lorcastQuote } from './printedCatalog.js'
 
 const TIMEOUT = 8000
 
+export const collectorNumberKey = value => String(value ?? '').trim().toLowerCase()
+  .replace(/^([^0-9]*)0+(?=[0-9])/, '$1')
+
+function findNamedPrinting(cards, name, number, getName = card => card.name, getNumber = card => card.number) {
+  const query = String(name || '').toLowerCase()
+  const exact = cards.filter(card => String(getName(card) || '').toLowerCase() === query)
+  const candidates = exact.length
+    ? exact
+    : cards.filter(card => String(getName(card) || '').toLowerCase().includes(query))
+  if (number != null && String(number).trim() !== '') {
+    return candidates.find(card => collectorNumberKey(getNumber(card)) === collectorNumberKey(number)) || null
+  }
+  return candidates[0]
+    || cards.find(card => String(getNumber(card) || '').toLowerCase() === query)
+    || null
+}
+
 async function fetchJson(url) {
   const res = await fetch(url, {
     headers: { Accept: 'application/json' },
@@ -227,7 +244,7 @@ async function hydrateRiftboundPrices(matches) {
 
 // Fast path for Riftbound: only fetch cards for a specific set by set_id or name.
 // Avoids loading all sets' cards (~10+ HTTP requests). Used by findRegularCard.
-export async function searchRiftboundBySet(name, setCode) {
+export async function searchRiftboundBySet(name, setCode, number) {
   try {
     const setsRes = await fetchJson('https://api.riftcodex.com/sets')
     const sets = setsRes.items || []
@@ -268,26 +285,18 @@ export async function searchRiftboundBySet(name, setCode) {
         page++
       }
 
-      const q = name.toLowerCase()
-      return cards.find(c => c.name.toLowerCase() === q)
-        || cards.find(c => c.name.toLowerCase().includes(q))
-        || cards.find(c => c.number.toLowerCase() === q)
-        || null
+      return findNamedPrinting(cards, name, number)
     }
 
     // No matching set found — fall back to full card load
     const allCards = await getRiftboundCards()
-    const q = name.toLowerCase()
-    return allCards.find(c => c.name.toLowerCase() === q)
-      || allCards.find(c => c.name.toLowerCase().includes(q))
-      || allCards.find(c => c.number.toLowerCase() === q)
-      || null
+    return findNamedPrinting(allCards, name, number)
   } catch {
     return null
   }
 }
 
-export async function searchLorcanaBySet(name, setCode) {
+export async function searchLorcanaBySet(name, setCode, number) {
   try {
     const setsRes = await fetchJson('https://api.lorcast.com/v0/sets')
     const sets = setsRes.results || setsRes || []
@@ -301,11 +310,8 @@ export async function searchLorcanaBySet(name, setCode) {
     if (matchSet) {
       const d = await fetchJson(`https://api.lorcast.com/v0/sets/${matchSet.code}/cards`)
       const cards = d.results || d || []
-      const q = name.toLowerCase()
       const fullName = (c) => c.version ? `${c.name} — ${c.version}` : c.name
-      const match = cards.find(c => fullName(c).toLowerCase() === q)
-        || cards.find(c => fullName(c).toLowerCase().includes(q))
-        || null
+      const match = findNamedPrinting(cards, name, number, fullName, card => card.collector_number)
 
       if (match) {
         const img = match.image_uris?.digital || {}
@@ -423,7 +429,7 @@ async function resolveYugiohCard(cardId) {
     number: setInfo.set_code || `${c.id}`,
     set: setInfo.set_name || c.archetype || '',
     image: c.card_images?.[0]?.image_url_small || '',
-    price: num(c.card_prices?.[0]?.tcgplayer_price) || num(c.card_prices?.[0]?.cardmarket_price),
+    price: num(c.card_prices?.[0]?.tcgplayer_price) ?? num(c.card_prices?.[0]?.cardmarket_price),
     rarity: setInfo.set_rarity || '',
     game: 'yugioh',
     _raw: c,

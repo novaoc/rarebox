@@ -1,5 +1,5 @@
 // Popular Standard format meta decks (2025-2026 season)
-// Cards are resolved by name + set at import time, picking the regular (cheapest) printing
+// Collector numbers are identity: missing exact printings must stay unmatched and unpriced
 // Each deck has the core cards — trainers vary by player preference
 
 export const metaDecks = [

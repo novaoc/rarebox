@@ -17,7 +17,10 @@ function fixture(seed = {}) {
   const entries = new Map(Object.entries(seed))
   const writes = []
   globalThis.localStorage = {
+    get length() { return entries.size },
+    key: index => [...entries.keys()][index] ?? null,
     getItem: key => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, String(value)),
     removeItem: key => entries.delete(key),
   }
   db.state.get = async () => undefined
@@ -102,12 +105,47 @@ for (const record of [undefined, { value: null }]) {
 {
   const seed = { ...legacy, ph_cache_card: 'keep' }
   const { entries } = fixture(seed)
-  await assert.rejects(restoreBackupData({ data: { portfolios: collection } }, {
+  await assert.rejects(restoreBackupData({ app: 'rarebox', data: { portfolios: collection } }, {
     storage: localStorage,
-    saveAppState: async () => false,
-    saveImportedTradeState: () => assert.fail('no secondary writes after storage failure'),
+    saveImportedBackupState: async () => false,
     reload: () => assert.fail('no reload after storage failure'),
   }), /Could not save/)
   assert.deepEqual(Object.fromEntries(entries), seed)
 }
+
+{
+  const { store } = fixture()
+  const item = { id: 'moved-card', type: 'card', game: 'pokemon', _lang: 'en', cardId: 'test-1', cardData: { number: '1' }, currentMarketPrice: null, quantity: 1 }
+  const other = { id: 'other-card', type: 'card', game: 'pokemon', cardId: 'test-2', currentMarketPrice: 5, quantity: 1 }
+  const quote = { key: JSON.stringify(['card', 'pokemon', 'en', 'test-1', null, '1']), x: Date.parse('2026-12-10T00:00:00Z'), y: 12 }
+  db.state.get = async () => ({ value: {
+    portfolios: [{ id: 'source', items: [item] }, { id: 'destination', items: [other] }],
+    activePortfolioId: 'source',
+    settings: { currency: 'USD' },
+    snapshots: {
+      source: [{ date: '2026-12-10', ts: 1, values: { 'moved-card': 12 }, marketQuotes: { 'moved-card': quote } }],
+      destination: [{ date: '2026-12-10', ts: 1, values: { 'other-card': 5 } }],
+    },
+  } })
+  await store.init()
+  assert.equal(store.moveItem('source', 'moved-card', 'destination'), true)
+  assert.deepEqual(store.snapshots.destination[0].values, { 'other-card': 5 }, 'destination history stays at the true past value: 5')
+  assert.deepEqual(store.snapshots.source[0].values, { 'moved-card': 12 }, 'old shelf totals keep their historical holdings')
+  assert.deepEqual(store.getItemHistory('destination', 'moved-card').map(point => point.y), [12], 'the item history follows the moved lot')
+  await store.persistNow()
+}
+
+{
+  const { store } = fixture()
+  db.state.get = async () => ({ value: {
+    portfolios: [portfolio],
+    activePortfolioId: portfolio.id,
+    settings: { currency: 'USD' },
+    snapshots: { 'my-shelf': [null, { values: null }, { values: [] }, { values: { card: 0 } }] },
+  } })
+  await store.init()
+  assert.deepEqual(store.snapshots['my-shelf'], [{ values: { card: 0 } }], 'legacy malformed rows cannot crash startup or remove valid history')
+  await store.persistNow()
+}
+
 console.log('PASS collection startup and restore: failed reads and writes preserve recovery data')

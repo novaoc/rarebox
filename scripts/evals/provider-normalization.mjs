@@ -94,11 +94,11 @@ runEval('provider price normalization semantics', () => {
 // Exercise the actual EN set-browse path, not just the scalar lookup.
 await runEval('One Piece browse: exact market or a labeled legacy guide', async () => {
   const fetchBefore = globalThis.fetch
-  const rows = ['(118)', '(118) (Super Alternate Art)', '(118) (Red Super Alternate Art)', '(118) (Parallel)']
+  const rows = ['(118)', '(118) (Super Alternate Art)', '(118) (Red Super Alternate Art)', '(118) (Parallel)', '(118) (SPR)']
     .map(label => ({ set_id: 'OP-13', card_set_id: 'OP13-118',
       card_name: 'Monkey.D.Luffy ' + label, market_price: 998, inventory_price: 997 }))
   const prices = { 'OP13-118|': 6.54, 'OP13-118|super-alternate-art': 2280.05,
-    'OP13-118|red-super-alternate-art': 4500, 'OP13-118|parallel': 0 }
+    'OP13-118|red-super-alternate-art': 4500, 'OP13-118|parallel': 0, 'OP13-118|sp': 12 }
   const market = { ...prices }
   delete market['OP13-118|red-super-alternate-art']
   const now = new Date(Date.now() - 60000).toISOString()
@@ -112,7 +112,7 @@ await runEval('One Piece browse: exact market or a labeled legacy guide', async 
     return getProvider('one-piece').getSetCards('OP-13')
   }
   try {
-    const [base, manga, red, parallel] = await browse('exact', { stamp: now, prices, market })
+    const [base, manga, red, parallel, spr] = await browse('exact', { stamp: now, prices, market })
     assert(base.price === 6.54 && base.id === 'OP13-118#118', 'leave the owned base ID unchanged')
     assert(manga.price === 2280.05 && manga.id === 'OP13-118#super-alternate-art', 'match exact manga printing')
     assert(manga.priceSource === 'market', 'surface a verified quote as market')
@@ -120,6 +120,7 @@ await runEval('One Piece browse: exact market or a labeled legacy guide', async 
     assert(browseMarketPrice({ ...manga, priceStamp: '2020-01-01' }) === null, 'recheck stale quotes before adding')
     assert(red.price === null, 'unverified red manga must not inherit the price guide or inventory')
     assert(parallel.price === 0, 'keep a legitimate zero')
+    assert(spr.id === 'OP13-118#sp' && spr.price === 12, 'browse uses the search and resolver SPR alias')
     const legacy = await browse('legacy', { stamp: now, prices })
     assert(legacy[1].price === 2280.05 && legacy[1].priceSource === 'guide', 'label old price-guide rows')
     assert(browseMarketPrice(legacy[1]) === null, 'a guide cannot seed a shelf valuation')

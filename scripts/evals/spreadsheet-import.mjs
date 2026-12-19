@@ -27,6 +27,7 @@ const csv = 'Portfolio Name,Category,Set,Product Name,Card Number,Rarity,Varianc
   + 'Expo,Pokemon,151,Fixture AP,025,Rare,Reverse Holo,,Near Mint,0,2,47,0,2026-10-13,"first line\nsecond ""quoted"" line"\n'
   + 'Expo,Riftbound,Origins,Fixture Signature,299,Signature,Signature,PSA 10,Near Mint,900,1,1200,,2026-11-20,\n'
   + 'Keep Sealed,Pokemon,151,Fixture Booster Box (JP),,,,,,100,1,150,,,\n'
+  + 'Expo,Pokemon,151,Fixture Unknown Grade,998,Rare,,PSA,Near Mint,10,1,,,,\n'
 const providerWorkbook = XLSX.read(csv, { type: 'string', raw: true })
 const generic = XLSX.utils.book_new()
 XLSX.utils.book_append_sheet(generic, XLSX.utils.aoa_to_sheet([
@@ -55,13 +56,14 @@ assert.deepEqual(verifiedAll.portfolios.map(p => p.name), [name, name, 'Empty sh
 assert.deepEqual(verifiedAll.portfolios.map(p => p.items.length), [3, 1, 0])
 assert.equal(verifiedAll.portfolios[1].items[0].purchasePrice, 11.415)
 const provider = readSpreadsheet({ csv })
-assert.equal(readSpreadsheet({ workbook: roundTrip(providerWorkbook) }).count, 3)
+assert.equal(readSpreadsheet({ workbook: roundTrip(providerWorkbook) }).count, 4)
 assert.equal(provider.kind, 'Portfolio export')
-assert.equal(provider.count, 3)
+assert.equal(provider.count, 4)
 assert.equal(provider.portfolios[0].items[0].notes, 'first line\nsecond "quoted" line')
 assert.equal(provider.portfolios[0].items[0].purchasePriceRecorded, true)
 assert.equal(provider.portfolios[0].items[0].currentMarketPrice, 0)
 assert.equal(provider.portfolios[0].items[1].grade, '10')
+assert.deepEqual([provider.portfolios[0].items[2].type, provider.portfolios[0].items[2].gradingCompany, provider.portfolios[0].items[2].grade], ['graded', 'PSA', null], 'a missing number must not invent PSA 10')
 assert.equal(provider.portfolios[1].items[0]._lang, 'ja')
 assert.equal(provider.portfolios[1].items[0].sealedPriceMode, 'imported-market')
 assert.equal(provider.portfolios[1].items[0].lastPriceUpdate, null)

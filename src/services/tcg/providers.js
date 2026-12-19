@@ -442,9 +442,11 @@ const onePiece = {
         .map(c => {
           // Alt arts / box toppers share the base card's card_set_id —
           // suffix the variant so ids stay unique (Vue keys, owned-matching)
-          const variant = (String(c.card_name || '').match(/\(([^)]+)\)\s*$/) || [])[1] || ''
+          const rawVariant = (String(c.card_name || '').match(/\(([^)]+)\)\s*$/) || [])[1] || ''
+          // Keep legacy number-only IDs for owned rows, but share aliases with search.
+          const variant = opVariantSlug(c.card_name) || (/^\d+$/.test(rawVariant) ? rawVariant : '')
           return {
-            id: variant ? `${c.card_set_id}#${variant.toLowerCase().replace(/\s+/g, '-')}` : c.card_set_id,
+            id: variant ? `${c.card_set_id}#${variant}` : c.card_set_id,
             name: c.card_name,
             number: c.card_set_id,
             image: c.card_image || '',
