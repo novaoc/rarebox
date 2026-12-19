@@ -4,6 +4,7 @@
       <div>
         <h2>Decks</h2>
         <p class="text-muted" style="font-size:13px;margin-top:2px">Build and track decks across all TCGs. Compare against your collection.</p>
+        <p class="text-muted" style="font-size:12px;margin-top:4px"><router-link to="/battle-lab">Battle Lab preview</router-link> — local reduced-rules playback, not live Standard.</p>
       </div>
       <div class="deck-header-actions">
         <router-link to="/decks/meta" class="btn btn-secondary btn-sm"><RbIcon name="card" :size="14" /> Meta Decks</router-link>

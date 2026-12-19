@@ -87,6 +87,7 @@
             <router-link to="/market-indexes" @click="tools.close()">Market Indexes</router-link>
             <router-link to="/sets?tab=master" @click="tools.close()">Master Sets</router-link>
             <router-link to="/decks" @click="tools.close()">Deck builder</router-link>
+            <router-link to="/battle-lab" @click="tools.close()">Battle Lab preview</router-link>
             <router-link to="/settings#alerts" @click="tools.close()">Price alerts</router-link>
           </div>
           <h3>Card shows</h3>

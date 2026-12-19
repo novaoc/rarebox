@@ -1,0 +1,6571 @@
+{
+  "schema": "rarebox.battle-lab.replay.v1",
+  "mode": "sample-replay",
+  "synthetic": true,
+  "distributable": true,
+  "label": "Synthetic sample replay — Festival Lead reduced vs Mega Venusaur reduced",
+  "seed": 7,
+  "format": "reduced-grass",
+  "matchup": {
+    "p1": "festival-lead-reduced",
+    "p2": "mega-venusaur-reduced",
+    "p1Name": "Festival Lead reduced",
+    "p2Name": "Mega Venusaur reduced"
+  },
+  "players": [
+    {
+      "id": 0,
+      "name": "Player 1",
+      "deckId": "festival-lead-reduced"
+    },
+    {
+      "id": 1,
+      "name": "Player 2",
+      "deckId": "mega-venusaur-reduced"
+    }
+  ],
+  "steps": [
+    {
+      "index": 0,
+      "turn": 0,
+      "phase": "setup",
+      "actor": 0,
+      "action": {
+        "id": "deal-opening",
+        "type": "deal",
+        "label": "Shuffle and draw opening hands"
+      },
+      "legalActions": [
+        {
+          "id": "deal-opening",
+          "type": "deal",
+          "label": "Shuffle and draw opening hands"
+        }
+      ],
+      "events": [
+        {
+          "type": "deal"
+        },
+        {
+          "type": "coin",
+          "firstPlayer": 1
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": null,
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 7,
+            "hand": [
+              {
+                "instanceId": "p0-applin-2",
+                "cardId": "applin",
+                "name": "Applin",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": null,
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 7,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 1,
+      "turn": 0,
+      "phase": "setup",
+      "actor": 0,
+      "action": {
+        "id": "setup-active:p0-applin-2",
+        "type": "setup-place-active",
+        "label": "Place Applin as Active"
+      },
+      "legalActions": [
+        {
+          "id": "setup-active:p0-applin-2",
+          "type": "setup-place-active",
+          "label": "Place Applin as Active"
+        }
+      ],
+      "events": [
+        {
+          "type": "setup-active",
+          "player": 0,
+          "name": "Applin"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 6,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": null,
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 7,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 2,
+      "turn": 0,
+      "phase": "setup",
+      "actor": 0,
+      "action": {
+        "id": "setup-done:p0",
+        "type": "setup-done",
+        "label": "Finish setup"
+      },
+      "legalActions": [
+        {
+          "id": "setup-done:p0",
+          "type": "setup-done",
+          "label": "Finish setup"
+        }
+      ],
+      "events": [
+        {
+          "type": "setup-done",
+          "player": 0
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 6,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": null,
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 7,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "turn": 0,
+      "phase": "setup",
+      "actor": 1,
+      "action": {
+        "id": "setup-place-active",
+        "type": "setup-place-active",
+        "label": "Place Teal Mask Ogerpon ex as Active"
+      },
+      "legalActions": [
+        {
+          "id": "setup-place-active-0",
+          "type": "setup-place-active",
+          "label": "setup-place-active"
+        },
+        {
+          "id": "setup-place-active-1",
+          "type": "setup-place-active",
+          "label": "setup-place-active"
+        }
+      ],
+      "events": [
+        {
+          "type": "setup-active",
+          "player": 1,
+          "name": "Teal Mask Ogerpon ex"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 6,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 6,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 4,
+      "turn": 0,
+      "phase": "setup",
+      "actor": 1,
+      "action": {
+        "id": "setup-place-bench",
+        "type": "setup-place-bench",
+        "label": "Bench Bulbasaur"
+      },
+      "legalActions": [
+        {
+          "id": "setup-place-bench-0",
+          "type": "setup-place-bench",
+          "label": "setup-place-bench"
+        },
+        {
+          "id": "setup-done-1",
+          "type": "setup-done",
+          "label": "setup-done"
+        }
+      ],
+      "events": [
+        {
+          "type": "setup-bench",
+          "player": 1,
+          "name": "Bulbasaur"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 6,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 33,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 5,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 5,
+      "turn": 0,
+      "phase": "setup",
+      "actor": 1,
+      "action": {
+        "id": "setup-done",
+        "type": "setup-done",
+        "label": "Finish setup"
+      },
+      "legalActions": [
+        {
+          "id": "setup-done-0",
+          "type": "setup-done",
+          "label": "setup-done"
+        }
+      ],
+      "events": [
+        {
+          "type": "setup-done",
+          "player": 1
+        },
+        {
+          "type": "first-player",
+          "player": 1
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 6,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 5,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 6,
+      "turn": 1,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "attach-energy",
+        "type": "attach-energy",
+        "label": "Attach Grass Energy to Teal Mask Ogerpon ex"
+      },
+      "legalActions": [
+        {
+          "id": "attach-energy-0",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-1",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-2",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-3",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-4",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-5",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "end-turn-6",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attach-energy",
+          "player": 1,
+          "name": "Teal Mask Ogerpon ex"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 6,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 7,
+      "turn": 1,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "end-turn",
+        "type": "end-turn",
+        "label": "End turn"
+      },
+      "legalActions": [
+        {
+          "id": "retreat-0",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "end-turn-1",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "end-turn",
+          "player": 1
+        },
+        {
+          "type": "draw",
+          "player": 0,
+          "count": 1
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 29,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 7,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "kind": "pokemon"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 8,
+      "turn": 1,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "play-basic:p0-grookey-4:0",
+        "type": "play-basic",
+        "label": "Play Grookey to Bench"
+      },
+      "legalActions": [
+        {
+          "id": "play-basic:p0-grookey-4:0",
+          "type": "play-basic",
+          "label": "Play Grookey to Bench"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-11:p0-applin-2",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "item:p0-garden-aid-4",
+          "type": "play-item",
+          "label": "Play Garden Aid"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-applin-2",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "end-turn:p0:t1",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "play-basic",
+          "player": 0,
+          "name": "Grookey"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 29,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 6,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-11",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 9,
+      "turn": 1,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "attach:p0-basic-grass-energy-11:p0-applin-2",
+        "type": "attach-energy",
+        "label": "Attach Grass Energy to Applin"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-11:p0-applin-2",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-11:p0-grookey-4",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Grookey"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "item:p0-garden-aid-4",
+          "type": "play-item",
+          "label": "Play Garden Aid"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-applin-2",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-grookey-4",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Grookey"
+        },
+        {
+          "id": "end-turn:p0:t1",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attach-energy",
+          "player": 0,
+          "name": "Applin"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 29,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 5,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-garden-aid-4",
+                "cardId": "garden-aid",
+                "name": "Garden Aid",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 10,
+      "turn": 1,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "item:p0-garden-aid-4",
+        "type": "play-item",
+        "label": "Play Garden Aid"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "item:p0-garden-aid-4",
+          "type": "play-item",
+          "label": "Play Garden Aid"
+        },
+        {
+          "id": "retreat:0",
+          "type": "retreat",
+          "label": "Retreat to Grookey"
+        },
+        {
+          "id": "attack:0",
+          "type": "attack",
+          "label": "Attack with Rollout"
+        },
+        {
+          "id": "end-turn:p0:t1",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "search-basic",
+          "player": 0,
+          "found": true
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 5,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "kind": "pokemon"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 11,
+      "turn": 1,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "play-basic:p0-applin-4:1",
+        "type": "play-basic",
+        "label": "Play Applin to Bench"
+      },
+      "legalActions": [
+        {
+          "id": "play-basic:p0-applin-4:1",
+          "type": "play-basic",
+          "label": "Play Applin to Bench"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "retreat:0",
+          "type": "retreat",
+          "label": "Retreat to Grookey"
+        },
+        {
+          "id": "attack:0",
+          "type": "attack",
+          "label": "Attack with Rollout"
+        },
+        {
+          "id": "end-turn:p0:t1",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "play-basic",
+          "player": 0,
+          "name": "Applin"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 30,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 210,
+              "maxHp": 210,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 12,
+      "turn": 1,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "attack:0",
+        "type": "attack",
+        "label": "Attack with Rollout"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "retreat:0",
+          "type": "retreat",
+          "label": "Retreat to Grookey"
+        },
+        {
+          "id": "retreat:1",
+          "type": "retreat",
+          "label": "Retreat to Applin"
+        },
+        {
+          "id": "attack:0",
+          "type": "attack",
+          "label": "Attack with Rollout"
+        },
+        {
+          "id": "end-turn:p0:t1",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attack",
+          "player": 0,
+          "attack": "Rollout",
+          "damage": 10,
+          "target": "Teal Mask Ogerpon ex"
+        },
+        {
+          "type": "draw",
+          "player": 1,
+          "count": 1
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 29,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 200,
+              "maxHp": 210,
+              "damage": 10,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p1-bulbasaur-3",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 5,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 13,
+      "turn": 2,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "evolve",
+        "type": "evolve",
+        "label": "Evolve Bulbasaur into Ivysaur"
+      },
+      "legalActions": [
+        {
+          "id": "play-supporter-0",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "attach-energy-1",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-2",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "evolve-3",
+          "type": "evolve",
+          "label": "evolve"
+        },
+        {
+          "id": "attach-energy-4",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-5",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "play-item-6",
+          "type": "play-item",
+          "label": "play-item"
+        },
+        {
+          "id": "retreat-7",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-8",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-9",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "evolve",
+          "player": 1,
+          "name": "Ivysaur"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 29,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 200,
+              "maxHp": 210,
+              "damage": 10,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 14,
+      "turn": 2,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "attach-energy",
+        "type": "attach-energy",
+        "label": "Attach Grass Energy to Teal Mask Ogerpon ex"
+      },
+      "legalActions": [
+        {
+          "id": "play-supporter-0",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "attach-energy-1",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-2",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-3",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-4",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "play-item-5",
+          "type": "play-item",
+          "label": "play-item"
+        },
+        {
+          "id": "retreat-6",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-7",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-8",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attach-energy",
+          "player": 1,
+          "name": "Teal Mask Ogerpon ex"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 29,
+            "discardCount": 0,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 200,
+              "maxHp": 210,
+              "damage": 10,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 15,
+      "turn": 2,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "play-item",
+        "type": "play-item",
+        "label": "Play Garden Aid"
+      },
+      "legalActions": [
+        {
+          "id": "play-supporter-0",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "play-item-1",
+          "type": "play-item",
+          "label": "play-item"
+        },
+        {
+          "id": "retreat-2",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-3",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-4",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "search-basic",
+          "player": 1,
+          "found": true
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 200,
+              "maxHp": 210,
+              "damage": 10,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 16,
+      "turn": 2,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "play-basic",
+        "type": "play-basic",
+        "label": "Play Bulbasaur to Bench"
+      },
+      "legalActions": [
+        {
+          "id": "play-basic-0",
+          "type": "play-basic",
+          "label": "play-basic"
+        },
+        {
+          "id": "play-supporter-1",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "retreat-2",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-3",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-4",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "play-basic",
+          "player": 1,
+          "name": "Bulbasaur"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 200,
+              "maxHp": 210,
+              "damage": 10,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 2,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 17,
+      "turn": 2,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "attack",
+        "type": "attack",
+        "label": "Attack with Grass Needle"
+      },
+      "legalActions": [
+        {
+          "id": "play-supporter-0",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "retreat-1",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-2",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-3",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-4",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attack",
+          "player": 1,
+          "attack": "Grass Needle",
+          "damage": 30,
+          "target": "Applin"
+        },
+        {
+          "type": "draw",
+          "player": 0,
+          "count": 1
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 10,
+              "maxHp": 40,
+              "damage": 30,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-grookey-4",
+                "cardId": "grookey",
+                "name": "Grookey",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 5,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "kind": "pokemon"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-greenhouse-2",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 200,
+              "maxHp": 210,
+              "damage": 10,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 2,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 18,
+      "turn": 2,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "evolve:p0-thwackey-1:p0-grookey-4",
+        "type": "evolve",
+        "label": "Evolve Grookey into Thwackey"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "evolve:p0-thwackey-1:p0-grookey-4",
+          "type": "evolve",
+          "label": "Evolve Grookey into Thwackey"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-applin-2",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-grookey-4",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Grookey"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-applin-4",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "stadium:p0-greenhouse-2",
+          "type": "play-stadium",
+          "label": "Play Greenhouse"
+        },
+        {
+          "id": "retreat:0",
+          "type": "retreat",
+          "label": "Retreat to Grookey"
+        },
+        {
+          "id": "retreat:1",
+          "type": "retreat",
+          "label": "Retreat to Applin"
+        },
+        {
+          "id": "attack:0",
+          "type": "attack",
+          "label": "Attack with Rollout"
+        },
+        {
+          "id": "end-turn:p0:t2",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "evolve",
+          "player": 0,
+          "name": "Thwackey"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 10,
+              "maxHp": 40,
+              "damage": 30,
+              "energy": 1
+            },
+            "bench": [
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "stage": "stage1",
+                "hp": 100,
+                "maxHp": 100,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-12",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-greenhouse-2",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 200,
+              "maxHp": 210,
+              "damage": 10,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 2,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 19,
+      "turn": 2,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "attach:p0-basic-grass-energy-12:p0-applin-2",
+        "type": "attach-energy",
+        "label": "Attach Grass Energy to Applin"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-applin-2",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-thwackey-1",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Thwackey"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-12:p0-applin-4",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "stadium:p0-greenhouse-2",
+          "type": "play-stadium",
+          "label": "Play Greenhouse"
+        },
+        {
+          "id": "retreat:0",
+          "type": "retreat",
+          "label": "Retreat to Thwackey"
+        },
+        {
+          "id": "retreat:1",
+          "type": "retreat",
+          "label": "Retreat to Applin"
+        },
+        {
+          "id": "attack:0",
+          "type": "attack",
+          "label": "Attack with Rollout"
+        },
+        {
+          "id": "end-turn:p0:t2",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attach-energy",
+          "player": 0,
+          "name": "Applin"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 10,
+              "maxHp": 40,
+              "damage": 30,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "stage": "stage1",
+                "hp": 100,
+                "maxHp": 100,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-greenhouse-2",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 28,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 200,
+              "maxHp": 210,
+              "damage": 10,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 2,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 20,
+      "turn": 2,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "attack:0",
+        "type": "attack",
+        "label": "Attack with Rollout"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "stadium:p0-greenhouse-2",
+          "type": "play-stadium",
+          "label": "Play Greenhouse"
+        },
+        {
+          "id": "retreat:0",
+          "type": "retreat",
+          "label": "Retreat to Thwackey"
+        },
+        {
+          "id": "retreat:1",
+          "type": "retreat",
+          "label": "Retreat to Applin"
+        },
+        {
+          "id": "attack:0",
+          "type": "attack",
+          "label": "Attack with Rollout"
+        },
+        {
+          "id": "end-turn:p0:t2",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attack",
+          "player": 0,
+          "attack": "Rollout",
+          "damage": 10,
+          "target": "Teal Mask Ogerpon ex"
+        },
+        {
+          "type": "draw",
+          "player": 1,
+          "count": 1
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-2",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 10,
+              "maxHp": 40,
+              "damage": 30,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "stage": "stage1",
+                "hp": 100,
+                "maxHp": 100,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-greenhouse-2",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 21,
+      "turn": 3,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "attack",
+        "type": "attack",
+        "label": "Attack with Grass Needle"
+      },
+      "legalActions": [
+        {
+          "id": "play-supporter-0",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "attach-energy-1",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-2",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-3",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "evolve-4",
+          "type": "evolve",
+          "label": "evolve"
+        },
+        {
+          "id": "retreat-5",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-6",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-7",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-8",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attack",
+          "player": 1,
+          "attack": "Grass Needle",
+          "damage": 30,
+          "target": "Applin"
+        },
+        {
+          "type": "knockout",
+          "player": 0,
+          "name": "Applin"
+        },
+        {
+          "type": "prizes",
+          "player": 1,
+          "remaining": 2
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 27,
+            "discardCount": 4,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": null,
+            "bench": [
+              {
+                "instanceId": "p0-thwackey-1",
+                "cardId": "thwackey",
+                "name": "Thwackey",
+                "stage": "stage1",
+                "hp": 100,
+                "maxHp": 100,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-greenhouse-2",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 22,
+      "turn": 3,
+      "phase": "promote",
+      "actor": 0,
+      "action": {
+        "id": "promote:p0-thwackey-1:0",
+        "type": "promote",
+        "label": "Promote Thwackey"
+      },
+      "legalActions": [
+        {
+          "id": "promote:p0-thwackey-1:0",
+          "type": "promote",
+          "label": "Promote Thwackey"
+        },
+        {
+          "id": "promote:p0-applin-4:1",
+          "type": "promote",
+          "label": "Promote Applin"
+        }
+      ],
+      "events": [
+        {
+          "type": "promote",
+          "player": 0,
+          "name": "Thwackey"
+        },
+        {
+          "type": "draw",
+          "player": 0,
+          "count": 1
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 26,
+            "discardCount": 4,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-thwackey-1",
+              "cardId": "thwackey",
+              "name": "Thwackey",
+              "stage": "stage1",
+              "hp": 100,
+              "maxHp": 100,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-greenhouse-2",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-9",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 23,
+      "turn": 3,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "attach:p0-basic-grass-energy-9:p0-thwackey-1",
+        "type": "attach-energy",
+        "label": "Attach Grass Energy to Thwackey"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "stadium:p0-greenhouse-2",
+          "type": "play-stadium",
+          "label": "Play Greenhouse"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-9:p0-thwackey-1",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Thwackey"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-9:p0-applin-4",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "end-turn:p0:t3",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attach-energy",
+          "player": 0,
+          "name": "Thwackey"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 26,
+            "discardCount": 4,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-thwackey-1",
+              "cardId": "thwackey",
+              "name": "Thwackey",
+              "stage": "stage1",
+              "hp": 100,
+              "maxHp": 100,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-2",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-greenhouse-2",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 24,
+      "turn": 3,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "supporter:p0-leafy-camper-2",
+        "type": "play-supporter",
+        "label": "Play Leafy Camper"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-2",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "stadium:p0-greenhouse-2",
+          "type": "play-stadium",
+          "label": "Play Greenhouse"
+        },
+        {
+          "id": "retreat:1",
+          "type": "retreat",
+          "label": "Retreat to Applin"
+        },
+        {
+          "id": "end-turn:p0:t3",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "draw",
+          "player": 0,
+          "count": 2
+        },
+        {
+          "type": "play-supporter",
+          "player": 0,
+          "name": "Leafy Camper"
+        }
+      ],
+      "board": {
+        "stadium": null,
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 24,
+            "discardCount": 5,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-thwackey-1",
+              "cardId": "thwackey",
+              "name": "Thwackey",
+              "stage": "stage1",
+              "hp": 100,
+              "maxHp": 100,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-greenhouse-2",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-4",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 25,
+      "turn": 3,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "stadium:p0-greenhouse-2",
+        "type": "play-stadium",
+        "label": "Play Greenhouse"
+      },
+      "legalActions": [
+        {
+          "id": "stadium:p0-greenhouse-2",
+          "type": "play-stadium",
+          "label": "Play Greenhouse"
+        },
+        {
+          "id": "retreat:1",
+          "type": "retreat",
+          "label": "Retreat to Applin"
+        },
+        {
+          "id": "end-turn:p0:t3",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "play-stadium",
+          "player": 0,
+          "name": "Greenhouse"
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 24,
+            "discardCount": 5,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-thwackey-1",
+              "cardId": "thwackey",
+              "name": "Thwackey",
+              "stage": "stage1",
+              "hp": 100,
+              "maxHp": 100,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-4",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 27,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 26,
+      "turn": 3,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "end-turn:p0:t3",
+        "type": "end-turn",
+        "label": "End turn"
+      },
+      "legalActions": [
+        {
+          "id": "retreat:1",
+          "type": "retreat",
+          "label": "Retreat to Applin"
+        },
+        {
+          "id": "end-turn:p0:t3",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "end-turn",
+          "player": 0
+        },
+        {
+          "type": "draw",
+          "player": 1,
+          "count": 1
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 24,
+            "discardCount": 5,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-thwackey-1",
+              "cardId": "thwackey",
+              "name": "Thwackey",
+              "stage": "stage1",
+              "hp": 100,
+              "maxHp": 100,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-4",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 26,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-bulbasaur-2",
+                "cardId": "bulbasaur",
+                "name": "Bulbasaur",
+                "stage": "basic",
+                "hp": 70,
+                "maxHp": 70,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 5,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 27,
+      "turn": 4,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "evolve",
+        "type": "evolve",
+        "label": "Evolve Bulbasaur into Ivysaur"
+      },
+      "legalActions": [
+        {
+          "id": "play-basic-0",
+          "type": "play-basic",
+          "label": "play-basic"
+        },
+        {
+          "id": "play-supporter-1",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "attach-energy-2",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-3",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-4",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "evolve-5",
+          "type": "evolve",
+          "label": "evolve"
+        },
+        {
+          "id": "play-stadium-6",
+          "type": "play-stadium",
+          "label": "play-stadium"
+        },
+        {
+          "id": "retreat-7",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-8",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-9",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-10",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "evolve",
+          "player": 1,
+          "name": "Ivysaur"
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 24,
+            "discardCount": 5,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-thwackey-1",
+              "cardId": "thwackey",
+              "name": "Thwackey",
+              "stage": "stage1",
+              "hp": 100,
+              "maxHp": 100,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-4",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 26,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 28,
+      "turn": 4,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "play-basic",
+        "type": "play-basic",
+        "label": "Play Teal Mask Ogerpon ex to Bench"
+      },
+      "legalActions": [
+        {
+          "id": "play-basic-0",
+          "type": "play-basic",
+          "label": "play-basic"
+        },
+        {
+          "id": "play-supporter-1",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "attach-energy-2",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-3",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-4",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "play-stadium-5",
+          "type": "play-stadium",
+          "label": "play-stadium"
+        },
+        {
+          "id": "retreat-6",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-7",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-8",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-9",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "play-basic",
+          "player": 1,
+          "name": "Teal Mask Ogerpon ex"
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 24,
+            "discardCount": 5,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-thwackey-1",
+              "cardId": "thwackey",
+              "name": "Thwackey",
+              "stage": "stage1",
+              "hp": 100,
+              "maxHp": 100,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-4",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 26,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 2
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-teal-mask-ogerpon-ex-2",
+                "cardId": "teal-mask-ogerpon-ex",
+                "name": "Teal Mask Ogerpon ex",
+                "stage": "basic",
+                "hp": 210,
+                "maxHp": 210,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 29,
+      "turn": 4,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "attach-energy",
+        "type": "attach-energy",
+        "label": "Attach Grass Energy to Teal Mask Ogerpon ex"
+      },
+      "legalActions": [
+        {
+          "id": "play-supporter-0",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "attach-energy-1",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-2",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-3",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-4",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "play-stadium-5",
+          "type": "play-stadium",
+          "label": "play-stadium"
+        },
+        {
+          "id": "retreat-6",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-7",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-8",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-9",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-10",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attach-energy",
+          "player": 1,
+          "name": "Teal Mask Ogerpon ex"
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 24,
+            "discardCount": 5,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-thwackey-1",
+              "cardId": "thwackey",
+              "name": "Thwackey",
+              "stage": "stage1",
+              "hp": 100,
+              "maxHp": 100,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-4",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 26,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 2,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 2,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 3
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-teal-mask-ogerpon-ex-2",
+                "cardId": "teal-mask-ogerpon-ex",
+                "name": "Teal Mask Ogerpon ex",
+                "stage": "basic",
+                "hp": 210,
+                "maxHp": 210,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null
+            ],
+            "handCount": 2,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 30,
+      "turn": 4,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "attack",
+        "type": "attack",
+        "label": "Attack with Teal Swing"
+      },
+      "legalActions": [
+        {
+          "id": "play-supporter-0",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "play-stadium-1",
+          "type": "play-stadium",
+          "label": "play-stadium"
+        },
+        {
+          "id": "retreat-2",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-3",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-4",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-5",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "attack-6",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-7",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attack",
+          "player": 1,
+          "attack": "Teal Swing",
+          "damage": 110,
+          "target": "Thwackey"
+        },
+        {
+          "type": "knockout",
+          "player": 0,
+          "name": "Thwackey"
+        },
+        {
+          "type": "prizes",
+          "player": 1,
+          "remaining": 1
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 24,
+            "discardCount": 8,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": null,
+            "bench": [
+              null,
+              {
+                "instanceId": "p0-applin-4",
+                "cardId": "applin",
+                "name": "Applin",
+                "stage": "basic",
+                "hp": 40,
+                "maxHp": 40,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-4",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 26,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 1,
+              "slots": [
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 1,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 3
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-teal-mask-ogerpon-ex-2",
+                "cardId": "teal-mask-ogerpon-ex",
+                "name": "Teal Mask Ogerpon ex",
+                "stage": "basic",
+                "hp": 210,
+                "maxHp": 210,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 31,
+      "turn": 4,
+      "phase": "promote",
+      "actor": 0,
+      "action": {
+        "id": "promote:p0-applin-4:1",
+        "type": "promote",
+        "label": "Promote Applin"
+      },
+      "legalActions": [
+        {
+          "id": "promote:p0-applin-4:1",
+          "type": "promote",
+          "label": "Promote Applin"
+        }
+      ],
+      "events": [
+        {
+          "type": "promote",
+          "player": 0,
+          "name": "Applin"
+        },
+        {
+          "type": "draw",
+          "player": 0,
+          "count": 1
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 23,
+            "discardCount": 8,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-4",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 0
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-4",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-4",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 26,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 1,
+              "slots": [
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 1,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 3
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-teal-mask-ogerpon-ex-2",
+                "cardId": "teal-mask-ogerpon-ex",
+                "name": "Teal Mask Ogerpon ex",
+                "stage": "basic",
+                "hp": 210,
+                "maxHp": 210,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 32,
+      "turn": 4,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "attach:p0-basic-grass-energy-4:p0-applin-4",
+        "type": "attach-energy",
+        "label": "Attach Grass Energy to Applin"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-8:p0-applin-4",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "attach:p0-basic-grass-energy-4:p0-applin-4",
+          "type": "attach-energy",
+          "label": "Attach Grass Energy to Applin"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-4",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "end-turn:p0:t4",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attach-energy",
+          "player": 0,
+          "name": "Applin"
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 23,
+            "discardCount": 8,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-4",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-leafy-camper-4",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 26,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 1,
+              "slots": [
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 1,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 3
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-teal-mask-ogerpon-ex-2",
+                "cardId": "teal-mask-ogerpon-ex",
+                "name": "Teal Mask Ogerpon ex",
+                "stage": "basic",
+                "hp": 210,
+                "maxHp": 210,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 33,
+      "turn": 4,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "supporter:p0-leafy-camper-4",
+        "type": "play-supporter",
+        "label": "Play Leafy Camper"
+      },
+      "legalActions": [
+        {
+          "id": "supporter:p0-leafy-camper-3",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "supporter:p0-leafy-camper-4",
+          "type": "play-supporter",
+          "label": "Play Leafy Camper"
+        },
+        {
+          "id": "attack:0",
+          "type": "attack",
+          "label": "Attack with Rollout"
+        },
+        {
+          "id": "end-turn:p0:t4",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "draw",
+          "player": 0,
+          "count": 2
+        },
+        {
+          "type": "play-supporter",
+          "player": 0,
+          "name": "Leafy Camper"
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 21,
+            "discardCount": 9,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-4",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-greenhouse-1",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-1",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 26,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 1,
+              "slots": [
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 1,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 190,
+              "maxHp": 210,
+              "damage": 20,
+              "energy": 3
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-teal-mask-ogerpon-ex-2",
+                "cardId": "teal-mask-ogerpon-ex",
+                "name": "Teal Mask Ogerpon ex",
+                "stage": "basic",
+                "hp": 210,
+                "maxHp": 210,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null
+            ],
+            "handCount": 3,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 34,
+      "turn": 4,
+      "phase": "main",
+      "actor": 0,
+      "action": {
+        "id": "attack:0",
+        "type": "attack",
+        "label": "Attack with Rollout"
+      },
+      "legalActions": [
+        {
+          "id": "stadium:p0-greenhouse-1",
+          "type": "play-stadium",
+          "label": "Play Greenhouse"
+        },
+        {
+          "id": "attack:0",
+          "type": "attack",
+          "label": "Attack with Rollout"
+        },
+        {
+          "id": "end-turn:p0:t4",
+          "type": "end-turn",
+          "label": "End turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attack",
+          "player": 0,
+          "attack": "Rollout",
+          "damage": 20,
+          "target": "Teal Mask Ogerpon ex"
+        },
+        {
+          "type": "draw",
+          "player": 1,
+          "count": 1
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 21,
+            "discardCount": 9,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": {
+              "instanceId": "p0-applin-4",
+              "cardId": "applin",
+              "name": "Applin",
+              "stage": "basic",
+              "hp": 40,
+              "maxHp": 40,
+              "damage": 0,
+              "energy": 1
+            },
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-greenhouse-1",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-1",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 25,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 1,
+              "slots": [
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 1,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 170,
+              "maxHp": 210,
+              "damage": 40,
+              "energy": 3
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-teal-mask-ogerpon-ex-2",
+                "cardId": "teal-mask-ogerpon-ex",
+                "name": "Teal Mask Ogerpon ex",
+                "stage": "basic",
+                "hp": 210,
+                "maxHp": 210,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": null
+          }
+        ]
+      }
+    },
+    {
+      "index": 35,
+      "turn": 5,
+      "phase": "main",
+      "actor": 1,
+      "action": {
+        "id": "attack",
+        "type": "attack",
+        "label": "Attack with Grass Needle"
+      },
+      "legalActions": [
+        {
+          "id": "play-supporter-0",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "play-stadium-1",
+          "type": "play-stadium",
+          "label": "play-stadium"
+        },
+        {
+          "id": "play-supporter-2",
+          "type": "play-supporter",
+          "label": "play-supporter"
+        },
+        {
+          "id": "attach-energy-3",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-4",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-5",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "attach-energy-6",
+          "type": "attach-energy",
+          "label": "attach-energy"
+        },
+        {
+          "id": "retreat-7",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-8",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "retreat-9",
+          "type": "retreat",
+          "label": "retreat"
+        },
+        {
+          "id": "attack-10",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "attack-11",
+          "type": "attack",
+          "label": "attack"
+        },
+        {
+          "id": "end-turn-12",
+          "type": "end-turn",
+          "label": "end-turn"
+        }
+      ],
+      "events": [
+        {
+          "type": "attack",
+          "player": 1,
+          "attack": "Grass Needle",
+          "damage": 40,
+          "target": "Applin"
+        },
+        {
+          "type": "knockout",
+          "player": 0,
+          "name": "Applin"
+        },
+        {
+          "type": "prizes",
+          "player": 1,
+          "remaining": 0
+        }
+      ],
+      "board": {
+        "stadium": {
+          "cardId": "greenhouse",
+          "name": "Greenhouse",
+          "owner": 0
+        },
+        "players": [
+          {
+            "id": 0,
+            "name": "Player 1",
+            "deckCount": 21,
+            "discardCount": 11,
+            "prizes": {
+              "remaining": 3,
+              "slots": [
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                },
+                {
+                  "faceDown": true
+                }
+              ]
+            },
+            "prizesRemaining": 3,
+            "active": null,
+            "bench": [
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "handCount": 4,
+            "hand": [
+              {
+                "instanceId": "p0-leafy-camper-3",
+                "cardId": "leafy-camper",
+                "name": "Leafy Camper",
+                "kind": "trainer"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-8",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              },
+              {
+                "instanceId": "p0-greenhouse-1",
+                "cardId": "greenhouse",
+                "name": "Greenhouse",
+                "kind": "stadium"
+              },
+              {
+                "instanceId": "p0-basic-grass-energy-1",
+                "cardId": "basic-grass-energy",
+                "name": "Basic Grass Energy",
+                "kind": "energy"
+              }
+            ]
+          },
+          {
+            "id": 1,
+            "name": "Player 2",
+            "deckCount": 25,
+            "discardCount": 1,
+            "prizes": {
+              "remaining": 0,
+              "slots": []
+            },
+            "prizesRemaining": 0,
+            "active": {
+              "instanceId": "p1-teal-mask-ogerpon-ex-1",
+              "cardId": "teal-mask-ogerpon-ex",
+              "name": "Teal Mask Ogerpon ex",
+              "stage": "basic",
+              "hp": 170,
+              "maxHp": 210,
+              "damage": 40,
+              "energy": 3
+            },
+            "bench": [
+              {
+                "instanceId": "p1-ivysaur-2",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-ivysaur-3",
+                "cardId": "ivysaur",
+                "name": "Ivysaur",
+                "stage": "stage1",
+                "hp": 110,
+                "maxHp": 110,
+                "damage": 0,
+                "energy": 0
+              },
+              {
+                "instanceId": "p1-teal-mask-ogerpon-ex-2",
+                "cardId": "teal-mask-ogerpon-ex",
+                "name": "Teal Mask Ogerpon ex",
+                "stage": "basic",
+                "hp": 210,
+                "maxHp": 210,
+                "damage": 0,
+                "energy": 0
+              },
+              null,
+              null
+            ],
+            "handCount": 5,
+            "hand": null
+          }
+        ]
+      }
+    }
+  ],
+  "result": {
+    "winner": 1,
+    "draw": false,
+    "reason": "Took all prize cards",
+    "turns": 5,
+    "steps": 36,
+    "seed": 7,
+    "mode": "sample-replay"
+  }
+}
