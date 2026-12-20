@@ -42,7 +42,16 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.setViewport({ width: 390, height: 520, isMobile: true, hasTouch: true })
-  await page.evaluateOnNewDocument(() => localStorage.setItem('rarebox_card_db_ready', '1'))
+  await page.evaluateOnNewDocument(() => {
+    localStorage.setItem('rarebox_card_db_ready', '1')
+    // Reproduce the real MEW code collision even with network blocked.
+    localStorage.setItem('rarebox_en_sets', JSON.stringify([
+      { id: 'sv3pt5', name: '151', ptcgoCode: 'MEW', total: 207 },
+      { id: 'sv4pt5', name: 'Paldean Fates', ptcgoCode: 'PAF', total: 245 },
+      { id: 'swsh7', name: 'Evolving Skies', ptcgoCode: 'EVS', total: 237 },
+    ]))
+    localStorage.setItem('rarebox_en_sets_ts', String(Date.now()))
+  })
   await page.goto(base + '/', { waitUntil: 'load' })
   await page.waitForFunction(() => navigator.serviceWorker.controller, { timeout: 15000 })
   await page.goto(base + '/search', { waitUntil: 'domcontentloaded' })
