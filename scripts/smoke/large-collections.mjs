@@ -14,6 +14,8 @@ try {
   const errors = []
   page.on('pageerror', err => errors.push(err.message))
   await page.evaluateOnNewDocument(() => {
+    // Exercise the delayed iOS install banner on a first visit.
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone) Mobile Safari' })
     localStorage.setItem('rarebox_card_db_ready', '1')
     localStorage.setItem('rarebox_workspace_v1', JSON.stringify({ role: 'collector' }))
     window.store = name => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get(name)
@@ -120,7 +122,8 @@ try {
   })
   assert.ok(Math.abs(scroll.displacement)<8, JSON.stringify(scroll))
   await page.waitForSelector('[data-window-index="0"] .msg-comfort-primary')
-  await page.focus('.msg-enlarge')
+  // As in WebKit, click without focusing the trigger first.
+  await page.evaluate(() => document.activeElement.blur())
   await click('.msg-enlarge')
   await page.waitForSelector('.msg-preview-close')
   await page.keyboard.press('Escape')
@@ -130,6 +133,8 @@ try {
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => document.activeElement.closest('[data-window-index]')?.dataset.windowIndex === '1')
+  assert.ok(await page.evaluate(() => document.activeElement.matches('.msg-enlarge')),
+    'paged preview focused the mark action instead of Show bigger')
   await page.evaluate(() => { document.activeElement.blur(); scrollBy(0,1800) })
   await page.waitForFunction(()=>!document.querySelector('.msg-card[data-window-index="3"]'))
   const pin = await page.evaluate(() => {
@@ -145,12 +150,35 @@ try {
   }
   await page.$eval('.msg-panel', el=>el.scrollIntoView())
   await page.waitForSelector('.msg-card[data-window-index="0"]')
+  // Wrap to an unmounted row in compact mode, then reopen via Enter.
+  await click('.msg-density-toggle')
+  await page.waitForSelector('[data-window-index="0"] .msg-compact-preview')
+  await click('[data-window-index="0"] .msg-compact-preview')
+  await page.waitForSelector('.msg-preview-close')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.activeElement.matches('[data-window-index="125"] .msg-compact-preview'))
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('.msg-preview-close')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.activeElement.matches('.msg-compact-preview'))
+  await page.evaluate(() => document.activeElement.blur())
+  await page.$eval('.msg-panel', el=>el.scrollIntoView())
+  await page.waitForSelector('[data-window-index="0"] .msg-compact-preview')
+  await click('.msg-density-toggle')
+  await page.waitForSelector('.msg-card[data-window-index="0"]')
   await page.evaluate(() => { writes.length=0; window.failKey='hunt:' })
   const mark = i => click('.msg-card[data-window-index="'+i+'"] .msg-comfort-primary')
   const top = () => page.$eval('.msg-card[data-window-index="0"]', el => el.getBoundingClientRect().top)
   const before = await top()
   await mark(0)
   await status('Retry save')
+  await page.waitForFunction(() => performance.now() > 3500)
+  assert.equal(await count('.install-prompt'), 0, 'install prompt covered shelf actions')
+  assert.ok(await page.$eval('.msg-save button', button => {
+    const box = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+  }), 'Retry save is obscured')
   assert.ok(Math.abs(await top()-before)<2, 'first mark moved grid')
   // If the mark retry also fails during Add, keep the unsaved warning
   // and a way to save the selection without adding any holdings.
@@ -217,10 +245,17 @@ try {
   const anchor = await page.evaluate(()=>window.scrollY)
   await page.evaluate(()=>document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/settings'))
   await page.waitForSelector('.settings-view')
+  await page.waitForSelector('.install-prompt .btn-primary')
+  await click('.install-prompt .btn-primary')
+  await page.waitForSelector('.install-prompt .modal')
   await page.goBack()
   await ready()
   await page.waitForFunction(y=>Math.abs(window.scrollY-y)<12, {}, anchor)
   console.log('PASS Sets → Track, reopen, preview focus and Back at', anchor)
+  await page.goForward()
+  await page.waitForSelector('.settings-view')
+  await page.waitForSelector('.install-prompt')
+  assert.equal(await count('.install-prompt .modal'), 0, 'install guide reopened after leaving the shelf')
   await go('/portfolio/'+large)
   await page.waitForSelector('.mobile-item-card')
   assert.ok(await count('.mobile-item-card')<60)
