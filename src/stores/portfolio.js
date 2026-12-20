@@ -461,8 +461,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     const item = portfolios.value.find(p => p.id === portfolioId)?.items.find(i => i.id === itemId)
     if (!item) return []
     const latest = exactCurrentObservation(item)
+    // Item IDs survive shelf moves, so exact history can span shelf snapshots.
     return mergeObservedPrices(
-      (snapshots.value[portfolioId] || []).map(s => s.marketQuotes?.[itemId]).filter(row => matchesSavedObservation(item, row)),
+      Object.values(snapshots.value).flat().map(s => s.marketQuotes?.[itemId]).filter(row => matchesSavedObservation(item, row)),
       latest ? [latest] : [],
     )
   }
@@ -852,14 +853,23 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
   function cleanupSnapshots() {
     const validItemIds = new Set()
-    for (const p of portfolios.value) {
-      for (const item of p.items) {
+    for (const portfolio of portfolios.value) {
+      for (const item of Array.isArray(portfolio?.items) ? portfolio.items : []) {
         validItemIds.add(item.id)
       }
     }
 
     let changed = false
-    for (const [portfolioId, list] of Object.entries(snapshots.value)) {
+    for (const [portfolioId, storedList] of Object.entries(snapshots.value)) {
+      const input = Array.isArray(storedList) ? storedList : []
+      const list = input.filter(snap => {
+        const valid = snap && typeof snap === 'object' && !Array.isArray(snap)
+          && snap.values && typeof snap.values === 'object' && !Array.isArray(snap.values)
+          && (snap.marketQuotes == null || (typeof snap.marketQuotes === 'object' && !Array.isArray(snap.marketQuotes)))
+        if (!valid) changed = true
+        return valid
+      })
+      if (!Array.isArray(storedList)) changed = true
       for (const snap of list) {
         for (const itemId of Object.keys(snap.values)) {
           if (!validItemIds.has(itemId)) {
@@ -870,7 +880,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
         }
       }
       const nonEmpty = list.filter(s => Object.keys(s.values).length > 0)
-      if (nonEmpty.length !== list.length) {
+      if (!Array.isArray(storedList) || nonEmpty.length !== input.length || nonEmpty.length !== list.length) {
         snapshots.value[portfolioId] = nonEmpty
         changed = true
       }

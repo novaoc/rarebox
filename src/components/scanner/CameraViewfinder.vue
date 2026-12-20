@@ -10,6 +10,7 @@ const emit = defineEmits<{
 const videoRef = ref<HTMLVideoElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
+let cameraGeneration = 0
 const stream = ref<MediaStream | null>(null)
 const cameraActive = ref(false)
 const cameraError = ref('')
@@ -21,6 +22,8 @@ const prefersReducedMotion = computed(() => {
 })
 
 async function startCamera() {
+  stopCamera()
+  const generation = ++cameraGeneration
   try {
     cameraError.value = ''
     const constraints: MediaStreamConstraints = {
@@ -30,13 +33,19 @@ async function startCamera() {
         height: { ideal: 720 },
       },
     }
-    stream.value = await navigator.mediaDevices.getUserMedia(constraints)
+    const nextStream = await navigator.mediaDevices.getUserMedia(constraints)
+    if (generation !== cameraGeneration) {
+      nextStream.getTracks().forEach(track => track.stop())
+      return
+    }
+    stream.value = nextStream
     if (videoRef.value) {
       videoRef.value.srcObject = stream.value
       await videoRef.value.play()
-      cameraActive.value = true
+      if (generation === cameraGeneration) cameraActive.value = true
     }
   } catch (err: any) {
+    if (generation !== cameraGeneration) return
     cameraError.value = err.name === 'NotAllowedError'
       ? 'Camera access denied. Please allow camera permissions or use file upload.'
       : err.name === 'NotFoundError'
@@ -46,6 +55,7 @@ async function startCamera() {
 }
 
 function stopCamera() {
+  cameraGeneration++
   if (stream.value) {
     stream.value.getTracks().forEach(t => t.stop())
     stream.value = null

@@ -72,7 +72,7 @@ function parseGrade(raw) {
     if (raw.trim().toUpperCase().startsWith(company)) {
       const rest = raw.trim().slice(company.length).trim()
       const g = rest.match(/(\d+(?:\.\d+)?)/)
-      return [company, g ? g[1] : '10']
+      return [company, g ? g[1] : null]
     }
   }
   return [null, null]
@@ -162,7 +162,7 @@ export function convertRow(row) {
       : productName
     base.type = 'graded'
     base.gradingCompany = gradingCompany
-    base.grade = grade || '10'
+    base.grade = grade
     base.currentValue = marketPrice
     base.cardData = {
       name: gradedName,

@@ -723,24 +723,34 @@ const scanGot = ref(0)
 const scanTotal = ref(0)
 const videoEl = ref(null)
 let mediaStream = null
+let scanGeneration = 0
 let scanTimer = null
 let collector = null
 let scanCanvas = null
 
 async function startScan() {
+  stopScan()
+  const attempt = ++scanGeneration
   scanError.value = ''
   collector = new FrameCollector()
   scanGot.value = 0
   scanTotal.value = 0
+  let stream
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false })
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false })
   } catch {
-    scanError.value = 'Camera unavailable — open the shared link instead.'
+    if (attempt === scanGeneration) scanError.value = 'Camera unavailable — open the shared link instead.'
     return
   }
+  if (attempt !== scanGeneration || !videoEl.value) {
+    stream.getTracks().forEach(track => track.stop())
+    return
+  }
+  mediaStream = stream
   scanning.value = true
   videoEl.value.srcObject = mediaStream
   await videoEl.value.play()
+  if (attempt !== scanGeneration) return
   scanCanvas = scanCanvas || document.createElement('canvas')
   scanTimer = setInterval(scanTick, 120)
 }
@@ -792,6 +802,7 @@ async function scanTick() {
 }
 
 function stopScan() {
+  scanGeneration++
   if (scanTimer) { clearInterval(scanTimer); scanTimer = null }
   if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null }
   scanning.value = false

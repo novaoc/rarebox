@@ -5,6 +5,8 @@ const evals = [
   'scripts/smoke/browser-startup-test.mjs',
   ['python3', 'scripts/evals/meta-deck-resolver.py'],
   'scripts/evals/limitless-meta.mjs',
+  'scripts/evals/meta-deck-import.mjs',
+  'scripts/evals/camera-lifecycle.mjs',
   ['python3', 'scripts/test_build_en_prices.py'],
   ['python3', 'scripts/test_build_name_index.py'],
   ['python3', 'scripts/test_build_jp_index.py'],

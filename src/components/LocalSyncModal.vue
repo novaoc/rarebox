@@ -96,7 +96,7 @@
             rows="5"
           ></textarea>
 
-          <div v-if="parseError" class="sync-error">{{ parseError }}</div>
+          <div v-if="parseError" class="sync-error" role="alert">{{ parseError }}</div>
 
           <div v-if="parsedBackup" class="sync-preview">
             <div class="sync-preview-title">Ready to import:</div>
@@ -132,9 +132,9 @@ import RbIcon from './icons/RbIcon.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import QRCode from 'qrcode'
 import jsQR from 'jsqr'
-import { buildBackupPayload, exportBackup, importBackup, validateBackup } from '../utils/backup'
+import { buildBackupPayload, exportBackup, importBackup, validateBackup, RESTORE_STORAGE_ERROR } from '../utils/backup'
 import { usePortfolioStore } from '../stores/portfolio'
-import { prepareDeviceTransfer } from '../utils/deviceTransfer'
+import { prepareDeviceTransfer, MAX_CLIPBOARD_BYTES, MAX_TRANSFER_BYTES } from '../utils/deviceTransfer'
 import { FrameCollector, isFrame, gunzip, base64ToBytes } from '../utils/qrTransfer'
 
 const emit = defineEmits(['close'])
@@ -261,7 +261,10 @@ const videoEl = ref(null)
 const collectorGot = ref(0)
 const collectorTotal = ref(0)
 
-const shelfCount = computed(() => parsedBackup.value?.data?.portfolios?.portfolios?.length || 0)
+const shelfCount = computed(() => {
+  const portfolios = parsedBackup.value?.data?.portfolios
+  return Array.isArray(portfolios) ? portfolios.length : portfolios?.portfolios?.length || 0
+})
 const parsedDeckCount = computed(() => Array.isArray(parsedBackup.value?.data?.decks) ? parsedBackup.value.data.decks.length : 0)
 
 let mediaStream = null
@@ -269,9 +272,12 @@ let scanTimer = null
 let collector = null
 let scanCanvas = null
 let scanGeneration = 0
+let payloadGeneration = 0
 
-async function acceptPayload(bytes) {
-  const json = await gunzip(bytes)
+async function acceptPayload(bytes, generation) {
+  if (bytes.length > MAX_CLIPBOARD_BYTES) throw new RangeError('Transfer too large')
+  const json = await gunzip(bytes, MAX_TRANSFER_BYTES)
+  if (generation !== payloadGeneration) return
   const data = JSON.parse(json)
   const err = validateBackup(data)
   if (err) { parseError.value = err; return }
@@ -283,6 +289,7 @@ async function startScan() {
   parseError.value = ''
   parsedBackup.value = null
   const attempt = ++scanGeneration
+  payloadGeneration++
   collector = new FrameCollector()
   collectorGot.value = 0
   collectorTotal.value = 0
@@ -340,14 +347,16 @@ async function scanTick() {
     }
     if (collector.done) {
       stopScan()
-      try { await acceptPayload(collector.assemble()) }
-      catch { parseError.value = 'Transfer corrupted — try scanning again.' }
+      const generation = ++payloadGeneration
+      try { await acceptPayload(collector.assemble(), generation) }
+      catch { if (generation === payloadGeneration) parseError.value = 'Transfer corrupted — try scanning again.' }
     }
   } else {
     // Legacy single-QR transfer: the whole gzip blob in one code
     stopScan()
-    try { await acceptPayload(bytes) }
-    catch { parseError.value = 'Not a Rarebox transfer code.' }
+    const generation = ++payloadGeneration
+    try { await acceptPayload(bytes, generation) }
+    catch { if (generation === payloadGeneration) parseError.value = 'Not a Rarebox transfer code.' }
   }
 }
 
@@ -359,26 +368,42 @@ function stopScan() {
 }
 
 watch(receiveInput, async (val) => {
+  // The textarea is available while getUserMedia awaits permission.
+  // A newer paste takes priority, including when permission arrives late.
+  stopScan()
+  const generation = ++payloadGeneration
   parseError.value = ''
   parsedBackup.value = null
   if (!val.trim()) return
 
   const input = val.trim()
+  const raw = input.startsWith('{')
+  if (raw ? new Blob([input]).size > MAX_TRANSFER_BYTES : input.length > 4 * Math.ceil(MAX_CLIPBOARD_BYTES / 3)) {
+    parseError.value = 'Transfer too large. Import the JSON backup file in Settings.'
+    return
+  }
 
   // Raw JSON (backwards compat)
-  try {
-    const data = JSON.parse(input)
-    const err = validateBackup(data)
-    if (err) { parseError.value = err; return }
-    parsedBackup.value = data
+  if (raw) {
+    try {
+      const data = JSON.parse(input)
+      const err = validateBackup(data)
+      if (err) { parseError.value = err; return }
+      parsedBackup.value = data
+    } catch {
+      parseError.value = 'Invalid JSON backup'
+    }
     return
-  } catch { /* not raw JSON */ }
+  }
 
   // gzip + base64
   try {
-    await acceptPayload(base64ToBytes(input))
-  } catch {
-    parseError.value = 'Invalid data — make sure you copied the full text'
+    await acceptPayload(base64ToBytes(input), generation)
+  } catch (error) {
+    if (generation !== payloadGeneration) return
+    parseError.value = error instanceof RangeError
+      ? 'Transfer too large. Import the JSON backup file in Settings.'
+      : 'Invalid data — make sure you copied the full text'
   }
 })
 
@@ -391,8 +416,8 @@ async function doImport() {
   importing.value = true
   try {
     await importBackup(parsedBackup.value)
-  } catch (e) {
-    parseError.value = `Import failed: ${e.message}`
+  } catch {
+    parseError.value = RESTORE_STORAGE_ERROR
   } finally {
     importing.value = false
   }
@@ -403,6 +428,7 @@ function formatDate(iso) {
 }
 
 function close() {
+  payloadGeneration++
   sendGeneration++
   stopScan()
   stopFrameLoop()
@@ -412,11 +438,14 @@ function close() {
 watch(mode, (m) => {
   if (m === 'send') prepareSend()
   else { sendGeneration++; stopFrameLoop() }
-  if (m !== 'receive') stopScan()
+  if (m !== 'receive') {
+    payloadGeneration++
+    stopScan()
+  }
 })
 watch(includeHistory, () => { if (mode.value === 'send') prepareSend() })
 onMounted(() => { prepareSend() })
-onBeforeUnmount(() => { sendGeneration++; stopScan(); stopFrameLoop() })
+onBeforeUnmount(() => { sendGeneration++; payloadGeneration++; stopScan(); stopFrameLoop() })
 </script>
 
 <style scoped>

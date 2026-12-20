@@ -104,12 +104,20 @@ export async function gzip(str) {
   return new Uint8Array(await new Response(cs.readable).arrayBuffer())
 }
 
-export async function gunzip(bytes) {
+export async function gunzip(bytes, maxBytes = Infinity) {
   const ds = new DecompressionStream('gzip')
   const writer = ds.writable.getWriter()
   writer.write(bytes).catch(() => {})
   writer.close().catch(() => {})
-  return new TextDecoder().decode(await new Response(ds.readable).arrayBuffer())
+  let size = 0
+  const bounded = ds.readable.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      size += chunk.byteLength
+      if (size > maxBytes) throw new RangeError('Transfer too large')
+      controller.enqueue(chunk)
+    },
+  }))
+  return new TextDecoder().decode(await new Response(bounded).arrayBuffer())
 }
 
 export function bytesToBase64(bytes) {

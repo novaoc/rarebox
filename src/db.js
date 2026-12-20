@@ -41,11 +41,17 @@ export async function loadState() {
   })
 }
 
+// Always replace the snapshot and its checklist overlays together.
+// Both callers run this inside the enclosing state transaction.
+async function replaceCollection(state) {
+  await db.state.put({ key: 'app_state', value: state })
+  await huntRows().delete()
+}
+
 export async function saveState(state) {
   try {
     await db.transaction('rw', db.state, async () => {
-      await db.state.put({ key: 'app_state', value: state })
-      await huntRows().delete()
+      await replaceCollection(state)
     })
     return true
   } catch (e) {
@@ -72,6 +78,19 @@ export async function saveTradeState(state) {
     return true
   } catch (e) {
     console.error('IDB trade save failed:', e)
+    return false
+  }
+}
+
+export async function saveBackupState(collection, trade) {
+  try {
+    await db.transaction('rw', db.state, async () => {
+      await replaceCollection(collection)
+      await db.state.put({ key: 'trade_state', value: trade })
+    })
+    return true
+  } catch (e) {
+    console.error('IDB backup save failed:', e)
     return false
   }
 }

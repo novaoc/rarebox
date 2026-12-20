@@ -94,3 +94,24 @@ await runEval('One Piece search and resolve: match the exact available market on
     globalThis.fetch = fetchBefore
   }
 })
+
+
+await runEval('Yu-Gi-Oh resolve keeps a real zero TCGplayer quote', async () => {
+  const fetchBefore = globalThis.fetch
+  try {
+    globalThis.fetch = async url => {
+      assert(url === 'https://db.ygoprodeck.com/api/v7/cardinfo.php?id=89631139', 'exact card API lookup')
+      return { ok: true, json: async () => ({ data: [{
+        id: 89631139, name: 'Blue-Eyes White Dragon',
+        card_sets: [{ set_code: 'LOB-001', set_name: 'Legend of Blue Eyes White Dragon', set_rarity: 'Ultra Rare' }],
+        card_prices: [{ tcgplayer_price: '0.00', cardmarket_price: '9.99' }],
+        card_images: [{ image_url_small: '' }],
+      }] }) }
+    }
+    const { resolveCard } = await import('../../src/services/tcg/multiSearch.js')
+    assert((await resolveCard('ygo-89631139', 'yugioh'))?.price === 0, 'real zero survives')
+    ok('zero USD is not replaced by a Cardmarket fallback')
+  } finally {
+    globalThis.fetch = fetchBefore
+  }
+})

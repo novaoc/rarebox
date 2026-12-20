@@ -1,7 +1,10 @@
 import { buildFrames, bytesToBase64, CHUNK_SIZE, gzip } from './qrTransfer.js'
 
 const MAX_SCANNABLE_FRAMES = 300
-const MAX_CLIPBOARD_BYTES = 8 * 1024 * 1024
+export const MAX_CLIPBOARD_BYTES = 8 * 1024 * 1024
+// Bound in-memory transfer expansion on phones. Full file backups remain
+// available when an unusually large history will not fit.
+export const MAX_TRANSFER_BYTES = 128 * 1024 * 1024
 
 /** Keep full holding identity and local journal data; only trim refetchable card images/caches. */
 export function makeDeviceTransferBackup(payload, { includeHistory = true } = {}) {
@@ -33,7 +36,9 @@ export function makeDeviceTransferBackup(payload, { includeHistory = true } = {}
 
 export async function prepareDeviceTransfer(payload, options) {
   const backup = makeDeviceTransferBackup(payload, options)
-  const bytes = await gzip(JSON.stringify(backup))
+  const json = JSON.stringify(backup)
+  if (new Blob([json]).size > MAX_TRANSFER_BYTES) throw new Error('Use a file backup')
+  const bytes = await gzip(json)
   // At 400 ms/frame a full 300-frame cycle already takes two minutes.
   // Don't show a broken or impractically long QR for large histories.
   const frames = bytes.length <= MAX_SCANNABLE_FRAMES * CHUNK_SIZE ? buildFrames(bytes) : []

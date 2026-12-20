@@ -38,6 +38,7 @@ let stopSig = null
 let peer = null
 let p2pTs = 0
 let wakeLock = null
+let disposed = false
 
 const displayStatus = computed(() => {
   // A live WebRTC channel means we're current even if the relay (which
@@ -48,11 +49,22 @@ const displayStatus = computed(() => {
 })
 
 async function acquireWakeLock() {
-  try { wakeLock = await navigator.wakeLock?.request('screen') } catch { /* unsupported */ }
+  try {
+    const lock = await navigator.wakeLock?.request('screen')
+    if (disposed) {
+      try { lock?.release() } catch { /* already released */ }
+      return
+    }
+    wakeLock = lock
+  } catch { /* unsupported */ }
 }
 
 function goFullscreen() {
   document.documentElement.requestFullscreen?.().catch(() => { /* iOS Safari: no element fullscreen — wake lock still holds */ })
+}
+
+function onVisibilityChange() {
+  if (!disposed && document.visibilityState === 'visible') acquireWakeLock()
 }
 
 onMounted(async () => {
@@ -60,6 +72,7 @@ onMounted(async () => {
   // tidy the URL so the secret doesn't sit in the address bar / history
   history.replaceState(null, '', window.location.pathname)
   const channel = await deriveChannel(secret.value)
+  if (disposed) return
   stop = subscribeState(channel, async ({ ts, shareBytes }) => {
     try {
       if (ts <= p2pTs) return // the direct leg already delivered something newer
@@ -71,6 +84,7 @@ onMounted(async () => {
   // Direct (WebRTC) leg: answer the phone's offers and take sealed states
   // over the data channel — same decoder as the relay, no internet needed.
   const sigChannel = await deriveSigChannel(secret.value)
+  if (disposed) return
   peer = displayPeer({
     sigChannel,
     onPacket: async (sealed) => {
@@ -91,12 +105,12 @@ onMounted(async () => {
 
   acquireWakeLock()
   // iOS releases wake locks when the tab loses visibility — re-grab
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') acquireWakeLock()
-  })
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 onBeforeUnmount(() => {
+  disposed = true
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   stop?.()
   stopSig?.()
   peer?.stop()
