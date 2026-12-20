@@ -14,6 +14,14 @@ const base = 'http://127.0.0.1:' + server.httpServer.address().port
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
 const title = 'The Lord of the Rings: Tales of Middle-earth'
 const set = 'Legend of Blue Eyes White Dragon'
+const lotusPrints = [
+  ['lea', 'Limited Edition Alpha', '232', null],
+  ['leb', 'Limited Edition Beta', '233', '100.00'],
+  ['2ed', 'Unlimited Edition', '233', '22.00'],
+].map(([code, name, number, price]) => ({
+  id: 'lotus-' + code, set: code, set_name: name, collector_number: number,
+  name: 'Black Lotus', lang: 'en', finishes: ['nonfoil'], prices: { usd: price },
+}))
 const ygoRows = [{
   id: 89631139, name: 'Blue-Eyes White Dragon', card_prices: [{ tcgplayer_price: '0.01' }],
   card_sets: [
@@ -46,6 +54,15 @@ function respond(req) {
   }
   if (url.hostname === 'api.scryfall.com') {
     if (url.pathname === '/sets') return json({ data: [{ code: 'ltr', name: title, set_type: 'expansion', card_count: 400 }] })
+    // Reproduce the production failure: the broad provider can return an
+    // Unlimited printing for the natural Alpha query. The exact lane must not.
+    if (url.pathname === '/cards/search') {
+      const query = url.searchParams.get('q') || ''
+      const exact = lotusPrints.find(card => query === 'set:' + card.set + ' game:paper')
+      if (exact) return json({ data: [exact], has_more: false })
+      if (/^black lotus alpha$/i.test(query)) return json({ data: [lotusPrints[2]], total_cards: 1 })
+      if (/^black lotus$/i.test(query)) return json({ data: lotusPrints, total_cards: lotusPrints.length })
+    }
     if (url.pathname === '/cards/ltr/246') return json({ id: 'ring-printing', set: 'ltr', set_name: title, lang: 'en',
       collector_number: '246', name: 'The One Ring', finishes: ['nonfoil', 'foil'], prices: { usd: '0.00', usd_foil: '99.99' } })
   }
@@ -84,6 +101,15 @@ try {
         }
         await page.click('.search-clear')
       }
+      await check('Black Lotus Alpha', [['Black Lotus', 'Limited Edition Alpha', '#232', 'No price']])
+      await check('Black Lotus Alpha #233', [])
+      await check('MTG Black Lotus Beta', [['Black Lotus', 'Limited Edition Beta', '#233', '$100.00']])
+      await check('Black Lotus Unlimited', [['Black Lotus', 'Unlimited Edition', '#233', '$22.00']])
+      await check('Black Lotus', [
+        ['Limited Edition Alpha', '#232', 'No price'],
+        ['Limited Edition Beta', '#233', '$100.00'],
+        ['Unlimited Edition', '#233', '$22.00'],
+      ])
       await check('The One Ring LTR #246', [['The One Ring', '#246', '$0.00']])
       await check('MTG LTR-246 foil', [['The One Ring', '#246', '$99.99']])
       await check('the one ring LTR #246 foil mtg', [['The One Ring', '#246', 'foil', '$99.99']])

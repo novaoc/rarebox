@@ -286,13 +286,30 @@ function rarityLabel(r) {
     : r.replace(/\b[a-z]/g, ch => ch.toUpperCase()) // "alt art" → "Alt Art"
 }
 
+// These edition nicknames are unambiguous after Black Lotus, but aren't
+// global set aliases: words such as Alpha can belong to other card names.
+const BLACK_LOTUS_EDITIONS = {
+  alpha: ['lea', 'Limited Edition Alpha'],
+  beta: ['leb', 'Limited Edition Beta'],
+  unlimited: ['2ed', 'Unlimited Edition'],
+}
+
+function blackLotusEdition(q, game) {
+  if (game && game !== 'mtg') return null
+  const match = /^(black\s+lotus)\s+(alpha|beta|unlimited)(?:\s+edition)?((?:\s+(?:#?\d{1,3}|en|eng|english|non[ -]?foil|normal|foil|etched))*)$/i.exec(String(q || '').trim())
+  if (!match) return null
+  const [setId, name] = BLACK_LOTUS_EDITIONS[match[2].toLowerCase()]
+  return { clean: match[1] + match[3], set: { game: 'mtg', setId, name, lang: null } }
+}
+
 export async function parseQuery(q, { game } = {}) {
-  const tokens = String(q || '').trim().split(/\s+/)
+  const edition = blackLotusEdition(q, game)
+  const tokens = (edition?.clean ?? String(q || '').trim()).split(/\s+/)
   let lang = null
   let number = null
   let printingCode = null
   let rarity = null
-  const sets = []
+  const sets = edition ? [edition.set] : []
   const soft = [] // code-shaped tokens that resolved to nothing — dropped from clean text
   const understood = []
   const rest = []
@@ -300,7 +317,7 @@ export async function parseQuery(q, { game } = {}) {
   const ygoCode = game === 'yugioh' ? scopedYgoCode(tokens, index) : null
   if (ygoCode) index = await ygoExactCodeIndex(index, ygoCode.code)
   const names = index?.NAMES || null
-  const magicScope = game === 'mtg' || (!game && tokens.some(t =>
+  const magicScope = game === 'mtg' || !!edition || (!game && tokens.some(t =>
     index?.get(t.toUpperCase())?.some(set => set.game === 'mtg')))
   const sealedish = tokens.some(t => SEALED_WORDS.has(t.toLowerCase()))
 
@@ -618,7 +635,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     const { resolveNickname } = await import('./nicknames.js')
     nick = resolveNickname(scope.text)
   } catch { /* optional */ }
-  const requestedGame = scope.game || nick?.game
+  const requestedGame = scope.game || nick?.game || (!sealedIntent && blackLotusEdition(scope.text)?.set.game) || null
   if (requestedGame && ((provSet && !provSet.has(requestedGame)) || (nick?.game && nick.game !== requestedGame))) {
     return { cards: [], sealed: [], total: 0, understood: [] }
   }
