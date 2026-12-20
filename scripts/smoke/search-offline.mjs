@@ -50,6 +50,12 @@ try {
 
   const cases = [
     ['Moonbreon', 'Cards', [['Umbreon VMAX', '#215']]],
+    ['Bubble Mew', 'Cards', [['Mew ex', '#232']]],
+    ['BubbleMew', 'Cards', [['Mew ex', '#232']]],
+    ['Mew ex', 'Cards', [['Mew ex', '#232'], ['Mew ex', '#151']]],
+    ['Mew ex JP', 'Cards', [['Mew ex', '#347 · JP'], ['Mew ex', '#076 · JP']]],
+    ['Mew ex 232/091', 'Cards', [['Mew ex', '#232']]],
+    ['EN MEW EX #232', 'Cards', [['Mew ex', '#232']]],
     ['Moonbreon PSA 10', 'Slabs', [['Umbreon VMAX', '#215']]],
     ['Riftbound Origins booster box', 'Sealed', [['Origins - Booster Display', '#635368'], ['Origins - Booster Display Case', '#635369']]],
     ['Terastal Fest ex #217', 'Cards', [['Umbreon ex', '#217 · JP']]],
@@ -76,6 +82,23 @@ try {
           [...document.querySelectorAll('.card-result')].slice(0, 3).map(el => el.innerText)])
         throw new Error(query + ': ' + JSON.stringify(detail), { cause: err })
       })
+      if (query.toLowerCase().includes('mew')) {
+        const [cards, hint] = await page.evaluate(() => [
+          [...document.querySelectorAll('.card-result')].map(el => ({
+            text: el.innerText, printing: el.querySelector('.card-printing')?.textContent,
+            image: el.querySelector('img')?.getAttribute('src') || '',
+          })),
+          document.querySelector('.search-hint')?.textContent || '',
+        ])
+        if (query === 'Mew ex JP') {
+          assert(cards.length >= 2 && cards.every(card => card.printing?.includes('JP')), JSON.stringify(cards))
+          assert(!cards.some(card => /sv4pt5|Paldean Fates/i.test(card.text + ' ' + card.image)), JSON.stringify(cards))
+        } else {
+          const exact = cards.some(card => /sv4pt5|Paldean Fates/i.test(card.text + ' ' + card.image) && card.printing?.includes('#232'))
+          assert.ok(exact, query + ' must surface exact Paldean Fates #232: ' + JSON.stringify(cards))
+        }
+        assert(!hint.includes('Set: 151'), query + ' must not reinterpret the card name as a set')
+      }
     }
   }
   await checkCases()

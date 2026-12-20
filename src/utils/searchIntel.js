@@ -227,7 +227,7 @@ function codeLike(rawToken) {
 const CODE_STOPWORDS = new Set([
   'the', 'and', 'art', 'box', 'ice', 'war', 'one', 'two', 'six', 'ten',
   'all', 'mega', 'dark', 'fire', 'star', 'time', 'ace', 'don', 'king',
-  'gold', 'evil', 'hero', 'fury', 'aqua', 'wild', 'jack', 'card', 'rare',
+  'gold', 'evil', 'hero', 'fury', 'aqua', 'wild', 'jack', 'card', 'rare', 'mew',
 ])
 
 function resolveCode(index, rawToken, { exactOnly = false } = {}) {
@@ -397,7 +397,11 @@ export async function parseQuery(q, { game } = {}) {
       rarity = tl
       continue
     }
-    if (index && codeLike(t)) {
+    // MEW is also Scarlet & Violet—151's set code. In a familiar
+    // Mew title it is the Pokémon name even when typed in all caps.
+    const mewTitle = tl === 'mew' && /^(?:ex|v|vmax|gx|prime)$/i.test(tokens[i + 1] || '')
+      && tokens.slice(0, i).every(token => LANG_EN.test(token) || LANG_JA.test(token))
+    if (index && !mewTitle && codeLike(t)) {
       // lowercase letter-only tokens resolve EXACTLY or not at all, and
       // never when they're common words ("ice charizard")
       const lower = !/\d/.test(t) && t !== t.toUpperCase()

@@ -7,6 +7,7 @@ import { loadPrintedSet } from './printed.js'
 import { printedSets } from '../tcg/printedCatalog.js'
 import { scopeCardQuery } from '../tcg/printingSearch.js'
 import { searchJapanese } from '../jpSearch.js'
+import { resolveNickname } from '../../utils/nicknames.js'
 
 // Scope only to published set keys, not provider requests constructed from
 // arbitrary text. Codes and labels refer to the same native set, not a
@@ -108,6 +109,11 @@ export function scopedCatalog(query, providers) {
   const promo = japanesePromoCode(query)
   if (promo) return { game: 'pokemon', jpPromo: { ...promo,
     forbidden: promo.forbidden || Boolean(providers?.length && !providers.includes('pokemon')) } }
+  const nickname = resolveNickname(normalize(query))
+  if (nickname?.game === 'pokemon' && nickname.printingId &&
+      (!providers?.length || providers.includes('pokemon'))) {
+    return { game: 'pokemon', lang: 'en', strictPokemonId: nickname.printingId, workerQuery: nickname.printingId }
+  }
   if (!precise.test(query) && !pokemonLiteral.test(query)) return null
   const q = normalize(query)
   const eligible = game => !providers?.length || providers.includes(game)
@@ -241,7 +247,7 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
     // adapter caches each set result; avoid assuming a stale revision.
     await api.initialize(records, {key, revision: game === 'pokemon' ? pokemonTime : undefined})
     const finish = game === 'pokemon' ? splitPokemonFinishQuery(query) : null
-    const out = await api.search(finish?.query ?? scope.workerQuery ?? query, {type: 'card', game, lang: finish?.lang, limit: pageSize}, {key, signal})
+    const out = await api.search(finish?.query ?? scope.workerQuery ?? query, {type: 'card', game, lang: finish?.lang ?? scope.lang, limit: pageSize}, {key, signal})
     const intent = out.intent
     if (!intent || intent.issue || !out.results?.length || out.total > pageSize) return null
     // Preserve existing broad search coverage, source ranking and pagination.
