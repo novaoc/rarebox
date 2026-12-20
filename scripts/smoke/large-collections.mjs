@@ -152,6 +152,13 @@ try {
   await mark(0)
   await status('Retry save')
   assert.ok(Math.abs(await top()-before)<2, 'first mark moved grid')
+  // If the mark retry also fails during Add, keep the unsaved warning
+  // and a way to save the selection without adding any holdings.
+  await click('.msg-add-found-btn')
+  await page.waitForFunction(() => document.querySelector('.msg-save')?.textContent.includes('Unsaved')
+    || document.querySelector('.msg-save')?.textContent.includes('Couldn’t save'))
+  assert.match(await page.$eval('.msg-save', el => el.textContent), /Unsaved/)
+  assert.equal((await ids()).length,35)
   await page.evaluate(() => { window.failKey=null })
   await click('.msg-save button')
   await status('Saved')

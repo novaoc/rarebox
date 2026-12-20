@@ -79,6 +79,17 @@ try {
   await page.waitForFunction(() => document.querySelector('.type-button[aria-pressed=true]')?.textContent === 'Sealed')
   assert.ok(!await page.evaluate(() => document.querySelector('.card-result')?.textContent.includes('Umbreon')))
 
+  // Editing a completed search must immediately disable the old result,
+  // including the debounce interval before the next request starts.
+  assert.ok(await page.evaluate(async () => {
+    const input = document.querySelector('.search-input')
+    input.value = 'Moonbreon'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await Promise.resolve()
+    const previous = document.querySelector('.card-result')
+    return !previous || !!previous.closest('[inert]')
+  }), 'stale results were actionable while typing')
+
   const cases = [
     ['Moonbreon', 'Cards', [['Umbreon VMAX', '#215']]],
     ['Moonbreon PSA 10', 'Slabs', [['Umbreon VMAX', '#215']]],

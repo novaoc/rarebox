@@ -323,7 +323,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     })().catch(() => false)
     const ok = await promotion
     promotion = null
-    huntStatus.value[id] = ok ? 'saved' : 'add-failed'
+    // A failed prerequisite mark write needs Retry save, even when Add
+    // initiated the retry. Only offer Retry Add for a durable selection.
+    if (huntStatus.value[id] !== 'failed') huntStatus.value[id] = ok ? 'saved' : 'add-failed'
     return ok
   }
 

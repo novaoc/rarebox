@@ -30,11 +30,11 @@
       <div v-if="loading" class="search-loading flex-center" role="status" aria-label="Searching">
         <div class="spinner spinner-lg"></div>
       </div>
-      <div v-if="suggestion" class="query-suggestion">
+      <div v-if="suggestion && !pendingInput" class="query-suggestion">
         <p>That set code wasn’t recognized. No prices have been assumed.</p>
         <button class="btn btn-secondary" @click="runExample(suggestion)">Did you mean {{ suggestion }}?</button>
       </div>
-      <div v-else-if="!loading || results.length" :inert="loading" :aria-busy="loading">
+      <div v-else-if="!loading || results.length" :inert="loading || pendingInput" :aria-busy="loading || pendingInput">
         <p v-if="understood.length" class="search-hint">{{ understood.join(' · ') }}</p>
         <div class="tcg-filters" role="group" aria-label="Filter by game">
           <button v-for="f in tcgFilters" :key="f.id" class="btn btn-sm"
@@ -330,12 +330,14 @@ function fallbackArt(event) {
   if (!img.src.startsWith('data:')) img.src = sleeveDataUri(img.alt)
 }
 
+const pendingInput = ref(false)
 let debounceTimer = null
 let searchSeq = 0
 let activeSearch = null
 const understood = ref([])
 
 function resetResults() {
+  pendingInput.value = false
   activeSearch?.abort()
   relatedSealed.value = []
   sealedPages = []
@@ -361,6 +363,7 @@ function onInput() {
   loading.value = false
   selectedCard.value = null
   clearTimeout(debounceTimer)
+  pendingInput.value = true
   debounceTimer = setTimeout(doSearch, 450)
 }
 
@@ -395,6 +398,7 @@ function clearSearch() {
 
 async function doSearch(targetPage = 1, { autoMode = true } = {}) {
   clearTimeout(debounceTimer)
+  pendingInput.value = false
   const term = query.value.trim()
   if (!term) return clearSearch()
   activeSearch?.abort()
