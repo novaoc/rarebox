@@ -280,6 +280,8 @@ default).
 
 ## Releases
 
+- **[v1.6.2](https://github.com/novaoc/rarebox/releases/tag/v1.6.2)** — Smoother Binder and Booth scrolling, reliable checklist saves, more precise card searches and deck imports, and safer backup restores.
+
 - **[v1.6.0](https://github.com/novaoc/rarebox/releases/tag/v1.6.0)** — Binder and Booth workspaces, scheduled Show Mode, and more reliable collection price charts.
 - **[v1.5.0](https://github.com/novaoc/rarebox/releases/tag/v1.5.0)** — Tactile navigation, expanded booth tools, unified search, and the open dataset.
 - **[v1.4.3](https://github.com/novaoc/rarebox/releases/tag/v1.4.3)** — **The booth release.** New Card Booth feature: set up your table for a card show, list items from your shelves with your asking prices, and share as a link or QR — the entire booth travels inside the link (URL fragment), zero servers, true to the privacy stance. Buyers browse read-only with a table total and can save shops to revisit offline; an in-app scanner reads both single and animated QR codes. **Transfer rebuilt:** animated multi-frame QR (no more "too large"), camera scanning in Receive, and a fix for imports being silently discarded since the IndexedDB migration; backups now carry decks + trade data. **Polish:** shared booths are popup-free with a dismissible invite for newcomers, uniform listing mats for any image shape.
