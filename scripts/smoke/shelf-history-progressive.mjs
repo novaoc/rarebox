@@ -64,7 +64,10 @@ try {
   assert.match(endpoints, /2024.*\$25\.00.*\$50\.00/)
   const values = await page.$$eval('.portfolio-chart-wrapper .apexcharts-marker', nodes => nodes.map(node => Number(node.getAttribute('cy'))))
   assert.ok(values[0] > values[1], 'the dated $25 → $50 subtotal must rise')
-  await page.click('.portfolio-chart-wrapper .range-btn')
+  // The chart can resize as the deferred renderer mounts. Use a real
+  // pointer click after the 7D button has a stable, visible bounding box.
+  await page.locator('.portfolio-chart-wrapper .range-btn::-p-text(7D)').click()
+  assert.equal(await page.$eval('.portfolio-chart-wrapper .range-btn[aria-pressed="true"]', el => el.textContent.trim()), '7D')
   await page.waitForFunction(()=>document.querySelector('.portfolio-chart-wrapper .single-observation')?.textContent.includes('50.00'),{timeout:10000})
   console.log('PASS history '+width+': progressive partial 1/2, full 2/2, 2024 and 7D exact subtotal; undated sealed estimate')
   await ctx.close()
