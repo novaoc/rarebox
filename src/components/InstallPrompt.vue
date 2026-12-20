@@ -1,6 +1,7 @@
 <template>
   <transition name="slide-up">
-    <div v-if="show" class="install-prompt">
+    <!-- Keep the shelf's sticky Add and Retry controls reachable. -->
+    <div v-if="show && $route.name !== 'Portfolio'" class="install-prompt">
       <div class="install-content">
         <div class="install-icon">⬡</div>
         <div class="install-text">

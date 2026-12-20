@@ -178,8 +178,8 @@ runEval('master set compact mode v1 source guards', () => {
   )
   // Owned → preview; missing → toggle-mark (shared tapCard)
   assert(
-    /function tapCard\(card\)/.test(gallery)
-      && /if \(isOwned\(card\)\)\s*\{\s*preview\.value = card/.test(gallery)
+    /function tapCard\(card, event\)/.test(gallery)
+      && /if \(isOwned\(card\)\)\s*\{\s*openPreview\(card, event\)/.test(gallery)
       && /emit\('toggle-mark',\s*card\.id\)/.test(gallery),
     'tapCard must keep owned→preview and missing→toggle-mark',
   )

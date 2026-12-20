@@ -75,7 +75,7 @@
                 class="msg-comfort-primary"
                 :aria-label="compactPrimaryLabel(card)"
                 :aria-pressed="isOwned(card) ? undefined : !!marks[card.id]"
-                @click="tapCard(card)"
+                @click="tapCard(card, $event)"
               >
                 <span class="msg-img-wrap">
                   <img v-if="card.images?.small" :src="card.images.small" :alt="card.name" loading="lazy" decoding="async" class="msg-img" />
@@ -93,7 +93,7 @@
                 type="button"
                 class="msg-enlarge"
                 :aria-label="`Preview ${card.name || 'card'} #${card.number || ''}`"
-                @click.stop="preview = card"
+                @click.stop="openPreview(card, $event)"
               ><RbIcon name="magnifier" :size="13" /> Show bigger</button>
             </div>
           </WindowRows>
@@ -116,7 +116,7 @@
                 class="msg-compact-primary"
                 :aria-label="compactPrimaryLabel(card)"
                 :aria-pressed="isOwned(card) ? undefined : (marks[card.id] ? 'true' : 'false')"
-                @click="tapCard(card)"
+                @click="tapCard(card, $event)"
               >
                 <span class="msg-compact-num" :title="card.number != null && card.number !== '' ? `#${card.number}` : undefined">#{{ card.number }}</span>
                 <span class="msg-compact-name" :title="card.name || undefined">{{ card.name }}</span>
@@ -136,7 +136,7 @@
                 type="button"
                 class="msg-compact-preview"
                 :aria-label="`Preview ${card.name || 'card'} #${card.number || ''}`"
-                @click="preview = card"
+                @click="openPreview(card, $event)"
               >
                 <RbIcon name="magnifier" :size="16" />
                 <span class="msg-compact-preview-txt">View</span>
@@ -279,10 +279,18 @@ function compactPrimaryLabel(card) {
   return `Mark found ${name} ${num}`
 }
 
-function tapCard(card) {
+// Tapping a button in WebKit does not necessarily focus it. Capture
+// the actual control before the dialog takes focus.
+let trigger
+function openPreview(card, event) {
+  trigger = event.currentTarget
+  preview.value = card
+}
+
+function tapCard(card, event) {
   // Owned cards enlarge for admiring; missing ones toggle the found mark
   // (they enlarge via the explicit "Show bigger" / compact preview control)
-  if (isOwned(card)) { preview.value = card; return }
+  if (isOwned(card)) { openPreview(card, event); return }
   if (!adding.value) emit('toggle-mark', card.id)
 }
 
@@ -297,10 +305,8 @@ const previewList = computed(() => {
   return cards.value.filter(c => isOwned(c) === side)
 })
 // Restore the exact printing, including after paging inside the preview.
-let trigger
 watch(preview, async (card, previous) => {
   if (card && !previous) {
-    trigger = document.activeElement
     await nextTick()
     document.querySelector('.msg-preview-close')?.focus({ preventScroll: true })
   } else if (!card && previous) {

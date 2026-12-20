@@ -14,6 +14,8 @@ try {
   const errors = []
   page.on('pageerror', err => errors.push(err.message))
   await page.evaluateOnNewDocument(() => {
+    // Exercise the delayed iOS install banner on a first visit.
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone) Mobile Safari' })
     localStorage.setItem('rarebox_card_db_ready', '1')
     localStorage.setItem('rarebox_workspace_v1', JSON.stringify({ role: 'collector' }))
     window.store = name => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get(name)
@@ -120,7 +122,8 @@ try {
   })
   assert.ok(Math.abs(scroll.displacement)<8, JSON.stringify(scroll))
   await page.waitForSelector('[data-window-index="0"] .msg-comfort-primary')
-  await page.focus('.msg-enlarge')
+  // As in WebKit, click without focusing the trigger first.
+  await page.evaluate(() => document.activeElement.blur())
   await click('.msg-enlarge')
   await page.waitForSelector('.msg-preview-close')
   await page.keyboard.press('Escape')
@@ -151,6 +154,12 @@ try {
   const before = await top()
   await mark(0)
   await status('Retry save')
+  await page.waitForFunction(() => performance.now() > 3500)
+  assert.equal(await count('.install-prompt'), 0, 'install prompt covered shelf actions')
+  assert.ok(await page.$eval('.msg-save button', button => {
+    const box = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+  }), 'Retry save is obscured')
   assert.ok(Math.abs(await top()-before)<2, 'first mark moved grid')
   // If the mark retry also fails during Add, keep the unsaved warning
   // and a way to save the selection without adding any holdings.

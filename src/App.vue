@@ -192,7 +192,7 @@
     </transition>
 
     <InstallPrompt v-if="!isWelcome" />
-    <XFollowPrompt v-if="!isBoothRoute && !isWelcome && !showToday" />
+    <XFollowPrompt v-if="!isBoothRoute && !isWelcome && !showToday && route.name !== 'Portfolio'" />
 
     <!-- Tour videos (replayable via info icon; theme-matched) -->
     <transition name="fade">
