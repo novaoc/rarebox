@@ -85,18 +85,23 @@ const cacheMs = 5 * 60_000
 let pokemonPromise, pokemonTime = 0, worker
 const blockedNative = new WeakMap()
 
-// These literal codes identify Japanese Pokémon promos, regardless of
-// whether the collector includes a JP token or zero padding. No loose
-// name matching or other-TCG fallback is appropriate for this query shape.
+// A literal promo code scopes the printing even when a collector supplies
+// a name. The name is a strict secondary check, never a fuzzy fallback.
+const promoWords = value => wordPieces(normalize(value).replace(/'/g, '')).map(word => word.toLowerCase())
 function japanesePromoCode(query) {
-  const tokens = normalize(query.trim()).split(/\s+/)
+  const scope = scopeCardQuery(normalize(query))
+  if (scope.game && scope.game !== 'pokemon') return null
+  const tokens = scope.text.split(/\s+/)
   const forbidden = tokens.some(t => /^(?:en|eng|english|ko|kor|korean|zh|chinese|fr|ger|it|es)$/i.test(t))
-  const code = tokens.filter(t =>
+  const text = tokens.filter(t =>
     !/^(?:pok[eé]mon|pkmn|pkm|ja|jp|jpn|japanese|en|eng|english|ko|kor|korean|zh|chinese|fr|ger|it|es)$/i.test(t)
   ).join(' ')
-  const match = /^(m-p|sv-p)(?:-| #?)(\d{1,3})$/i.exec(code)
-  if (!match) return null
-  return { setId: match[1].toUpperCase(), number: String(Number(match[2])), forbidden }
+  const matches = [...text.matchAll(/(?<![\p{L}\p{N}-])(m-p|sv-p)(?:-|\s+#?)(\d{1,3})(?=$|[\s,;)])/giu)]
+  if (!matches.length) return null
+  const [match] = matches
+  const name = promoWords(text.slice(0, match.index) + ' ' + text.slice(match.index + match[0].length))
+  return { setId: match[1].toUpperCase(), number: String(Number(match[2])), name,
+    forbidden: forbidden || matches.length !== 1 }
 }
 
 export function scopedCatalog(query, providers) {
@@ -204,12 +209,13 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
   const scope = scopedCatalog(query, providers)
   if (!scope) return null
   if (scope.jpPromo) {
-    const { setId, number, forbidden } = scope.jpPromo
+    const { setId, number, name, forbidden } = scope.jpPromo
     const matches = forbidden || signal?.aborted ? [] : await bounded(
       searchJapanese('', { setIds: [setId], number, limit: 20 }), signal, 2400)
     const hits = (matches || []).filter(card => card.game === 'pokemon' && card._lang === 'ja' &&
       card.setId?.toUpperCase() === setId && /^\d{1,3}$/.test(String(card.number)) &&
-      Number(card.number) === Number(number) && card.tcgplayerId)
+      Number(card.number) === Number(number) && card.tcgplayerId &&
+      (!name.length || name.every(word => promoWords(card.name).includes(word))))
     const cards = hits.length === 1 && !signal?.aborted ? hits : []
     return { cards, sealed: [], total: cards.length, unified: true, understood: [] }
   }

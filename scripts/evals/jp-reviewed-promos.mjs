@@ -11,8 +11,16 @@ const json = file => JSON.parse(raw(file))
 const manifest = json('src/data/jp-reviewed-promos.json')
 const snapshot = json('public/jp-index.json')
 const guides = json('public/jp-prices.json')
+// Refreshed guides naturally gain/lose number-keyed prices. Seed a
+// conflicting quote for every reviewed printing rather than counting how many
+// happened to have one in a particular daily snapshot.
+for (const [setId, number] of manifest.rows) {
+  const key = (setId + '-' + Number(number)).toLowerCase()
+  guides.prices[key] ??= 99.99
+  guides.variants[key] = { normal: 88.88, ...guides.variants[key] }
+}
 const calls = []
-const assets = { '/jp-index.json': raw('public/jp-index.json'), '/jp-prices.json': raw('public/jp-prices.json') }
+const assets = { '/jp-index.json': raw('public/jp-index.json'), '/jp-prices.json': JSON.stringify(guides) }
 globalThis.fetch = async path => {
   calls.push(String(path))
   if (!Object.hasOwn(assets, path)) throw new Error('Unexpected network request: ' + path)
@@ -23,13 +31,12 @@ const rows = { byId: new Map() }
 Object.assign(rows, adaptPokemonCatalog({ jpSnapshot: snapshot, jpPriceAsset: guides }))
 assert.equal(setIds.size, 2)
 const nameQuery = name => name.replace(/\s+-\s+\d+\/(?:M|SV)-P\s*/i, ' ').replace(/[()]/g, '').trim()
-let conflictingNumberQuotes = 0
 for (const [setId, number, label, pid] of manifest.rows) {
   const id = setId + '-' + number
   const sku = String(pid)
   const match = card => card.id === id && card._lang === 'ja' && card.tcgplayerId === sku
   const guideKey = (setId + '-' + Number(number)).toLowerCase()
-  if (Object.hasOwn(guides.prices, guideKey) || Object.hasOwn(guides.variants, guideKey)) conflictingNumberQuotes++
+  assert.ok(Object.hasOwn(guides.prices, guideKey) && Object.hasOwn(guides.variants, guideKey))
   assert.equal(reviewedJpPromoAt(setId, number).sku, sku)
   assert.equal(reviewedJpPromoById(id).name, label)
   const direct = await searchJapanese(nameQuery(label), { limit: 30 })
@@ -57,7 +64,6 @@ for (const [setId, number, label, pid] of manifest.rows) {
   const history = await fetchPriceHistory({ game: 'pokemon', setId, number, lang: 'ja', tcgplayerId: sku })
   assert(!history || !Object.keys(history).length)
 }
-assert.equal(conflictingNumberQuotes, 38)
 for (const [id, pid] of [['Spritzee', '714049'], ['Basic Water Energy', '']]) {
   const matching = await searchJapanese(id, {
     ...(pid ? { setIds: ['M-P'], number: '090' } : { setIds: ['MC'], number: 'WAT' }),
@@ -73,7 +79,7 @@ assert.ok(getMarketPrice(oldPriced)?.price > 0)
 assert.deepEqual(resolveHistoryKey({ game: 'pokemon', setId: 'SV8a', number: '217', lang: 'ja' }),
   { game: 'pokemon-ja', setKey: 'sv8a', cardKey: '217' })
 assert.ok(calls.every(path => Object.hasOwn(assets, path)), JSON.stringify(calls))
-console.log('PASS 63 ordinary-name Japanese promos, 38 number-only quotes rejected, old JP coverage and negatives preserved')
+console.log('PASS exact Japanese promo identities reject number-only quote collisions; old JP coverage and negatives preserved')
 
 const genericBrowseCard = {
   id: 'SV-P-138', localId: '138', name: 'Coordinate-only provider title',

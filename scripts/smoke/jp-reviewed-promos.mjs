@@ -66,6 +66,9 @@ try {
         { query: 'Float Stone Extra Battle Day JP', sku: 587887, number: '138', label: /Extra Battle Day/i },
         { query: 'Pokémon JP SV-P-138', sku: 587887, number: '138', label: /Extra Battle Day/i },
         { query: 'M-P-020', sku: 649586, number: '020', label: /McDonald/i },
+        { query: 'Pikachu M-P-020', sku: 649586, number: '020', label: /McDonald/i },
+        { query: 'M-P-020 Pikachu McDonalds JP', sku: 649586, number: '020', label: /McDonald/i },
+        { query: 'Float Stone SV-P-138', sku: 587887, number: '138', label: /Extra Battle Day/i },
         { query: 'JP M-P-20', sku: 649586, number: '020', label: /McDonald/i },
         { query: 'JP M-P #020', sku: 649586, number: '020', label: /McDonald/i },
       ]) {
@@ -86,6 +89,9 @@ try {
         await page.click('[aria-label="Close card"]')
         await page.waitForSelector('.card-detail-panel', { hidden: true })
         console.log(width, query, '=>', sku, 'exact image, Japan printing, no quote/history')
+      }
+      for (const query of ['Charizard M-P-020', 'Float Stone M-P-020 SV-P-138', 'Pikachu EN M-P-020']) {
+        assert.deepEqual(await run(query), [], query + ' must not return a substitute')
       }
       const old = await run('Pokémon JP sGG-020')
       assert(old.some(r => r.image?.endsWith('/593931_200w.jpg')))
