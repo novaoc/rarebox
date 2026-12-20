@@ -25,7 +25,7 @@ function rareboxServiceWorker() {
       // unhashed files (favicon, manifest, icons) keep their names across
       // edits, and a byte-identical sw.js means the browser never updates —
       // stale copies would be precached forever. Hash their bytes too.
-      const hash = createHash('sha256').update(precache.join('|'))
+      const hash = createHash('sha256').update(template).update(precache.join('|'))
       for (const f of ['favicon.svg', 'manifest.webmanifest', 'icons.svg']) {
         try { hash.update(readFileSync(resolve(import.meta.dirname, 'public', f))) } catch { /* optional */ }
       }

@@ -121,18 +121,26 @@ async function searchSnapshot(req) {
   }
 }
 
+// Only public SPA routes may use the installed document. Never put
+// network HTML from a newer deployment into this build's shell cache.
+const appRoute = /^\/(?:show|search|market-indexes|sets(?:\/[\w-]+)?|(?:portfolio|shelf)\/[\w-]+|decks(?:\/[\w-]+)?|booth(?:\/[\w-]+(?:\/table)?)?|settings|trade(?:\/analyzer)?|terms|guide\/shelves|index\.html)?\/?$/
+const transient = new Set([500, 502, 503, 504])
+
 async function navigationHandler(req) {
+  if (!appRoute.test(new URL(req.url).pathname)) return fetch(req)
+  const network = fetch(req).catch(() => null)
+  const shell = await caches.open(SHELL).then(cache => cache.match('/index.html')).catch(() => null)
+  let timer
   try {
-    const resp = await fetch(req)
-    if (resp.ok) {
-      const cache = await caches.open(SHELL)
-      cache.put('/index.html', resp.clone())
-    }
-    return resp
-  } catch {
-    const shell = await caches.match('/index.html')
-    if (shell) return shell
+    const response = shell ? await Promise.race([
+      network,
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000) }),
+    ]) : await network
+    if (shell && (!response || transient.has(response.status))) return shell
+    if (response) return response
     throw new Error('offline, no cached shell')
+  } finally {
+    clearTimeout(timer)
   }
 }
 

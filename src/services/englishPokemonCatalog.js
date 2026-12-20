@@ -109,13 +109,14 @@ function indexedCard(row) {
 }
 
 export async function searchEnglishCatalog(query, { page = 1, pageSize = 20,
-  setIds = null, number = null, exactName = false } = {}) {
+  setIds = null, number = null, exactName = false, signal } = {}) {
   const normalized = fold(query)
   if (!normalized && !setIds?.length && !number) return { data: [], totalCount: 0 }
   const words = normalized.split(' ').filter(Boolean)
   const allowed = setIds?.length ? new Set(setIds) : null
   const wanted = number ? normEnNumber(number) : null
   const index = await englishIndex()
+  signal?.throwIfAborted()
   const matches = index.filter(c => (!allowed || allowed.has(c.sid))
     && (!wanted || normEnNumber(c.number) === wanted)
     && (exactName ? c.key === normalized : words.every(w => c.key.includes(w))))
@@ -133,6 +134,7 @@ export async function searchEnglishCatalog(query, { page = 1, pageSize = 20,
     // stop asking for more metadata when a provider is stalled.
     const deadline = Date.now() + 2000
     for (let i = 0; i < ids.length && Date.now() < deadline; i += 4) {
+      signal?.throwIfAborted()
       let timer
       const complete = await Promise.race([
         Promise.all(ids.slice(i, i + 4).map(async sid => {

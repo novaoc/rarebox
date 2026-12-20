@@ -59,7 +59,7 @@ runEval('master set compact mode v1 source guards', () => {
 
   // ── Canonical visibleCards only — no synthetic range ─────────────────
   assert(
-    /v-for="card in visibleCards"/.test(gallery),
+    (gallery.match(/:items="visibleCards"/g) || []).length === 2,
     'both layouts must iterate visibleCards',
   )
   const compactBlock = gallery.includes('msg-grid-compact')
@@ -67,7 +67,7 @@ runEval('master set compact mode v1 source guards', () => {
     : ''
   assert(compactBlock.length > 0, 'compact grid class must exist')
   assert(
-    /v-for="card in visibleCards"/.test(compactBlock),
+    /:items="visibleCards"/.test(compactBlock) && /v-for="\(card, index\) in rows"/.test(compactBlock),
     'compact grid must v-for visibleCards (canonical fetched records)',
   )
   // Strip HTML/JS comments before scanning for forbidden synthetic-range code

@@ -23,11 +23,11 @@ try {
   const reply=(req,number,values)=>req.respond({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify({cards:{[number]:{normal:[[old,values[0]],[recent,values[1]]]}}})})
   page.on('request',req=>{
    const url=req.url()
-   if(url.includes('/rarebox-price-history/main/data/pokemon/sv5.json')){
+   if(url.includes('/rarebox-price-history/main/data/pokemon/smokehistorya.json')){
     if(release)return reply(req,'144',[10,20])
     held.push(req);return
    }
-   if(url.includes('/rarebox-price-history/main/data/pokemon/sv6.json'))return reply(req,'128',[15,30])
+   if(url.includes('/rarebox-price-history/main/data/pokemon/smokehistoryb.json'))return reply(req,'128',[15,30])
    if(url.includes('/tcgdex/price-history/'))return req.respond({status:404,headers:{'access-control-allow-origin':'*'},body:''})
    if(url.startsWith(base)||url.startsWith('data:')||url.startsWith('blob:'))return req.continue()
    return req.abort()
@@ -37,7 +37,7 @@ try {
   const shelf=await page.evaluate(async()=>{
    const app=document.querySelector('#app').__vue_app__, store=app.config.globalProperties.$pinia._s.get('portfolio')
    const p=store.createPortfolio('Smoke history','#7c3aed')
-   for(const [sid,number,name] of [['sv5','144','Buddy-Buddy Poffin'],['sv6','128','Dreepy']]){
+   for(const [sid,number,name] of [['smokehistorya','144','Buddy-Buddy Poffin'],['smokehistoryb','128','Dreepy']]){
     store.addItem(p.id,{type:'card',game:'pokemon',cardId:sid+'-'+number,cardData:{name,number,set:{id:sid,name:sid}},quantity:1,priceVariant:'normal',purchasePrice:0,currentMarketPrice:null})
    }
    const sealed=store.createPortfolio('Smoke undated sealed','#7c3aed')
@@ -57,6 +57,9 @@ try {
   await page.waitForFunction(()=>document.querySelector('.portfolio-chart-wrapper .history-coverage')?.textContent.includes('2 of 2 holdings'),{timeout:10000})
   assert.ok(await page.$eval('.portfolio-chart-wrapper .history-coverage',e=>e.textContent.includes('2 recorded dates')))
   await page.$eval('.portfolio-chart-wrapper .range-btn',e=>e.scrollIntoView({block:'center'}))
+  // Synthetic set IDs prevent a real, same-day bundled quote from
+  // conflicting with the fixture. Verify the actual SVG input too.
+  await page.waitForFunction(() => document.querySelector('.portfolio-chart-wrapper svg.apexcharts-svg'))
   await page.click('.portfolio-chart-wrapper .range-btn')
   await page.waitForFunction(()=>document.querySelector('.portfolio-chart-wrapper .single-observation')?.textContent.includes('50.00'),{timeout:10000})
   console.log('PASS history '+width+': progressive partial 1/2, full 2/2, 2024 and 7D exact subtotal; undated sealed estimate')

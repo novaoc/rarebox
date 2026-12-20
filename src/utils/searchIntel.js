@@ -547,10 +547,10 @@ function matchesSets(result, sets) {
   })
 }
 
-async function searchPokemonInSets(text, setIds, pageSize, number = null) {
+async function searchPokemonInSets(text, setIds, pageSize, number = null, signal) {
   const safe = (text || '').replace(/[:"()*\[\]{}!^~\\]/g, ' ').trim()
   if (!safe && !setIds?.length && !number) return []
-  const raw = (await searchEnglishCatalog(safe, { setIds, pageSize, number })).data
+  const raw = (await searchEnglishCatalog(safe, { setIds, pageSize, number, signal })).data
   return raw.map(c => ({
     id: c.id,
     name: c.name,
@@ -582,7 +582,9 @@ export async function smartSearch(q, options = {}) {
   // Give a warm local lookup first chance; on cold connections start the
   // existing source path in parallel rather than adding two serial waits.
   let fallback
-  const start = () => fallback ||= legacySearch(q, options)
+  const speculative = new AbortController()
+  const fallbackSignal = signal ? AbortSignal.any([signal, speculative.signal]) : speculative.signal
+  const start = () => fallback ||= legacySearch(q, { ...options, signal: fallbackSignal })
   // For a known Riftbound set, fetching the single local identity index is
   // cheaper than letting an all-set network search compete with the same
   // cold download. Only use that live fallback if the local lookup misses.
@@ -594,7 +596,10 @@ export async function smartSearch(q, options = {}) {
   } catch { /* partial catalog or unavailable worker: keep the old path */ }
   finally { clearTimeout(timer) }
   if (signal?.aborted) return {cards: [], sealed: [], total: 0, understood: []}
-  if (exact) return exact
+  if (exact) {
+    speculative.abort()
+    return exact
+  }
   const previous = await start()
   if (!scope.strictPokemonId) return previous
   // A literal card identifier must never display unrelated fuzzy cards
@@ -615,7 +620,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   if (hit && Date.now() - hit.ts < MEMO_TTL) return hit.result
   // Product search uses the live catalogue index as written. Card parsing can
   // swallow product words or pick a different game for ambiguous set names.
-  const sealedOptions = { games: providers?.length ? providers : undefined, limit: sealedLimit }
+  const sealedOptions = { signal, games: providers?.length ? providers : undefined, limit: sealedLimit }
   if (sealedIntent) {
     const direct = await searchSealed(q, { ...sealedOptions, throwIfUnavailable: true, signal })
     if (direct.length) return { cards: [], sealed: direct, total: direct.length, understood: [] }
@@ -646,6 +651,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   const parseText = lorcanaSet ? scope.text.replace(lorcanaSet[0], '#' + lorcanaSet[2] + ' ') : scope.text
   const ygoScoped = provSet?.size === 1 && provSet.has('yugioh')
   const parsed = await parseQuery(nick ? nick.q : parseText, { game: requestedGame || (ygoScoped ? 'yugioh' : null) })
+  signal?.throwIfAborted()
   if (parsed.unresolvedYgoCode) {
     return { cards: [], sealed: [], total: 0, understood: ['Printing: ' + parsed.unresolvedYgoCode] }
   }
@@ -722,6 +728,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     return Promise.race([p, new Promise(res => setTimeout(() => res(empty), LEG_MS))])
   }
 
+  signal?.throwIfAborted()
   const jobs = []
 
   // Don't make one provider's outage contagious: an unrelated fuzzy
@@ -732,7 +739,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     jobs.push(leg(import('../services/nameSearch.js').then(async ({ findIndexedPrintings }) => ({
       kind: 'indexed',
       cards: await findIndexedPrintings(parsed.clean, {
-        providers: provSet, sets: parsed.sets, number: parsed.number, limit: fetchSize,
+        providers: provSet, sets: parsed.sets, number: parsed.number, limit: fetchSize, signal,
       }, getProvider),
     })).catch(() => ({ kind: 'indexed', cards: [] })), { kind: 'indexed', cards: [] }))
   }
@@ -752,7 +759,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // EN Pokémon set codes (or a bare collector number) get a TARGETED API
   // query — post-filtering a paged newest-first search would miss old sets.
   if (!wantJa && pokemonOk && (enPkmSets.length || (parsed.number && !parsed.sets.length))) {
-    jobs.push(leg(searchPokemonInSets(parsed.clean, enPkmSets.map(s => s.setId), fetchSize, parsed.number)
+    jobs.push(leg(searchPokemonInSets(parsed.clean, enPkmSets.map(s => s.setId), fetchSize, parsed.number, signal)
       .then(cards => ({ kind: 'cards', cards })).catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
   } else if (!wantJa && pokemonOk && pkmText && !parsed.sets.length) {
     // A plain Pokémon name needs a FAST English leg to keep pace with the
@@ -761,7 +768,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     // crowded English off the page (the regression this fixes). Route it
     // through a Pokémon-only multiSearch, which serves the preloaded local
     // card cache first: instant, and immune to the live API's rate limits.
-    jobs.push(leg(multiSearch(parsed.clean, { page: 1, pageSize: fetchSize, providers: ['pokemon'] })
+    jobs.push(leg(multiSearch(parsed.clean, { page: 1, pageSize: fetchSize, signal, providers: ['pokemon'] })
       .then(r => ({ kind: 'cards', cards: r.cards || [] })).catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
   }
 
@@ -831,7 +838,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     let games = [...new Set(parsed.sets.filter(s => s.lang !== 'ja').map(s => s.game))]
     if (provSet) games = games.length ? games.filter(g => provSet.has(g)) : [...provSet]
     if (provSet && !games.length) games = [...provSet]
-    jobs.push(leg(multiSearch(text, { page: 1, pageSize: fetchSize, providers: games.length ? games : undefined })
+    jobs.push(leg(multiSearch(text, { page: 1, pageSize: fetchSize, signal, providers: games.length ? games : undefined })
       .then(r => ({ kind: 'cards', cards: r.cards || [], total: r.totalCount || 0 })).catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
   }
 
@@ -845,6 +852,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     .then(items => ({ kind: 'sealed', items: items || [] })).catch(() => ({ kind: 'sealed', items: [] })), { kind: 'sealed', items: [] }))
 
   let results = await Promise.all(jobs)
+  signal?.throwIfAborted()
   let cards = results.filter(r => r.kind === 'cards').flatMap(r => r.cards)
   let sealed = results.find(r => r.kind === 'sealed')?.items || []
   // The JP leg reads a local file and always answers instantly, so on a
@@ -883,11 +891,11 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
       const { rescueByName, hydratePokemonRescues, rescueMtg } = await import('../services/nameSearch.js')
       const [byName, mtg] = await Promise.all([
         rescueByName(text, { limit: 12 }),
-        (!provSet || provSet.has('mtg')) ? rescueMtg(text) : Promise.resolve([]),
+        (!provSet || provSet.has('mtg')) ? rescueMtg(text, signal) : Promise.resolve([]),
       ])
       let rescued = [...mtg, ...byName]
       if (provSet) rescued = rescued.filter(c => provSet.has(c.game))
-      cards = await hydratePokemonRescues(rescued)
+      cards = await hydratePokemonRescues(rescued, signal)
     } catch { /* rescue is best-effort */ }
   }
 
@@ -965,6 +973,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // The new engine selects/ranks within already-verified provider identities.
   // Keep untouched hydrated payloads (including correct source/date/finish).
   cards = (await rankProviderCards(q, cards, { providers, signal })).slice(0, Math.max(pageSize, 30))
+  signal?.throwIfAborted()
   // An unavailable exact card must not redirect to a similarly named box.
   sealed = parsed.number || parsed.printingCode ? [] : sealed.slice(0, sealedLimit)
 

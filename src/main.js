@@ -5,7 +5,7 @@
  */
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import VueApexCharts from 'vue3-apexcharts'
+import DeferredChart from './components/DeferredChart.vue'
 import router from './router'
 import App from './App.vue'
 import './assets/main.css'
@@ -45,7 +45,7 @@ app.config.warnHandler = (msg, instance, trace) => {
 }
 app.use(createPinia())
 app.use(router)
-app.use(VueApexCharts)
+app.component('apexchart', DeferredChart)
 app.mount('#app')
 
 // Also catch unhandled promise rejections

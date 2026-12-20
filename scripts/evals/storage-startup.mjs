@@ -20,6 +20,8 @@ function fixture(seed = {}) {
     getItem: key => entries.get(key) ?? null,
     removeItem: key => entries.delete(key),
   }
+  db.transaction = async (mode, table, run) => run()
+  db.state.where = () => ({ startsWith: () => ({ toArray: async () => [], delete: async () => {} }) })
   db.state.get = async () => undefined
   db.state.put = async row => { writes.push(structuredClone(row)) }
   return { store: usePortfolioStore(), entries, writes }

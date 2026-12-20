@@ -39,7 +39,9 @@ export async function loadIndex() {
 // Pokémon typo match “Elesa” must never suppress Lorcana's exact “Elsa”.
 // A fallback name knows only its set and printing, not its market quote.
 export async function findIndexedPrintings(text, opts, getProvider) {
-  const candidates = localPrintings(await loadIndex(), text, opts)
+  const index = await loadIndex()
+  opts.signal?.throwIfAborted()
+  const candidates = localPrintings(index, text, opts)
   if (!candidates.length) return []
   const targets = new Map()
   for (const row of candidates) {
@@ -98,11 +100,12 @@ export async function rescueByName(query, { limit = 12 } = {}) {
 
 /** Pokémon rescues can be hydrated to full cards (image + price) with one
  *  targeted API call; other games keep identity-only rows. */
-export async function hydratePokemonRescues(rescues) {
+export async function hydratePokemonRescues(rescues, signal) {
   const ids = rescues.filter(r => r.game === 'pokemon').map(r => r.id).slice(0, 10)
   if (!ids.length) return rescues
   const byId = new Map()
   for (let i = 0; i < ids.length; i += 4) {
+    signal?.throwIfAborted()
     await Promise.all(ids.slice(i, i + 4).map(async id => {
       const card = await englishCardById(id).catch(() => null)
       if (card) byId.set(id, card)
@@ -118,12 +121,12 @@ export async function hydratePokemonRescues(rescues) {
 }
 
 /** MTG typo rescue via Scryfall (server-side fuzzy, very good). */
-export async function rescueMtg(query) {
+export async function rescueMtg(query, signal) {
   const q = (query || '').trim()
   if (q.length < 3) return []
   try {
     const res = await fetch(`https://api.scryfall.com/cards/named?fuzzy=${encodeURIComponent(q)}`,
-      { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) })
+      { headers: { Accept: 'application/json' }, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000) })
     if (!res.ok) return []
     const c = await res.json()
     if (!c?.name) return []
