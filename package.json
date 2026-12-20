@@ -13,7 +13,7 @@
     "build": "vite build",
     "eval:harness": "node scripts/evals/run-all.mjs",
     "eval:danger": "node scripts/evals/danger-zone.mjs",
-    "smoke:browser": "node scripts/smoke/browser-smoke.mjs && node scripts/smoke/local-sync-race-smoke.mjs",
+    "smoke:browser": "node scripts/smoke/browser-smoke.mjs && node scripts/smoke/local-sync-race-smoke.mjs && node scripts/smoke/restore-quota-smoke.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -2,7 +2,7 @@ import strictAssert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { assert, ok, root, runEval } from './lib.mjs'
-import { restoreBackupData, sanitizeBackupData, validateBackup } from '../../src/utils/backup.js'
+import { restoreBackupData, restoreSkippedWarning, sanitizeBackupData, validateBackup } from '../../src/utils/backup.js'
 
 const fixturePath = path.join(root, 'scripts/evals/fixtures/backup-roundtrip.json')
 
@@ -208,15 +208,28 @@ await runEval('backup restore reports best-effort fields that could not be writt
   }
   let collectionWrites = 0
   let reloads = 0
+  let reloadResult = null
   const result = await restoreBackupData(payload, {
     storage,
     saveImportedBackupState: async () => { collectionWrites++; return true },
-    reload: () => { reloads++ },
+    reload: value => { reloads++; reloadResult = value },
   })
   strictAssert.deepEqual(result.skipped, ['booths', 'savedShops', 'wantlist', 'journal'])
+  strictAssert.equal(reloadResult, result, 'the reload hook needs skip details for its durable notice')
   strictAssert.equal(collectionWrites, 1, 'best-effort fields must not block collection restore')
   strictAssert.equal(reloads, 1, 'a restore with reported skips still reloads')
   strictAssert.equal(JSON.parse(storage.getItem('rarebox_decks'))[0].id, 'deck-main')
   for (const key of optionalKeys) strictAssert.equal(storage.getItem(key), null)
   ok('restore result names each skipped best-effort field')
+})
+
+await runEval('restore warnings name only known skipped sections', () => {
+  const warning = restoreSkippedWarning('?restoreSkipped=booths%2CsavedShops%2Cwantlist%2Cjournal%2Cunknown%2Cbooths')
+  for (const section of ['booths', 'saved shops', 'wishlist', 'journal']) {
+    assert(warning.includes(section), 'warning must name ' + section, warning)
+  }
+  assert(!warning.includes('unknown'), 'warning must not reflect unknown URL values')
+  strictAssert.equal(restoreSkippedWarning('?restoreSkipped=unknown'), '')
+  strictAssert.equal(restoreSkippedWarning(''), '')
+  ok('restore warning preserves skip details without arbitrary URL text')
 })

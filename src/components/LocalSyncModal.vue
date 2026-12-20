@@ -96,7 +96,7 @@
             rows="5"
           ></textarea>
 
-          <div v-if="parseError" class="sync-error">{{ parseError }}</div>
+          <div v-if="parseError" class="sync-error" role="alert">{{ parseError }}</div>
 
           <div v-if="parsedBackup" class="sync-preview">
             <div class="sync-preview-title">Ready to import:</div>
@@ -132,7 +132,7 @@ import RbIcon from './icons/RbIcon.vue'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import QRCode from 'qrcode'
 import jsQR from 'jsqr'
-import { buildBackupPayload, exportBackup, importBackup, validateBackup } from '../utils/backup'
+import { buildBackupPayload, exportBackup, importBackup, validateBackup, RESTORE_STORAGE_ERROR } from '../utils/backup'
 import { usePortfolioStore } from '../stores/portfolio'
 import { prepareDeviceTransfer } from '../utils/deviceTransfer'
 import { FrameCollector, isFrame, gunzip, base64ToBytes } from '../utils/qrTransfer'
@@ -400,8 +400,8 @@ async function doImport() {
   importing.value = true
   try {
     await importBackup(parsedBackup.value)
-  } catch (e) {
-    parseError.value = `Import failed: ${e.message}`
+  } catch {
+    parseError.value = RESTORE_STORAGE_ERROR
   } finally {
     importing.value = false
   }

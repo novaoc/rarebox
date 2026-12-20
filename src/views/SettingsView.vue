@@ -182,8 +182,11 @@
         </label>
       </div>
 
+      <div v-if="restoreWarning" class="settings-item" style="border-bottom:none">
+        <div class="import-result warning" role="alert">{{ restoreWarning }}</div>
+      </div>
       <div v-if="importResult" class="settings-item" style="border-bottom:none">
-        <div class="import-result" :class="importResult.error ? 'error' : 'success'">
+        <div class="import-result" :class="importResult.error ? 'error' : 'success'" :role="importResult.error ? 'alert' : 'status'">
           {{ importResult.error || `Restored ${importResult.portfolios} ${importResult.portfolios === 1 ? 'shelf' : 'shelves'}, ${importResult.snapshots} snapshot(s)` }}
         </div>
       </div>
@@ -342,7 +345,7 @@ import RbIcon from '../components/icons/RbIcon.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { usePortfolioStore } from '../stores/portfolio'
 import { exportPortfolioToExcel, exportAllPortfolios } from '../utils/excel'
-import { exportBackup, validateBackup, importBackup } from '../utils/backup'
+import { exportBackup, validateBackup, importBackup, restoreSkippedWarning, RESTORE_STORAGE_ERROR } from '../utils/backup'
 import { getActiveAlerts, getTriggeredAlerts, removeAlert, clearTriggeredAlerts, clearAllAlerts } from '../utils/alerts'
 import LocalSyncModal from '../components/LocalSyncModal.vue'
 import { getCardCounts, clearCardCache, saveCardDatabaseReady, buildSearchIndex } from '../services/tcg/cardCache'
@@ -519,6 +522,7 @@ function exportAll() {
 }
 
 const importResult = ref(null)
+const restoreWarning = ref(restoreSkippedWarning(window.location.search))
 const spreadsheetInput = ref(null)
 const spreadsheetBusy = ref('')
 const spreadsheetReview = ref(null)
@@ -539,19 +543,27 @@ async function doExportBackup() {
 async function handleImport(e) {
   const file = e.target.files?.[0]
   if (!file) return
+  importResult.value = null
+  restoreWarning.value = ''
   const reader = new FileReader()
   reader.onload = async () => {
+    let data
     try {
-      const data = JSON.parse(reader.result)
+      data = JSON.parse(reader.result)
       const error = validateBackup(data)
       if (error) {
         importResult.value = { error }
         return
       }
-      if (!confirm("Replace this device’s collection and apply the other data included in this backup? Save a backup first if you want to keep the current data.")) return
-      importResult.value = await importBackup(data)
     } catch {
       importResult.value = { error: 'Invalid JSON file' }
+      return
+    }
+    if (!confirm("Replace this device’s collection and apply the other data included in this backup? Save a backup first if you want to keep the current data.")) return
+    try {
+      importResult.value = await importBackup(data)
+    } catch {
+      importResult.value = { error: RESTORE_STORAGE_ERROR }
     }
   }
   reader.readAsText(file)
@@ -722,6 +734,7 @@ async function getSpreadsheetTemplate() {
 }
 .import-result.success { background: var(--success-dim); color: var(--success-text); border: 1.5px solid var(--ink); font-weight: 600; }
 .import-result.error { background: var(--danger-dim); color: var(--danger); border: 1.5px solid var(--ink); font-weight: 600; }
+.import-result.warning { background: var(--accent-dim); color: var(--text-primary); border: 1.5px solid var(--ink); font-weight: 600; }
 .backup-import-btn { cursor: pointer; }
 
 @media (max-width: 640px) {

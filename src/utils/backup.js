@@ -11,6 +11,35 @@ const SAVED_SHOPS_KEY = 'rarebox_saved_shops'
 const WANTLIST_KEY = 'rarebox_wantlist'
 const JOURNAL_KEY = 'rarebox_booth_journal'
 
+export const RESTORE_STORAGE_ERROR = 'Storage error: the restore stopped before completion. Your existing data was preserved. Free up space, then try again.'
+
+const SKIPPED_SECTION_LABELS = {
+  booths: 'booths',
+  savedShops: 'saved shops',
+  wantlist: 'wishlist',
+  journal: 'journal',
+}
+
+/** Read a restore notice from the URL without trusting arbitrary section names. */
+export function restoreSkippedWarning(search) {
+  const fields = new URLSearchParams(search).get('restoreSkipped')?.split(',') || []
+  const labels = [...new Set(fields.map(field => SKIPPED_SECTION_LABELS[field]).filter(Boolean))]
+  if (!labels.length) return ''
+  const sections = labels.length > 1
+    ? labels.slice(0, -1).join(', ') + ', and ' + labels.at(-1)
+    : labels[0]
+  return 'Restore finished with warnings. Storage could not save these sections: ' + sections + '. Their previous data is unchanged. Free up space, then restore the backup again to retry.'
+}
+
+function reloadAfterRestore(result) {
+  const destination = new URL(window.location.href)
+  destination.pathname = '/settings'
+  destination.search = ''
+  if (result.skipped.length) destination.searchParams.set('restoreSkipped', result.skipped.join(','))
+  destination.hash = 'backup'
+  window.location.replace(destination.pathname + destination.search + destination.hash)
+}
+
 /**
  * Build the full backup payload from the REAL stores (IndexedDB for
  * shelves + trade, localStorage for decks). Shared by file export and
@@ -143,7 +172,7 @@ function localStorageKeys(storage) {
 export async function restoreBackupData(data, {
   storage = localStorage,
   saveImportedBackupState = saveBackupState,
-  reload = () => window.location.replace(window.location.pathname),
+  reload = reloadAfterRestore,
 } = {}) {
   data = sanitizeBackupData(data)
   const validationError = backupValidationError(data)
@@ -234,7 +263,7 @@ export async function restoreBackupData(data, {
     throw error
   }
 
-  reload()
+  reload(result)
   return result
 }
 
