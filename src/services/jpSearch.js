@@ -15,7 +15,7 @@ let _sets = {}
 let _stamp = null
 let _loading = null
 
-async function loadIndex() {
+export async function loadJapaneseIndex() {
   if (_index) return _index
   if (_loading) return _loading
   _loading = (async () => {
@@ -38,7 +38,7 @@ async function loadIndex() {
 // when a cold device cannot reach the separate set-list service.
 export async function indexedJapaneseSets() {
   const counts = new Map()
-  for (const [id] of await loadIndex()) counts.set(id, (counts.get(id) || 0) + 1)
+  for (const [id] of await loadJapaneseIndex()) counts.set(id, (counts.get(id) || 0) + 1)
   return [...counts].map(([id, total]) => ({
     id, name: JP_EN_NAMES[id] || _sets[id.toLowerCase()]?.en || id, total,
   }))
@@ -72,7 +72,7 @@ function jpSetLabel(setId) {
  * Returns booth-search-shaped results.
  */
 export async function searchJapanese(query, { limit = 24, setIds = null, number = null } = {}) {
-  const idx = await loadIndex()
+  const idx = await loadJapaneseIndex()
   const q = (query || '').trim()
   const wantSets = setIds ? new Set(setIds.map(s => String(s).toLowerCase())) : null
   const wantNum = number != null && number !== '' ? stripZeros(String(number)) : null

@@ -41,12 +41,26 @@ try {
   const page = await browser.newPage()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
+  await page.setRequestInterception(true)
+  page.on('request', request => {
+    if (request.url() === 'https://api.scryfall.com/sets') {
+      return request.respond({ status: 200, contentType: 'application/json', headers: {
+        'access-control-allow-origin': '*',
+      }, body: JSON.stringify({ data: [
+        { code: 'punk', name: 'Prismatic Pride', card_count: 10 },
+        { code: 'big', name: 'The Big Score', card_count: 35 },
+        { code: 'neo', name: 'Kamigawa: Neon Dynasty', card_count: 302 },
+      ] }) })
+    }
+    return request.continue()
+  })
   await page.setViewport({ width: 390, height: 520, isMobile: true, hasTouch: true })
   await page.evaluateOnNewDocument(() => {
     localStorage.setItem('rarebox_card_db_ready', '1')
     // Reproduce the real MEW code collision even with network blocked.
     localStorage.setItem('rarebox_en_sets', JSON.stringify([
       { id: 'sv3pt5', name: '151', ptcgoCode: 'MEW', total: 207 },
+      { id: 'sv2', name: 'Paldea Evolved', ptcgoCode: 'PAL', total: 279 },
       { id: 'sv4pt5', name: 'Paldean Fates', ptcgoCode: 'PAF', total: 245 },
       { id: 'swsh7', name: 'Evolving Skies', ptcgoCode: 'EVS', total: 237 },
     ]))
@@ -63,8 +77,16 @@ try {
     ['BubbleMew', 'Cards', [['Mew ex', '#232']]],
     ['Mew ex', 'Cards', [['Mew ex', '#232'], ['Mew ex', '#151']]],
     ['Mew ex JP', 'Cards', [['Mew ex', '#347 · JP'], ['Mew ex', '#076 · JP']]],
+    ['Mew ex PAF #232 JP', 'Cards', []],
     ['Mew ex 232/091', 'Cards', [['Mew ex', '#232']]],
     ['EN MEW EX #232', 'Cards', [['Mew ex', '#232']]],
+    ['Pal Pad', 'Cards', [['Pal Pad', '#182'], ['Pal Pad', '#172']]],
+    ['Punk Helmet', 'Cards', [['Punk Helmet', '#92'], ['Punk Helmet', '#121']]],
+    ['Big Air Balloon', 'Cards', [['Big Air Balloon', '#155']]],
+    ['Neo Upper Energy', 'Cards', [['Neo Upper Energy', '#162']]],
+    ['Zaun Punk Riftbound', 'Cards', [['Zaun Punk', '#160']]],
+    ['Ice Age One Piece', 'Cards', [['Ice Age', 'OP02-117']]],
+    ['Big Air Balloon 151 #155', 'Cards', [['Big Air Balloon', '#155']]],
     ['Moonbreon PSA 10', 'Slabs', [['Umbreon VMAX', '#215']]],
     ['Riftbound Origins booster box', 'Sealed', [['Origins - Booster Display', '#635368'], ['Origins - Booster Display Case', '#635369']]],
     ['Terastal Fest ex #217', 'Cards', [['Umbreon ex', '#217 · JP']]],
@@ -82,6 +104,7 @@ try {
       await page.keyboard.press('Enter')
       await page.waitForFunction((q, k, rows) => document.querySelector('.search-meta')?.textContent.includes(q)
         && document.querySelector('.type-button[aria-pressed=true]')?.textContent === k
+        && (rows.length > 0 || document.querySelector('.search-meta')?.textContent.includes('0 results'))
         && rows.every(([name, number]) => [...document.querySelectorAll('.card-result')]
           .some(el => el.querySelector('.card-name')?.textContent === name && el.querySelector('.card-printing')?.textContent.includes(number))),
       { timeout: 20000 }, query, kind, wanted).catch(async err => {
@@ -91,7 +114,10 @@ try {
           [...document.querySelectorAll('.card-result')].slice(0, 3).map(el => el.innerText)])
         throw new Error(query + ': ' + JSON.stringify(detail), { cause: err })
       })
-      if (query.toLowerCase().includes('mew')) {
+      if (['Pal Pad', 'Punk Helmet', 'Big Air Balloon', 'Neo Upper Energy'].includes(query)) {
+        assert(!((await page.$eval('.search-hint', el => el.textContent).catch(() => ''))).includes('Set:'))
+      }
+      if (wanted.length && query.toLowerCase().includes('mew')) {
         const [cards, hint] = await page.evaluate(() => [
           [...document.querySelectorAll('.card-result')].map(el => ({
             text: el.innerText, printing: el.querySelector('.card-printing')?.textContent,
