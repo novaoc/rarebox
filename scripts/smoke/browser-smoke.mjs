@@ -1031,6 +1031,36 @@ async function assertMasterSetCompactGallery(page, seeded) {
       )
     }
 
+    // Direct Track → Binder entry after saving. Sample each frame so the
+    // assertion also catches history mounting and disappearing before the grid.
+    const probe = await page.evaluateOnNewDocument(() => {
+      function sample() {
+        if (document.querySelector('.portfolio-chart-wrapper')) window.historyStarted = true
+        if (document.querySelector('.msg-grid .msg-card')) {
+          window.gridFirst = !window.historyStarted
+          return
+        }
+        requestAnimationFrame(sample)
+      }
+      requestAnimationFrame(sample)
+    })
+    try {
+      await page.goto(`${BASE}/portfolio/${encodeURIComponent(seeded.id)}?hunt=${encodeURIComponent(seeded.msKey)}`, {
+        waitUntil: 'domcontentloaded',
+      })
+      await page.waitForSelector('.msg-grid .msg-card')
+      await page.waitForSelector('.portfolio-chart-wrapper', { timeout: 5000 })
+      const result = await page.evaluate(() => ({
+        gridFirst: window.gridFirst,
+        missing: document.querySelectorAll('.msg-grid .msg-card').length,
+      }))
+      if (!result.gridFirst || result.missing !== needAfterAdd) {
+        throw new Error('Direct checklist entry after reload: ' + JSON.stringify(result))
+      }
+    } finally {
+      await page.removeScriptToEvaluateOnNewDocument(probe.identifier)
+    }
+
     console.log(
       `✓ master-set compact gallery @280px (${needProbe.cols} cols, need ${comfortableCount}→${needAfterAdd}, all=${seeded.total}, apiHits=${intercept.getHits()})`,
     )
@@ -1087,6 +1117,17 @@ async function assertShelfABTransition(page, shelves) {
   }, nameA, 'Alpha Smoke Card')
   if (onA.notFound) throw new Error(`hard-load A showed Shelf not found for ${idA}`)
   if (!onA.hasName) throw new Error(`hard-load A never showed title ${nameA}`)
+
+  // Inspect the DOM itself. A CSS-hidden duplicate still pays for every row.
+  for (const width of [1280, 768, 769]) {
+    await page.setViewport({ width, height: 900, deviceScaleFactor: 1 })
+    await page.waitForFunction(mobile => {
+      const rows = document.querySelectorAll('.portfolio-view .table-wrap tbody tr')
+      const cards = document.querySelectorAll('.portfolio-view .mobile-item-card')
+      return mobile ? cards.length === 1 && !rows.length : rows.length === 1 && !cards.length
+    }, { timeout: 5000 }, width <= 768)
+  }
+  await page.setViewport({ width: 1280, height: 900, deviceScaleFactor: 1 })
 
   // Client-side A→B (keeps leave transition; fullPath key mounts new instance)
   await page.evaluate(async (path) => {

@@ -137,12 +137,9 @@ export const useDeckStore = defineStore('decks', () => {
 
   // ── Stats ─────────────────────────────────────────────────────────────
 
-  function getDeckStats(deckId) {
-    const deck = decks.value.find(d => d.id === deckId)
-    if (!deck) return null
-
+  const ownership = computed(() => {
     const portfolioStore = usePortfolioStore()
-    const ownedMap = {}
+    const ownedMap = Object.create(null)
     for (const p of portfolioStore.portfolios) {
       for (const item of p.items) {
         if (item.type === 'card' && item.cardId) {
@@ -151,6 +148,14 @@ export const useDeckStore = defineStore('decks', () => {
       }
     }
 
+    return ownedMap
+  })
+
+  function getDeckStats(deckId) {
+    const deck = decks.value.find(d => d.id === deckId)
+    if (!deck) return null
+
+    const ownedMap = ownership.value
     let totalCostCents = 0
     let pricedNeededCards = 0
     let unmatchedCards = 0
@@ -329,6 +334,7 @@ export const useDeckStore = defineStore('decks', () => {
     addCardRaw,
     updateCardQuantity,
     removeCardFromDeck,
+    ownership,
     getDeckStats,
     importMetaDeck,
     refreshDeckPrices,

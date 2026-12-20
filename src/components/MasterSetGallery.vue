@@ -63,10 +63,10 @@
           </p>
 
           <!-- Comfortable (default): image grid -->
-          <div v-if="!compact" class="msg-grid">
+          <WindowRows v-if="!compact" class="msg-grid" :items="visibleCards" :estimate="255" ref="grid" v-slot="{ rows, start }">
             <div
-              v-for="card in visibleCards"
-              :key="card.id"
+              v-for="(card, index) in rows"
+              :key="card.id" :data-window-index="start + index"
               class="msg-card"
               :class="{ need: !isOwned(card) && !marks[card.id], got: marks[card.id] && !isOwned(card) }"
             >
@@ -78,7 +78,7 @@
                 @click="tapCard(card)"
               >
                 <span class="msg-img-wrap">
-                  <img v-if="card.images?.small" :src="card.images.small" :alt="card.name" loading="lazy" class="msg-img" />
+                  <img v-if="card.images?.small" :src="card.images.small" :alt="card.name" loading="lazy" decoding="async" class="msg-img" />
                   <span v-else class="msg-img-ph">{{ card.number }}</span>
                   <span v-if="!isOwned(card) && !marks[card.id]" class="msg-tag msg-tag-need">NOT OWNED</span>
                   <span v-else-if="marks[card.id] && !isOwned(card)" class="msg-tag msg-tag-got">FOUND ✓</span>
@@ -96,14 +96,14 @@
                 @click.stop="preview = card"
               ><RbIcon name="magnifier" :size="13" /> Show bigger</button>
             </div>
-          </div>
+          </WindowRows>
 
           <!-- Compact: number-first cells from the same canonical visibleCards
                only — never synthetic 1..setSize placeholders. No extra fetch. -->
-          <div v-else class="msg-grid msg-grid-compact" data-msg-compact-grid>
+          <WindowRows v-else class="msg-grid msg-grid-compact" data-msg-compact-grid :items="visibleCards" :estimate="150" ref="grid" v-slot="{ rows, start }">
             <div
-              v-for="card in visibleCards"
-              :key="card.id"
+              v-for="(card, index) in rows"
+              :key="card.id" :data-window-index="start + index"
               class="msg-compact-item"
               :class="{
                 need: !isOwned(card) && !marks[card.id],
@@ -142,15 +142,25 @@
                 <span class="msg-compact-preview-txt">View</span>
               </button>
             </div>
-          </div>
+          </WindowRows>
         </template>
       </div>
 
       <!-- Footer: promote the day's finds to the shelf -->
-      <div v-if="markedCards.length" class="msg-footer">
-        <span class="msg-footer-note">{{ markedCards.length }} found — adding sets today's date as the purchase date</span>
-        <button type="button" class="btn btn-primary msg-add-found-btn" :disabled="adding" @click="addFound">{{ adding ? 'Adding…' : `Add ${markedCards.length} to shelf` }}</button>
+      <div v-if="!loading && !error && hasUnowned" class="msg-dock">
+        <div role="status" class="msg-save">
+          <button v-if="saveStatus === 'failed'" class="btn btn-secondary" @click="emit('retry-marks')">Unsaved · Retry save</button>
+          <span v-else-if="saveStatus === 'add-failed'">Couldn’t save. Your finds are still selected.</span>
+          <span v-else-if="adding || saveStatus === 'saving'">Saving…</span>
+          <span v-else-if="saveStatus === 'saved'">Saved</span>
+          <span v-else>Mark finds to add them here</span>
+        </div>
+        <div v-if="markedCards.length" class="msg-footer">
+          <span class="msg-footer-note">{{ markedCards.length }} found — adding sets today's date as the purchase date</span>
+          <button type="button" class="btn btn-primary msg-add-found-btn" :disabled="adding" @click="addFound">{{ adding ? 'Adding…' : saveStatus === 'add-failed' ? 'Retry Add' : 'Add ' + markedCards.length + ' to shelf' }}</button>
+        </div>
       </div>
+  </div>
 
     <!-- Card preview lightbox — big enough to show a vendor. Swipe (or
          arrow keys / chevrons) pages through the rest of the same list,
@@ -158,7 +168,7 @@
     <Teleport to="body">
       <div
         v-if="preview"
-        class="msg-preview"
+        class="msg-preview" role="dialog" aria-modal="true" :aria-label="preview.name"
         @click="closePreview"
         @touchstart.passive="onPreviewTouchStart"
         @touchend.passive="onPreviewTouchEnd"
@@ -180,26 +190,28 @@
         <button v-if="previewList.length > 1" type="button" class="msg-preview-nav msg-preview-nav-next" @click.stop="previewStep(1)" aria-label="Next card">›</button>
       </div>
     </Teleport>
-  </div>
 </template>
 
 <script setup>
+import WindowRows from '../components/WindowRows.vue'
 import RbIcon from './icons/RbIcon.vue'
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { fetchSetCards, sortByNumber } from '../utils/masterSets'
 import { isoCards } from '../utils/wantlist'
 
 const props = defineProps({
   group: { type: Object, required: true }, // { key, name, game, gameLabel, setId, lang, items, hunt }
+  saveStatus: String,
   marks: { type: Object, default: () => ({}) }, // { cardId: ts }
 })
-const emit = defineEmits(['close', 'toggle-mark', 'add-found', 'loaded'])
+const emit = defineEmits(['close', 'toggle-mark', 'add-found', 'retry-marks', 'loaded', 'settled'])
 
 const cards = ref([])
 const loading = ref(true)
 const error = ref('')
 const filter = ref('all')
-const adding = ref(false)
+const adding = computed(() => props.saveStatus === 'adding')
+const grid = ref(null)
 const preview = ref(null)
 
 // Session-only density preference (v1). Component-instance ref — resets when
@@ -271,7 +283,7 @@ function tapCard(card) {
   // Owned cards enlarge for admiring; missing ones toggle the found mark
   // (they enlarge via the explicit "Show bigger" / compact preview control)
   if (isOwned(card)) { preview.value = card; return }
-  emit('toggle-mark', card.id)
+  if (!adding.value) emit('toggle-mark', card.id)
 }
 
 // ── Lightbox navigation — vendor flash-card mode ───────────────────────
@@ -284,6 +296,49 @@ const previewList = computed(() => {
   const side = isOwned(preview.value)
   return cards.value.filter(c => isOwned(c) === side)
 })
+// Restore the exact printing, including after paging inside the preview.
+let trigger
+watch(preview, async (card, previous) => {
+  if (card && !previous) {
+    trigger = document.activeElement
+    await nextTick()
+    document.querySelector('.msg-preview-close')?.focus({ preventScroll: true })
+  } else if (!card && previous) {
+    const index = visibleCards.value.findIndex(c => c.id === previous.id)
+    const cell = trigger?.closest('[data-window-index]')
+    if (cell?.isConnected && Number(cell.dataset.windowIndex) === index) {
+      trigger.focus({ preventScroll: true })
+    } else {
+      const row = await grid.value?.reveal(index, innerHeight / 3)
+      row?.querySelector('button')?.focus({ preventScroll: true })
+    }
+  }
+})
+// Read the old slot before Vue swaps density/layout. Wait for the new
+// measured spacers before scrolling, or the browser clamps the target.
+let pinnedPrinting
+watch([compact, filter], async () => {
+  const before = grid.value
+  if (!before || before.$el.getBoundingClientRect().top >= 80) return
+  const cells = [...before.$el.querySelectorAll('[data-window-index]')]
+  // A denser grid can move the same printing to the middle of a row.
+  // Reuse it across successive switches while it remains in view.
+  const pinned = cells.find(el => before.$props.items[Number(el.dataset.windowIndex)]?.id === pinnedPrinting)
+  const rect = pinned?.getBoundingClientRect()
+  const anchor = rect && rect.top >= 70 && rect.top < innerHeight - 100
+    ? pinned : cells.find(el => el.getBoundingClientRect().top >= 80)
+  if (!anchor) return
+  const previous = before.$props.items
+  const index = Number(anchor.dataset.windowIndex)
+  const top = anchor.getBoundingClientRect().top
+  const ids = new Map(visibleCards.value.map((card, i) => [card.id, i]))
+  const target = previous.slice(index).find(card => ids.has(card.id))
+    || previous.slice(0, index).reverse().find(card => ids.has(card.id))
+  pinnedPrinting = target?.id
+  await nextTick()
+  if (target) await grid.value?.reveal(ids.get(target.id), top)
+})
+
 const previewIndex = computed(() => previewList.value.findIndex(c => c.id === preview.value?.id))
 function previewStep(dir) {
   const list = previewList.value
@@ -319,6 +374,14 @@ function closePreview() {
 }
 function onPreviewKey(e) {
   if (!preview.value) return
+  if (e.key === 'Tab') {
+    const controls = [...document.querySelectorAll('.msg-preview button')]
+    const current = controls.indexOf(document.activeElement)
+    if (controls.length) {
+      e.preventDefault()
+      controls[(current + (e.shiftKey ? -1 : 1) + controls.length) % controls.length].focus()
+    }
+  }
   if (e.key === 'ArrowRight') previewStep(1)
   else if (e.key === 'ArrowLeft') previewStep(-1)
   else if (e.key === 'Escape') preview.value = null
@@ -338,11 +401,8 @@ function isoTheRest() {
 }
 
 function addFound() {
-  adding.value = true
+  if (adding.value) return
   emit('add-found', markedCards.value)
-  // Parent handles the emit synchronously (adds items + clears marks), so
-  // reset here — otherwise the next batch of finds sees a stuck button
-  adding.value = false
 }
 
 onMounted(async () => {
@@ -351,6 +411,7 @@ onMounted(async () => {
   if (!props.group.setId) {
     error.value = 'Could not work out which set this is — try re-adding a card from Browse.'
     loading.value = false
+    emit('settled')
     return
   }
   try {
@@ -372,6 +433,7 @@ onMounted(async () => {
       : 'Offline and this set list isn\'t cached yet — open it once online and it works offline after.'
   } finally {
     loading.value = false
+    emit('settled')
   }
 })
 </script>
@@ -383,16 +445,16 @@ onMounted(async () => {
 .msg-panel {
   display: flex;
   flex-direction: column;
-  max-height: 78vh;
+  position: relative;
   background: var(--bg-card);
   border: var(--bw) solid var(--ink);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  overflow: hidden;
+  overflow: visible;
   animation: msg-open 0.22s ease;
 }
 @keyframes msg-open {
-  from { opacity: 0; transform: translateY(-6px); max-height: 0; }
+  from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .msg-header {
@@ -499,7 +561,7 @@ onMounted(async () => {
   color: var(--ink);
 }
 
-.msg-grid-wrap { overflow-y: auto; overscroll-behavior: contain; padding: 4px 18px 18px; flex: 1; }
+.msg-grid-wrap { padding: 4px 18px 18px; }
 .msg-hint { font-size: 12px; color: var(--text-secondary); font-weight: 600; margin: 0 0 12px; }
 .msg-loading, .msg-error { padding: 40px 0; text-align: center; color: var(--text-secondary); font-weight: 600; font-size: 13.5px; }
 .msg-grid {
@@ -731,6 +793,7 @@ onMounted(async () => {
   justify-content: center;
   padding: 24px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .msg-preview-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; margin: auto; }
 .msg-preview-img {
@@ -806,24 +869,36 @@ onMounted(async () => {
 }
 .msg-preview-close:active { box-shadow: none; transform: translate(1px, 1px); }
 
-.msg-footer {
+.msg-dock {
+  position: sticky;
+  bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 18px;
+  min-height: 76px;
+  padding: 6px 10px;
+  gap: 6px;
   border-top: var(--bw) solid var(--ink);
   background: var(--bg-card);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
+.msg-save { font-size: 12px; font-weight: 700; min-width: 0; }
+.msg-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 8px; }
 .msg-footer-note { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+@media (min-width: 769px) { .msg-dock { bottom: 0; } }
+@media (max-width: 768px) {
+  .msg-footer-note, .msg-today { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .msg-footer { flex-shrink: 0; }
+  .msg-dock { min-height: 88px; }
+}
 .msg-add-found-btn {
   min-height: 44px;
   min-width: 44px;
 }
 
 @media (max-width: 640px) {
-  .msg-panel { max-height: 82vh; }
+
   .msg-grid:not(.msg-grid-compact) { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 9px; }
   /* 280px: minmax(60px) + 6px gap → 3 non-overlapping columns in ~244px content */
   .msg-grid-compact {

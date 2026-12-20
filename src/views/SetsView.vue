@@ -43,10 +43,10 @@
         <div class="sets-count text-muted mb-3" style="font-size:13px">
           {{ filteredSets.length }} set{{ filteredSets.length !== 1 ? 's' : '' }}
         </div>
-        <div class="sets-grid">
+        <WindowRows class="sets-grid" :items="filteredSets" :estimate="115" v-slot="{ rows, start }">
           <div
-            v-for="set in filteredSets"
-            :key="set.id"
+            v-for="(set, index) in rows"
+            :key="set.id" :data-window-index="start + index"
             class="set-card" role="button" tabindex="0"
             @keydown.enter.prevent="openSet(set)" @keydown.space.prevent="openSet(set)"
             @click="openSet(set)"
@@ -86,10 +86,10 @@
               </div>
             </div>
             <div class="set-symbol-wrap" v-if="set.images?.symbol">
-              <img :src="set.images.symbol" :alt="set.name + ' symbol'" class="set-symbol" draggable="false" />
+              <img loading="lazy" decoding="async" :src="set.images.symbol" :alt="set.name + ' symbol'" class="set-symbol" draggable="false" />
             </div>
           </div>
-        </div>
+        </WindowRows>
       </div>
     </div>
 
@@ -98,7 +98,7 @@
       <div class="set-browse-header mb-4">
         <button class="btn btn-secondary btn-sm" @click="closeSet">← All Sets</button>
         <div class="set-browse-title">
-          <img v-if="selectedSet.images?.symbol" :src="selectedSet.images.symbol" class="browse-symbol" draggable="false" />
+          <img loading="lazy" decoding="async" v-if="selectedSet.images?.symbol" :src="selectedSet.images.symbol" class="browse-symbol" draggable="false" />
           <span>{{ selectedSet.name }}</span>
           <span class="badge badge-accent ml-2">{{ selectedSet.total }} cards</span>
         </div>
@@ -131,17 +131,17 @@
       </div>
 
       <div v-else>
-        <div class="cards-grid">
+        <WindowRows class="cards-grid" :items="filteredCards" :estimate="290" v-slot="{ rows, start }">
           <div
-            v-for="(card, index) in filteredCards"
-            :key="card.id"
+            v-for="(card, index) in rows"
+            :key="card.id" :data-window-index="start + index"
             class="card-result"
             :class="{ selected: selectedCard?.id === card.id, revealed: revealedCard === card.id }"
             @click="tapCard(card)"
           >
             <div class="card-img-wrap">
               <SetCardArtwork :name="card.name" :number="card.number"
-                :primary="card.images?.small" :alternate="card.images?.large" :eager="index < 9" :retry-signal="artworkRetry" />
+                :primary="card.images?.small" :alternate="card.images?.large" :eager="start + index < 9" :retry-signal="artworkRetry" />
               <div class="card-overlay">
                 <button class="btn btn-primary btn-sm" @click.stop="openAddModal(card)">+ Add</button>
                 <button class="btn btn-secondary btn-sm" @click.stop="selectCard(card)">Details</button>
@@ -157,7 +157,7 @@
               </div>
             </div>
           </div>
-        </div>
+        </WindowRows>
 
         <div v-if="totalCardPages > 1" class="pagination">
           <button class="btn btn-secondary btn-sm" :disabled="cardPage === 1" @click="goCardPage(cardPage - 1)">← Prev</button>
@@ -178,7 +178,7 @@
         </div>
         <div class="panel-body">
           <div class="panel-top">
-            <img v-if="selectedCard.images?.large || selectedCard.images?.small" :src="selectedCard.images?.large || selectedCard.images?.small" class="panel-card-img" draggable="false" @error="$event.target.style.display='none'" />
+            <img loading="lazy" decoding="async" v-if="selectedCard.images?.large || selectedCard.images?.small" :src="selectedCard.images?.large || selectedCard.images?.small" class="panel-card-img" draggable="false" @error="$event.target.style.display='none'" />
             <div v-else class="panel-card-img-placeholder">
               <span>{{ selectedCard.name }}</span>
               <span style="font-size:12px;color:var(--text-muted)">#{{ selectedCard.number }}</span>
@@ -334,6 +334,7 @@
 </template>
 
 <script setup>
+import WindowRows from '../components/WindowRows.vue'
 import SetCardArtwork from '../components/SetCardArtwork.vue'
 import { useSetArtworkRetry } from '../utils/setArtworkRetry.js'
 

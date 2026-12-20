@@ -5,7 +5,7 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { loadState, saveState, isStale as _isStale, hasNeverPriced as _hasNeverPriced } from '../db.js'
+import { loadState, saveState, saveHuntMarks, isStale as _isStale, hasNeverPriced as _hasNeverPriced } from '../db.js'
 import { findSafeRiftboundGradedMatch } from '../utils/riftboundVariant.js'
 import { compareShelfCosts, estimatedUnit, exactCurrentObservation, finiteMoney, matchesSavedObservation } from '../utils/shelfValuation.js'
 import { mergeObservedPrices } from '../utils/portfolioHistory.js'
@@ -33,6 +33,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   const snapshots = ref({})
   const initialized = ref(false)
   let appImportInProgress = false
+  let promotion = null
+  const huntStatus = ref({})
+  const writes = new Map()
 
   // ── Persistence ──────────────────────────────────────────────────────
 
@@ -59,7 +62,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     debounceTimer = setTimeout(async () => {
       if (!initialized.value || appImportInProgress || (typeof window !== 'undefined' && window.__rareboxImporting)) return
       try {
-        await saveState(getState())
+        await persistNow()
       } catch (e) {
         console.error('IDB persist failed:', e)
       }
@@ -68,6 +71,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
 
   // Immediate save (for beforeunload, reset, critical paths)
   async function persistNow() {
+    if (promotion) await promotion
     if (!initialized.value || appImportInProgress || (typeof window !== 'undefined' && window.__rareboxImporting)) return
     if (debounceTimer) {
       clearTimeout(debounceTimer)
@@ -227,14 +231,47 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   // Hunt marks: "GOT IT" ticks on missing cards while out card hunting —
   // a tally of the day's finds before they're promoted to shelf items.
   // Stored per master set as { [cardId]: timestamp }.
+  // A running writer drains the newest marks, skipping superseded versions.
+  // Keep status in the store so route changes cannot hide a failed write.
+  function saveMarks(portfolioId, key) {
+    const id = JSON.stringify([portfolioId, key])
+    const active = writes.get(id)
+    if (active) {
+      active.dirty = true
+      return active.done
+    }
+    const job = { dirty: true }
+    writes.set(id, job)
+    huntStatus.value[id] = 'saving'
+    job.done = Promise.resolve().then(async () => {
+      try {
+        while (job.dirty) {
+          job.dirty = false
+          const set = portfolios.value.find(p => p.id === portfolioId)?.masterSets?.[key]
+          if (!set || !initialized.value || appImportInProgress || globalThis.window?.__rareboxImporting) return false
+          await saveHuntMarks(portfolioId, key, set.hunt)
+        }
+        huntStatus.value[id] = 'saved'
+        return true
+      } catch {
+        return false
+      } finally {
+        if (huntStatus.value[id] === 'saving') huntStatus.value[id] = 'failed'
+        writes.delete(id)
+      }
+    })
+    return job.done
+  }
+
   function toggleHuntMark(portfolioId, key, cardId) {
+    if (promotion || !cardId || ['__proto__', 'prototype', 'constructor'].includes(cardId)) return
     const portfolio = portfolios.value.find(p => p.id === portfolioId)
     const ms = portfolio?.masterSets?.[key]
     if (!ms) return
     if (!ms.hunt) ms.hunt = {}
     if (ms.hunt[cardId]) delete ms.hunt[cardId]
     else ms.hunt[cardId] = Date.now()
-    persist()
+    return saveMarks(portfolioId, key)
   }
 
   function clearHuntMarks(portfolioId, key, cardIds = null) {
@@ -246,9 +283,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     persist()
   }
 
-  function addItem(portfolioId, item) {
-    const portfolio = portfolios.value.find(p => p.id === portfolioId)
-    if (!portfolio) return null
+  function makeItem(item) {
     const quote = finiteMoney(item.type === 'card' ? item.currentMarketPrice : item.currentValue)
     const newItem = {
       ...item,
@@ -257,15 +292,56 @@ export const usePortfolioStore = defineStore('portfolio', () => {
       // A purchase cost or an empty form is not an observed quote. $0 is.
       lastPriceUpdate: quote == null ? null : (item.lastPriceUpdate ?? (item.type === 'sealed' ? null : new Date().toISOString()))
     }
+    return newItem
+  }
+
+  // Stage one detached snapshot. A failed write leaves both the UI and
+  // durable selection available for retry. Never replace live quote edits.
+  async function promoteMarks(portfolioId, key, items) {
+    if (promotion || !initialized.value || appImportInProgress || globalThis.window?.__rareboxImporting) return false
+    const id = JSON.stringify([portfolioId, key])
+    const shelf = portfolios.value.find(p => p.id === portfolioId)
+    const set = shelf?.masterSets?.[key]
+    if (!set?.hunt) return false
+    const job = writes.get(id)
+    promotion = (async () => {
+      if (job && !await job.done) return false
+      if (huntStatus.value[id] === 'failed' && !await saveMarks(portfolioId, key)) return false
+      huntStatus.value[id] = 'adding'
+      const unique = new Map(items.filter(item => item.cardId && Object.hasOwn(set.hunt, item.cardId))
+        .map(item => [item.cardId, item]))
+      const added = [...unique.values()].map(makeItem)
+      if (!added.length) return false
+      const next = getState()
+      const target = next.portfolios.find(p => p.id === portfolioId)
+      target.items.push(...JSON.parse(JSON.stringify(added)))
+      for (const cardId of unique.keys()) delete target.masterSets[key].hunt[cardId]
+      if (!await saveState(next)) return false
+      shelf.items.push(...added)
+      for (const cardId of unique.keys()) delete set.hunt[cardId]
+      return true
+    })().catch(() => false)
+    const ok = await promotion
+    promotion = null
+    // A failed prerequisite mark write needs Retry save, even when Add
+    // initiated the retry. Only offer Retry Add for a durable selection.
+    if (huntStatus.value[id] !== 'failed') huntStatus.value[id] = ok ? 'saved' : 'add-failed'
+    return ok
+  }
+
+  function addItem(portfolioId, item) {
+    const portfolio = portfolios.value.find(p => p.id === portfolioId)
+    if (!portfolio) return null
+    const newItem = makeItem(item)
     portfolio.items.push(newItem)
     persist()
     return newItem
   }
 
-  function updateItem(portfolioId, itemId, updates) {
+  function updateItem(portfolioId, itemId, updates, index) {
     const portfolio = portfolios.value.find(p => p.id === portfolioId)
     if (!portfolio) return
-    const idx = portfolio.items.findIndex(i => i.id === itemId)
+    const idx = portfolio.items[index]?.id === itemId ? index : portfolio.items.findIndex(i => i.id === itemId)
     if (idx === -1) return
     portfolio.items[idx] = { ...portfolio.items[idx], ...updates }
     persist()
@@ -399,6 +475,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   // Prepare the additive state without changing the loaded shelves. Failed
   // writes leave the preview retryable and the active collection untouched.
   async function importAll(newPortfolios) {
+    if (promotion) await promotion
     if (!initialized.value || appImportInProgress || (typeof window !== 'undefined' && window.__rareboxImporting)) {
       throw new Error('Collection storage unavailable')
     }
@@ -762,6 +839,7 @@ export const usePortfolioStore = defineStore('portfolio', () => {
   // ── Reset ────────────────────────────────────────────────────────────
 
   async function resetAll() {
+    if (promotion) await promotion
     portfolios.value = []
     activePortfolioId.value = null
     snapshots.value = {}
@@ -822,6 +900,9 @@ export const usePortfolioStore = defineStore('portfolio', () => {
     unshowcaseMasterSet,
     dismissMasterSetSuggestion,
     toggleHuntMark,
+    huntStatus,
+    saveMarks,
+    promoteMarks,
     clearHuntMarks,
     updateItem,
     moveItem,

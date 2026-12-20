@@ -25,6 +25,9 @@
       <p v-if="sealedShelf && selected.source !== 'saved' && filtered.length > 1" class="history-note guide-change">
         Change between these dates: <strong>{{ signedMoney(guideChange) }}</strong>
       </p>
+      <span v-if="filtered.length > 1" class="sr-only history-endpoints">
+        {{ dateText(filtered[0].x) }} {{ money(filtered[0].y) }} to {{ dateText(filtered.at(-1).x) }} {{ money(filtered.at(-1).y) }}
+      </span>
       <apexchart v-if="filtered.length > 1" type="area" :height="Math.max(height, 280)"
         :options="chartOptions" :series="chartSeries" />
       <div v-else-if="filtered.length === 1" class="history-empty single-observation" role="status">
@@ -53,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount, computed } from 'vue'
+import { ref, shallowRef, watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import { DAY, exactSeries, mergeObservedPrices, mergeSealedObservations, readHistoryLots, savedShelfEstimates, selectShelfHistory } from '../utils/portfolioHistory'
 import { estimatedTotal, exactCurrentObservation, lotQuantity, matchesSavedObservation, money, signedMoney } from '../utils/shelfValuation.js'
 import { fetchPriceHistory, itemHistoryRef } from '../services/priceHistory'
@@ -70,7 +73,7 @@ const props = defineProps({
 const pending = ref(0)
 const chartSeries = ref([])
 const activeRange = ref('all')
-const measured = ref([])
+const measured = shallowRef([])
 const preferredSource = ref(null)
 const sealedShelf = computed(() => measured.value.length > 0 && measured.value.every(lot => lot.type === 'sealed'))
 const exactCount = computed(() => measured.value.filter(lot => lot.exact.length > 0).length)
@@ -196,6 +199,7 @@ function applyTheme() {
 // the plot. In particular, do not invent purchase dates, range anchors or a
 // price for today. Keep unique shelf/lot identity even after an import.
 let request = 0
+let batchTimer
 let availableArchives = new Map()
 function historyIdentity({ item, shelfId }) {
   const ref = item.type === 'sealed'
@@ -224,14 +228,24 @@ function measureLot({ item, shelfId }, archive) {
 
 async function buildPortfolioHistory() {
   const id = ++request
+  clearTimeout(batchTimer)
+  batchTimer = null
   const lots = props.portfolios.flatMap(p => p.items.map(item => ({ item, shelfId: p.id })))
   const keys = lots.map(historyIdentity)
   const retained = new Map(keys.filter(key => availableArchives.has(key)).map(key => [key, availableArchives.get(key)]))
   availableArchives = retained
   // Keep the denominator, identities and quantities fixed even while
   // archived quotes are being checked. Never wait to show already valid data.
-  measured.value = lots.map((lot, slot) => measureLot(lot, retained.get(keys[slot]) || []))
+  const batch = lots.map((lot, slot) => measureLot(lot, retained.get(keys[slot]) || []))
+  measured.value = batch.slice()
   pending.value = lots.length
+  let remaining = lots.length
+  function publish() {
+    if (id !== request) return
+    batchTimer = null
+    measured.value = batch.slice()
+    pending.value = remaining
+  }
   await readHistoryLots(lots, async ({ item }) => {
     if (item.type === 'sealed') return fetchSealedHistory(item)
     if (item.type === 'card') return exactSeries(await fetchPriceHistory(itemHistoryRef(item)), item.priceVariant)
@@ -242,8 +256,14 @@ async function buildPortfolioHistory() {
     if (rows?.length) retained.set(key, lots[slot].item.type === 'sealed'
       ? mergeSealedObservations(rows, retained.get(key) || [])
       : rows)
-    measured.value[slot] = measureLot(lots[slot], retained.get(key) || [])
-    pending.value--
+    batch[slot] = measureLot(lots[slot], retained.get(key) || [])
+    remaining--
+    if (!remaining) {
+      clearTimeout(batchTimer)
+      publish()
+    } else if (!batchTimer) {
+      batchTimer = setTimeout(publish, 120)
+    }
   }, () => id === request)
 }
 
@@ -296,7 +316,10 @@ function debouncedRebuild() {
   rebuildTimer = setTimeout(buildPortfolioHistory, 500)
 }
 
-watch([() => props.portfolios, () => store.snapshots], debouncedRebuild, { deep: true })
+// The store replaces edited items. Watching the shelf recursively would
+// traverse every holding and rebuild history for an unrelated hunt mark.
+watch(() => props.portfolios.map(p => [p.id, ...p.items]), debouncedRebuild)
+watch(() => props.portfolios.map(p => store.snapshots[p.id]), debouncedRebuild, { deep: true })
 onMounted(() => {
   buildPortfolioHistory()
   window.addEventListener('rarebox-theme', applyTheme)
@@ -304,6 +327,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   request++
+  clearTimeout(batchTimer)
   clearTimeout(rebuildTimer)
   window.removeEventListener('rarebox-theme', applyTheme)
   window.removeEventListener('online', debouncedRebuild)
@@ -311,6 +335,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.history-endpoints { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .history-note { color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
 .history-source, .guide-change { margin-block: 4px; }
 .history-scope { padding-left: 8px; border-left: 2px solid var(--rail); margin-block: 4px; }

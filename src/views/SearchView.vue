@@ -30,11 +30,11 @@
       <div v-if="loading" class="search-loading flex-center" role="status" aria-label="Searching">
         <div class="spinner spinner-lg"></div>
       </div>
-      <div v-else-if="suggestion" class="query-suggestion">
+      <div v-if="suggestion && !pendingInput" class="query-suggestion">
         <p>That set code wasn’t recognized. No prices have been assumed.</p>
         <button class="btn btn-secondary" @click="runExample(suggestion)">Did you mean {{ suggestion }}?</button>
       </div>
-      <template v-else>
+      <div v-else-if="!loading || results.length" :inert="loading || pendingInput" :aria-busy="loading || pendingInput">
         <p v-if="understood.length" class="search-hint">{{ understood.join(' · ') }}</p>
         <div class="tcg-filters" role="group" aria-label="Filter by game">
           <button v-for="f in tcgFilters" :key="f.id" class="btn btn-sm"
@@ -80,7 +80,7 @@
           <span class="text-muted">Page {{ page }} of {{ totalPages }}</span>
           <button class="btn btn-secondary btn-sm" :disabled="page >= totalPages" @click="goPage(page + 1)">Next →</button>
         </div>
-      </template>
+      </div>
     </div>
 
     <transition name="slide-up">
@@ -214,6 +214,7 @@ const results = ref([])
 const loading = ref(false)
 const searched = ref(false)
 const lastQuery = ref('')
+const resultKind = ref('card')
 const totalCount = ref(0)
 const page = ref(1)
 const pageSize = 30
@@ -329,12 +330,14 @@ function fallbackArt(event) {
   if (!img.src.startsWith('data:')) img.src = sleeveDataUri(img.alt)
 }
 
+const pendingInput = ref(false)
 let debounceTimer = null
 let searchSeq = 0
 let activeSearch = null
 const understood = ref([])
 
 function resetResults() {
+  pendingInput.value = false
   activeSearch?.abort()
   relatedSealed.value = []
   sealedPages = []
@@ -354,8 +357,14 @@ function resetResults() {
 }
 
 function onInput() {
-  resetResults()
-  if (query.value.trim().length >= 3) debounceTimer = setTimeout(doSearch, 450)
+  if (query.value.trim().length < 3) return resetResults()
+  activeSearch?.abort()
+  ++searchSeq
+  loading.value = false
+  selectedCard.value = null
+  clearTimeout(debounceTimer)
+  pendingInput.value = true
+  debounceTimer = setTimeout(doSearch, 450)
 }
 
 function chooseType(type) {
@@ -389,6 +398,7 @@ function clearSearch() {
 
 async function doSearch(targetPage = 1, { autoMode = true } = {}) {
   clearTimeout(debounceTimer)
+  pendingInput.value = false
   const term = query.value.trim()
   if (!term) return clearSearch()
   activeSearch?.abort()
@@ -412,11 +422,13 @@ async function doSearch(targetPage = 1, { autoMode = true } = {}) {
   page.value = targetPage
   loading.value = true
   searched.value = true
-  lastQuery.value = term
+  if (kind.value !== resultKind.value) results.value = []
+  resultKind.value = kind.value
   const gradePlan = kind.value === 'graded' ? parseSlabSearchQuery(term) : null
   slabGrade.value = gradePlan?.selectedGrade || null
   gradeSearchError.value = gradePlan?.error || ''
   if (gradeSearchError.value) {
+    lastQuery.value = term
     results.value = []
     totalCount.value = 0
     otherCount.value = 0
@@ -459,7 +471,7 @@ async function doSearch(targetPage = 1, { autoMode = true } = {}) {
       totalCount.value = r.unified ? results.value.length : kind.value === 'sealed' ? sealedPages.length
         : r.understood.length ? results.value.length : Math.max(r.total || 0, results.value.length)
     } else {
-      const data = await multiSearch(catalogTerm, { page: targetPage, pageSize, providers })
+      const data = await multiSearch(catalogTerm, { page: targetPage, pageSize, providers, signal: request.signal })
       if (seq !== searchSeq) return
       results.value = data.cards || []
       totalCount.value = data.totalCount || 0
@@ -472,7 +484,10 @@ async function doSearch(targetPage = 1, { autoMode = true } = {}) {
     results.value = []
     understood.value = []
   } finally {
-    if (seq === searchSeq) loading.value = false
+    if (seq === searchSeq) {
+      lastQuery.value = term
+      loading.value = false
+    }
   }
 }
 
@@ -625,7 +640,7 @@ function onAdded() {
 .query-suggestion button { margin-top: 12px; max-width: 100%; white-space: normal; }
 .tcg-filters { display: flex; gap: 6px; margin: 12px 0; flex-wrap: wrap; }
 .search-view .btn { min-height: 44px; white-space: normal; }
-.search-loading { padding: 60px; }
+.search-loading { padding: 8px; }
 .cards-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(155px,100%), 1fr));
   gap: 20px 14px; margin-bottom: 20px;
