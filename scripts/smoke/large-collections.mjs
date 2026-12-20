@@ -27,7 +27,13 @@ try {
           throw new DOMException('Simulated quota failure', 'QuotaExceededError')
         }
       }
-      return put.call(this, row, ...args)
+      const request = put.call(this, row, ...args)
+      // Interrupt *after* the app_state put succeeds but before the same
+      // transaction can commit the cleared overlay.
+      if (row.key === 'app_state' && window.interruptAdd) {
+        request.addEventListener('success', () => this.transaction.abort())
+      }
+      return request
     }
   })
   const fixture = Array.from({ length: 161 }, (_, i) => ({
@@ -119,6 +125,26 @@ try {
   await page.waitForSelector('.msg-preview-close')
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => document.activeElement.matches('.msg-enlarge'))
+  await click('.msg-enlarge')
+  await page.waitForSelector('.msg-preview-close')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => document.activeElement.closest('[data-window-index]')?.dataset.windowIndex === '1')
+  await page.evaluate(() => { document.activeElement.blur(); scrollBy(0,1800) })
+  await page.waitForFunction(()=>!document.querySelector('.msg-card[data-window-index="3"]'))
+  const pin = await page.evaluate(() => {
+    const node = [...document.querySelectorAll('.msg-card')].find(e=>e.getBoundingClientRect().top>=80)
+    return node.querySelector('.msg-card-num').textContent
+  })
+  for (const action of ['.msg-density-toggle', '.msg-filter-btn:last-child', '.msg-filter-btn:first-child', '.msg-density-toggle']) {
+    await click(action)
+    await page.waitForFunction(num => [...document.querySelectorAll('.msg-compact-primary,.msg-comfort-primary')].some(el => {
+      const box = el.getBoundingClientRect()
+      return box.bottom > 0 && box.top < innerHeight && el.getAttribute('aria-label').includes(num)
+    }), {}, pin)
+  }
+  await page.$eval('.msg-panel', el=>el.scrollIntoView())
+  await page.waitForSelector('.msg-card[data-window-index="0"]')
   await page.evaluate(() => { writes.length=0; window.failKey='hunt:' })
   const mark = i => click('.msg-card[data-window-index="'+i+'"] .msg-comfort-primary')
   const top = () => page.$eval('.msg-card[data-window-index="0"]', el => el.getBoundingClientRect().top)
@@ -153,6 +179,13 @@ try {
   await go(hunt)
   await ready()
   assert.equal(await count('.msg-card.got'),7)
+  await page.evaluate(() => { window.interruptAdd=true })
+  await click('.msg-add-found-btn')
+  await status('Couldn’t save')
+  await go(hunt)
+  await ready()
+  assert.equal((await ids()).length,35)
+  assert.equal(await count('.msg-card.got'),7)
   await page.evaluate(() => { window.failKey='app_state' })
   await click('.msg-add-found-btn')
   await status('Couldn’t save')
@@ -186,6 +219,10 @@ try {
   assert.ok(await count('.mobile-item-card')<60)
   await page.evaluate(() => scrollTo(0,document.body.scrollHeight))
   await page.waitForSelector('.mobile-item-card[data-window-index="1999"]')
+  await page.focus('.mobile-item-card[data-window-index="1999"]')
+  await page.evaluate(()=>scrollTo(0,0))
+  await page.waitForSelector('.mobile-item-card[data-window-index="0"]')
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.windowIndex),'1999')
   await page.setViewport({ width:1280, height:900 })
   await page.waitForSelector('.table-wrap tr[data-window-index]')
   assert.ok(await count('.table-wrap tbody tr')<60)

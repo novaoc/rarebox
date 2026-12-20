@@ -61,6 +61,24 @@ try {
   await page.goto(base + '/search', { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.search-input')
 
+  // Supersede a cold graded query while its worker is still preparing
+  // the catalog. A late result must never change the product category.
+  await page.evaluate(async () => {
+    const input = document.querySelector('.search-input')
+    function submit(text) {
+      input.value = text
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.form.requestSubmit()
+    }
+    submit('Moonbreon PSA 10')
+    await new Promise(resolve => setTimeout(resolve, 90))
+    submit('Riftbound Origins booster box')
+  })
+  await page.waitForFunction(() => document.querySelector('.search-meta')?.textContent.includes('Riftbound Origins booster box')
+    && document.querySelector('.card-result')?.textContent.includes('Origins'))
+  await page.waitForFunction(() => document.querySelector('.type-button[aria-pressed=true]')?.textContent === 'Sealed')
+  assert.ok(!await page.evaluate(() => document.querySelector('.card-result')?.textContent.includes('Umbreon')))
+
   const cases = [
     ['Moonbreon', 'Cards', [['Umbreon VMAX', '#215']]],
     ['Moonbreon PSA 10', 'Slabs', [['Umbreon VMAX', '#215']]],

@@ -1,6 +1,6 @@
 <template>
   <div class="price-chart-wrapper">
-    <div v-if="loading" class="chart-loading flex-center">
+    <div v-if="loading" class="chart-loading flex-center" :style="{ minHeight: Math.max(height, 280) + 52 + 'px' }">
       <div class="spinner"></div>
     </div>
     <div v-else-if="noData" class="chart-nodata flex-center flex-col">

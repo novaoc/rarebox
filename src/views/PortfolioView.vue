@@ -878,7 +878,6 @@ function addFoundCards(cards) {
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const missing = missingFromList(g.items, cards)
   return store.promoteMarks(portfolio.value.id, g.key, missing.map(card => masterShelfItem(card, today)))
-
 }
 
 const msSuggestion = computed(() => {
@@ -1442,10 +1441,11 @@ async function mapPool(items, limit, fn) {
   if (!items.length) return
   let i = 0
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    let completed = 0
     while (i < items.length) {
       const idx = i++
       await fn(items[idx], idx)
-      if ((idx + 1) % (limit * 8) === 0) await new Promise(resolve => setTimeout(resolve, 0))
+      if (++completed % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0))
     }
   })
   await Promise.all(workers)

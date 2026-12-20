@@ -25,7 +25,7 @@ import { searchJapanese, indexedJapaneseSets } from '../services/jpSearch'
 import { printedKey, printedSets } from '../services/tcg/printedCatalog.js'
 import { searchEnExtras } from '../services/enExtras'
 import { getSets as getPokemonSets, getJapaneseSets, JP_EN_NAMES, getMarketPrice } from '../services/pokemonApi'
-import { searchEnglishCatalog, indexedEnglishSets } from '../services/englishPokemonCatalog.js'
+import { searchEnglishCatalog, indexedEnglishSets, hasIndexedEnglishPrinting } from '../services/englishPokemonCatalog.js'
 import { getProvider } from '../services/tcg/providers'
 import { findNamedOpPrintings, opIntent, searchOpPrintings } from '../services/tcg/onePieceSearch.js'
 import { findMagicPrinting, findYgoSetPrintings } from '../services/tcg/providers.js'
@@ -302,6 +302,15 @@ function blackLotusEdition(q, game) {
   return { clean: match[1] + match[3], set: { game: 'mtg', setId, name, lang: null } }
 }
 
+// Use the same two- or three-word match as the parser below. Only bypass
+// provider readiness for a full label and number with one known JP set.
+function indexedJapaneseSetNumber(tokens) {
+  if (tokens.length < 3 || tokens.length > 4 || !/^#\d+$/.test(tokens.at(-1))) return false
+  const key = tokens.slice(0, -1).join('').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const hits = _partialIndex.NAMES.get(key)
+  return hits?.[0]?.lang === 'ja' && hits.every(hit => hit === hits[0])
+}
+
 export async function parseQuery(q, { game } = {}) {
   const edition = blackLotusEdition(q, game)
   const tokens = (edition?.clean ?? String(q || '').trim()).split(/\s+/)
@@ -313,7 +322,9 @@ export async function parseQuery(q, { game } = {}) {
   const soft = [] // code-shaped tokens that resolved to nothing — dropped from clean text
   const understood = []
   const rest = []
-  let index = await codeIndexFast()
+  const ready = _partialIndex && (!game || game === 'pokemon') &&
+    (hasIndexedEnglishPrinting(String(q || '')) || indexedJapaneseSetNumber(tokens))
+  let index = ready ? _partialIndex : await codeIndexFast()
   const ygoCode = game === 'yugioh' ? scopedYgoCode(tokens, index) : null
   if (ygoCode) index = await ygoExactCodeIndex(index, ygoCode.code)
   const names = index?.NAMES || null
@@ -625,6 +636,13 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     const direct = await searchSealed(q, { ...sealedOptions, throwIfUnavailable: true, signal })
     if (direct.length) return { cards: [], sealed: direct, total: direct.length, understood: [] }
   }
+  // Numbered card searches can start their related-product lookup while
+  // the code index waits for slow set metadata. Keep the same scope and
+  // limit as the filtered leg, and discard this result if parsing differs.
+  const filteredLimit = Math.min(sealedLimit * 3, 36)
+  const related = !sealedIntent && /(?:#\d|\d\/\d)/.test(q)
+    ? searchSealed(q, { ...sealedOptions, limit: filteredLimit }).catch(() => [])
+    : null
   // community slang: "moonbreon" → the canonical query, resolved by the
   // normal brain (set codes + numbers give an exact top hit)
   const scope = scopeCardQuery(q)
@@ -714,7 +732,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // the filter ("luffy eb02 manga": the Manga row must reach the filter)
   const hasFilters = parsed.sets.length || parsed.number || parsed.rarity
   const fetchSize = hasFilters ? Math.min(pageSize * 4, 96) : pageSize
-  const sealedFetch = hasFilters ? Math.min(sealedLimit * 3, 36) : sealedLimit
+  const sealedFetch = hasFilters ? filteredLimit : sealedLimit
 
   // One slow source must not hold the whole search hostage (provider
   // 8s timeout was the p90) — every leg races a 4s deadline. But if the
@@ -846,7 +864,8 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // joins the query: a bare "OP05" searches its set's boxes, and
   // "surging sparks etb" can't get drowned by newer sets' ETBs in the
   // recency-sorted index.
-  jobs.push(leg(searchSealed(q, { ...sealedOptions, limit: sealedFetch })
+  const products = related && hasFilters ? related : searchSealed(q, { ...sealedOptions, limit: sealedFetch })
+  jobs.push(leg(products
     .then(items => items.length || !parsed.sets.length ? items
       : searchSealed(sealedQuery, { ...sealedOptions, limit: sealedFetch }))
     .then(items => ({ kind: 'sealed', items: items || [] })).catch(() => ({ kind: 'sealed', items: [] })), { kind: 'sealed', items: [] }))

@@ -178,7 +178,7 @@ function bounded(promise, signal, ms) {
       resolve(value)
     }
     const cancel = () => finish(null)
-    const timer = setTimeout(cancel, ms)
+    const timer = ms ? setTimeout(cancel, ms) : null
     signal?.addEventListener('abort', cancel, {once: true})
     Promise.resolve(promise).then(finish, cancel)
   })
@@ -199,6 +199,8 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
     return { cards, sealed: [], total: cards.length, unified: true, understood: [] }
   }
   if (!unifiedSearchEnabled || typeof Worker !== 'function') return null
+  const deadline = AbortSignal.timeout(scope.game === 'pokemon' ? 2400 : scope.game === 'riftbound' ? 8900 : 5100)
+  signal = signal ? AbortSignal.any([signal, deadline]) : deadline
   const result = await bounded((async () => {
     const {game, code} = scope
     const key = [game, code].filter(Boolean).join(':')
@@ -251,6 +253,6 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
     }
     if (!cards.length || cards.length !== out.results.length || signal?.aborted) return null
     return {cards, sealed: [], understood: [], total: cards.length, unified: true}
-  })(), signal, scope.game === 'pokemon' ? 2400 : scope.game === 'riftbound' ? 8900 : 5100)
+  })(), signal)
   return result
 }

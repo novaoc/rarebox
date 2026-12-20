@@ -168,7 +168,7 @@
     <Teleport to="body">
       <div
         v-if="preview"
-        class="msg-preview"
+        class="msg-preview" role="dialog" aria-modal="true" :aria-label="preview.name"
         @click="closePreview"
         @touchstart.passive="onPreviewTouchStart"
         @touchend.passive="onPreviewTouchEnd"
@@ -314,17 +314,30 @@ watch(preview, async (card, previous) => {
     }
   }
 })
+// Read the old slot before Vue swaps density/layout. Wait for the new
+// measured spacers before scrolling, or the browser clamps the target.
+let pinnedPrinting
 watch([compact, filter], async () => {
   const before = grid.value
-  const index = before?.firstIndex()
-  if (!index) return
-  const old = before.$el.querySelector('[data-window-index="' + index + '"]')
-  const top = old?.getBoundingClientRect().top
-  const id = before.$props.items[index]?.id
+  if (!before || before.$el.getBoundingClientRect().top >= 80) return
+  const cells = [...before.$el.querySelectorAll('[data-window-index]')]
+  // A denser grid can move the same printing to the middle of a row.
+  // Reuse it across successive switches while it remains in view.
+  const pinned = cells.find(el => before.$props.items[Number(el.dataset.windowIndex)]?.id === pinnedPrinting)
+  const rect = pinned?.getBoundingClientRect()
+  const anchor = rect && rect.top >= 70 && rect.top < innerHeight - 100
+    ? pinned : cells.find(el => el.getBoundingClientRect().top >= 80)
+  if (!anchor) return
+  const previous = before.$props.items
+  const index = Number(anchor.dataset.windowIndex)
+  const top = anchor.getBoundingClientRect().top
+  const ids = new Map(visibleCards.value.map((card, i) => [card.id, i]))
+  const target = previous.slice(index).find(card => ids.has(card.id))
+    || previous.slice(0, index).reverse().find(card => ids.has(card.id))
+  pinnedPrinting = target?.id
   await nextTick()
-  const next = visibleCards.value.findIndex(c => c.id === id)
-  if (next >= 0) await grid.value?.reveal(next, top)
-}, { flush: 'sync' })
+  if (target) await grid.value?.reveal(ids.get(target.id), top)
+})
 
 const previewIndex = computed(() => previewList.value.findIndex(c => c.id === preview.value?.id))
 function previewStep(dir) {
@@ -361,6 +374,14 @@ function closePreview() {
 }
 function onPreviewKey(e) {
   if (!preview.value) return
+  if (e.key === 'Tab') {
+    const controls = [...document.querySelectorAll('.msg-preview button')]
+    const current = controls.indexOf(document.activeElement)
+    if (controls.length) {
+      e.preventDefault()
+      controls[(current + (e.shiftKey ? -1 : 1) + controls.length) % controls.length].focus()
+    }
+  }
   if (e.key === 'ArrowRight') previewStep(1)
   else if (e.key === 'ArrowLeft') previewStep(-1)
   else if (e.key === 'Escape') preview.value = null
@@ -772,6 +793,7 @@ onMounted(async () => {
   justify-content: center;
   padding: 24px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .msg-preview-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; margin: auto; }
 .msg-preview-img {

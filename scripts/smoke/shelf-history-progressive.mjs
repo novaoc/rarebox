@@ -59,7 +59,11 @@ try {
   await page.$eval('.portfolio-chart-wrapper .range-btn',e=>e.scrollIntoView({block:'center'}))
   // Synthetic set IDs prevent a real, same-day bundled quote from
   // conflicting with the fixture. Verify the actual SVG input too.
-  await page.waitForFunction(() => document.querySelector('.portfolio-chart-wrapper svg.apexcharts-svg'))
+  await page.waitForFunction(() => document.querySelectorAll('.portfolio-chart-wrapper svg.apexcharts-svg .apexcharts-marker').length === 2)
+  const endpoints = await page.$eval('.portfolio-chart-wrapper .history-endpoints', el => el.textContent)
+  assert.match(endpoints, /2024.*\$25\.00.*\$50\.00/)
+  const values = await page.$$eval('.portfolio-chart-wrapper .apexcharts-marker', nodes => nodes.map(node => Number(node.getAttribute('cy'))))
+  assert.ok(values[0] > values[1], 'the dated $25 → $50 subtotal must rise')
   await page.click('.portfolio-chart-wrapper .range-btn')
   await page.waitForFunction(()=>document.querySelector('.portfolio-chart-wrapper .single-observation')?.textContent.includes('50.00'),{timeout:10000})
   console.log('PASS history '+width+': progressive partial 1/2, full 2/2, 2024 and 7D exact subtotal; undated sealed estimate')

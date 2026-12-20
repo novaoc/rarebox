@@ -1,7 +1,7 @@
 // A projection of the app's published Pokémon catalogs, not a second card
 // registry. Engine records contain identity/search terms only. The result
 // sidecar keeps the native app IDs and reuses the existing quote readers.
-import { enPriceKey, normEnNumber } from '../tcg/enPrices.js'
+import { enPriceKey, normEnNumber } from '../tcg/enPriceKey.js'
 import { reviewedJpPromoAt } from '../tcg/jpReviewedPromos.js'
 
 const DATA = 'https://raw.githubusercontent.com/novaoc/rarebox-data/main/catalog'

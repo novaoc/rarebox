@@ -25,6 +25,9 @@
       <p v-if="sealedShelf && selected.source !== 'saved' && filtered.length > 1" class="history-note guide-change">
         Change between these dates: <strong>{{ signedMoney(guideChange) }}</strong>
       </p>
+      <span v-if="filtered.length > 1" class="sr-only history-endpoints">
+        {{ dateText(filtered[0].x) }} {{ money(filtered[0].y) }} to {{ dateText(filtered.at(-1).x) }} {{ money(filtered.at(-1).y) }}
+      </span>
       <apexchart v-if="filtered.length > 1" type="area" :height="Math.max(height, 280)"
         :options="chartOptions" :series="chartSeries" />
       <div v-else-if="filtered.length === 1" class="history-empty single-observation" role="status">
@@ -332,6 +335,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.history-endpoints { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .history-note { color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
 .history-source, .guide-change { margin-block: 4px; }
 .history-scope { padding-left: 8px; border-left: 2px solid var(--rail); margin-block: 4px; }

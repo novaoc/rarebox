@@ -15,7 +15,7 @@ export default defineComponent({
     const ranges = shallowRef([])
     const sizes = new Map()
     let offsets = [0], columns = 1, width = 0, gap = 0
-    let frame, observer, focused = -1, first = 0
+    let frame, observer, focused = -1
     let average = props.estimate
     const table = props.tag === 'tbody'
     const count = () => Math.ceil(props.items.length / columns)
@@ -39,7 +39,7 @@ export default defineComponent({
       const el = root.value
       if (!el) return
       const y = top()
-      first = rowAt(y)
+      const first = rowAt(y)
       const start = Math.max(0, first - 3)
       const end = Math.min(count(), rowAt(y + (props.local ? el.clientHeight : innerHeight)) + 4)
       const next = []
@@ -108,9 +108,11 @@ export default defineComponent({
       else window.scrollBy(0, delta)
       update()
       await nextTick()
-      return root.value?.querySelector('[data-window-index="' + index + '"]')
+      const cell = root.value?.querySelector('[data-window-index="' + index + '"]')
+      if (cell && !props.local) window.scrollBy(0, cell.getBoundingClientRect().top - offset)
+      return cell
     }
-    expose({ reveal, firstIndex: () => first * columns })
+    expose({ reveal })
     onMounted(() => {
       measure()
       observer = new ResizeObserver(measure)

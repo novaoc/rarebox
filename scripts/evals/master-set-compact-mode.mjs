@@ -133,8 +133,9 @@ runEval('master set compact mode v1 source guards', () => {
   assert(
     /@add-found="addFoundCards"/.test(portfolioView)
       && /function addFoundCards/.test(portfolioView)
-      && /clearHuntMarks/.test(portfolioView),
-    'parent add-found + clearHuntMarks path must remain',
+      && /store\.promoteMarks\(/.test(portfolioView)
+      && /delete target\.masterSets\[key\]\.hunt/.test(portfolioStore),
+    'parent must promote exact holdings and clear marks together',
   )
   assert(
     /function toggleHuntMark/.test(portfolioStore)
