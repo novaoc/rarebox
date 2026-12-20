@@ -134,7 +134,7 @@ import QRCode from 'qrcode'
 import jsQR from 'jsqr'
 import { buildBackupPayload, exportBackup, importBackup, validateBackup, RESTORE_STORAGE_ERROR } from '../utils/backup'
 import { usePortfolioStore } from '../stores/portfolio'
-import { prepareDeviceTransfer } from '../utils/deviceTransfer'
+import { prepareDeviceTransfer, MAX_CLIPBOARD_BYTES, MAX_TRANSFER_BYTES } from '../utils/deviceTransfer'
 import { FrameCollector, isFrame, gunzip, base64ToBytes } from '../utils/qrTransfer'
 
 const emit = defineEmits(['close'])
@@ -275,7 +275,8 @@ let scanGeneration = 0
 let payloadGeneration = 0
 
 async function acceptPayload(bytes, generation) {
-  const json = await gunzip(bytes)
+  if (bytes.length > MAX_CLIPBOARD_BYTES) throw new RangeError('Transfer too large')
+  const json = await gunzip(bytes, MAX_TRANSFER_BYTES)
   if (generation !== payloadGeneration) return
   const data = JSON.parse(json)
   const err = validateBackup(data)
@@ -367,27 +368,42 @@ function stopScan() {
 }
 
 watch(receiveInput, async (val) => {
+  // The textarea is available while getUserMedia awaits permission.
+  // A newer paste takes priority, including when permission arrives late.
+  stopScan()
   const generation = ++payloadGeneration
   parseError.value = ''
   parsedBackup.value = null
   if (!val.trim()) return
 
   const input = val.trim()
+  const raw = input.startsWith('{')
+  if (raw ? new Blob([input]).size > MAX_TRANSFER_BYTES : input.length > 4 * Math.ceil(MAX_CLIPBOARD_BYTES / 3)) {
+    parseError.value = 'Transfer too large. Import the JSON backup file in Settings.'
+    return
+  }
 
   // Raw JSON (backwards compat)
-  try {
-    const data = JSON.parse(input)
-    const err = validateBackup(data)
-    if (err) { parseError.value = err; return }
-    parsedBackup.value = data
+  if (raw) {
+    try {
+      const data = JSON.parse(input)
+      const err = validateBackup(data)
+      if (err) { parseError.value = err; return }
+      parsedBackup.value = data
+    } catch {
+      parseError.value = 'Invalid JSON backup'
+    }
     return
-  } catch { /* not raw JSON */ }
+  }
 
   // gzip + base64
   try {
     await acceptPayload(base64ToBytes(input), generation)
-  } catch {
-    if (generation === payloadGeneration) parseError.value = 'Invalid data — make sure you copied the full text'
+  } catch (error) {
+    if (generation !== payloadGeneration) return
+    parseError.value = error instanceof RangeError
+      ? 'Transfer too large. Import the JSON backup file in Settings.'
+      : 'Invalid data — make sure you copied the full text'
   }
 })
 
@@ -412,6 +428,7 @@ function formatDate(iso) {
 }
 
 function close() {
+  payloadGeneration++
   sendGeneration++
   stopScan()
   stopFrameLoop()
@@ -421,11 +438,14 @@ function close() {
 watch(mode, (m) => {
   if (m === 'send') prepareSend()
   else { sendGeneration++; stopFrameLoop() }
-  if (m !== 'receive') stopScan()
+  if (m !== 'receive') {
+    payloadGeneration++
+    stopScan()
+  }
 })
 watch(includeHistory, () => { if (mode.value === 'send') prepareSend() })
 onMounted(() => { prepareSend() })
-onBeforeUnmount(() => { sendGeneration++; stopScan(); stopFrameLoop() })
+onBeforeUnmount(() => { sendGeneration++; payloadGeneration++; stopScan(); stopFrameLoop() })
 </script>
 
 <style scoped>

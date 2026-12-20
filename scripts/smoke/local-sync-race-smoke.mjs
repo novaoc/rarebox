@@ -78,8 +78,23 @@ try {
   assert.equal(await page.$('.sync-error'), null, 'A cleared input must not show an old parse error')
   assert.equal(await page.$eval('.modal-footer .btn-primary', button => button.disabled), true)
 
+  // Pasting while the permission prompt is outstanding must cancel the
+  // old camera request, even if the permission is granted later.
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
+      window.finishCamera = () => resolve({
+        getTracks: () => [{ stop: () => { window.trackStopped = true } }],
+      })
+    })
+  })
+  await page.click('.sync-scan-btn')
+  await page.waitForFunction(() => !!window.finishCamera)
   await setInput(payload)
   await page.waitForSelector('.sync-preview')
+  await page.evaluate(() => window.finishCamera())
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+  assert.equal(await page.evaluate(() => window.trackStopped), true, 'late camera stream was not released')
+  assert.equal(await page.$('.sync-error'), null, 'late camera result replaced the pasted payload')
   assert.match(await page.$eval('.sync-preview', element => element.innerText), /1 shelf/)
   await page.$eval('.modal-footer .btn-secondary', element => element.click())
   await page.waitForSelector('.modal', { hidden: true })

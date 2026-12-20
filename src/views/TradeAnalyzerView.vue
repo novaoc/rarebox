@@ -519,7 +519,7 @@ onMounted(async () => {
                 class="search-result-row"
                 @click="addCard(card)"
               >
-                <img v-if="card.image" :src="card.image" alt="" class="search-result-thumb" @error="$event.target.style.display='none'" />
+                <img decoding="async" loading="lazy" v-if="card.image" :src="card.image" alt="" class="search-result-thumb" @error="$event.target.style.display='none'" />
                 <span class="search-result-info">
                   <span class="search-result-name">{{ card.name }}</span>
                   <span class="search-result-sub">{{ [card.set, card.number && '#' + card.number].filter(Boolean).join(' · ') }}</span>
@@ -532,7 +532,7 @@ onMounted(async () => {
           <div v-if="storeSide(side.id).items.length === 0" class="trade-empty">No cards or sealed products yet.</div>
           <ul v-else class="card-list trade-items">
             <li v-for="card in storeSide(side.id).items" :key="card.tradeId" class="card-row">
-              <img v-if="card.imageUrl" :src="card.imageUrl" alt="" class="card-thumb" draggable="false" @error="$event.target.style.display='none'" />
+              <img decoding="async" loading="lazy" v-if="card.imageUrl" :src="card.imageUrl" alt="" class="card-thumb" draggable="false" @error="$event.target.style.display='none'" />
               <div class="card-row-info">
                 <div class="card-row-name">{{ card.name }}</div>
                 <div class="card-row-sub">{{ [card.setName, card.number && '#' + card.number, card.sealed && 'Sealed', card.quantity > 1 && '×' + card.quantity].filter(Boolean).join(' · ') }}</div>
@@ -613,7 +613,7 @@ onMounted(async () => {
                 type="button"
                 @click="addScannedCard(card)"
               >
-                <img v-if="card.image" :src="card.image" alt="" class="search-result-thumb" @error="$event.target.style.display='none'" />
+                <img decoding="async" loading="lazy" v-if="card.image" :src="card.image" alt="" class="search-result-thumb" @error="$event.target.style.display='none'" />
                 <div class="search-result-info">
                   <div class="search-result-name">{{ card.name }}</div>
                   <div class="search-result-sub">{{ card.set }} &middot; #{{ card.number }}</div>

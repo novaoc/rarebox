@@ -18,7 +18,7 @@
   </div>
 
   <div class="portfolio-view" v-else>
-    <PullToRefresh :refreshing="refreshing" @refresh="refreshPrices" aria-label="Pull to refresh">
+    <PullToRefresh :refreshing="pullRefreshing" @refresh="pullRefresh" aria-label="Pull to refresh">
       <!-- Header -->
       <div class="portfolio-header">
         <div class="portfolio-title-row">
@@ -87,12 +87,15 @@
           />
         </div>
         <div class="sr-only" aria-live="polite">{{ linkAriaLive }}</div>
-        <div v-if="refreshStatus" class="refresh-status-banner text-muted">{{ refreshStatus }}</div>
+        <div class="refresh-slot" role="status">
+          <div v-if="refreshStatus" class="refresh-status-banner text-muted">{{ refreshStatus }}</div>
+        </div>
       </div>
 
-      <section class="card mb-4 shelf-value-card" aria-label="Shelf value and purchase comparison">
+      <section ref="historyPanel" class="card mb-4 shelf-value-card" aria-label="Shelf value and purchase comparison">
         <ShelfValueSummary :items="portfolio.items" />
-        <PortfolioChart :portfolios="[portfolio]" :height="300" />
+        <PortfolioChart v-if="backgroundReady" :portfolios="chartShelves" :height="300" />
+        <div v-else class="shelf-history-placeholder" aria-busy="true">Value History</div>
       </section>
 
       <!-- Master set suggestion — appears when a set crosses 80% owned -->
@@ -130,10 +133,13 @@
             v-if="msGalleryKey === g.key"
             :group="g"
             :marks="g.hunt"
+            :save-status="store.huntStatus[JSON.stringify([portfolio.id, g.key])]"
+            @retry-marks="store.saveMarks(portfolio.id, g.key)"
             @close="msGalleryKey = null"
             @toggle-mark="(cardId) => toggleFound(g.key, cardId)"
             @add-found="addFoundCards"
             @loaded="(n) => msGalleryLoaded(g, n)"
+            @settled="resumeAfterPaint"
           />
         </div>
       </div>
@@ -176,7 +182,7 @@
 
         <div v-else>
           <!-- Desktop Table View -->
-          <div class="table-wrap hide-mobile">
+          <div v-if="!isMobile" class="table-wrap">
           <table class="table">
             <thead>
               <tr>
@@ -199,10 +205,10 @@
                 <th></th>
               </tr>
             </thead>
-            <tbody>
+            <WindowRows tag="tbody" :items="filteredItems" :estimate="72" v-slot="{ rows, start }">
               <tr
-                v-for="item in filteredItems"
-                :key="item.id"
+                v-for="(item, index) in rows"
+                :key="item.id" :data-window-index="start + index"
                 class="item-row"
                 :class="{ selected: selectedIds.has(item.id) }"
                 @click="selectItem(item)"
@@ -214,7 +220,7 @@
                 </td>
                 <td>
                   <div class="item-name-cell">
-                    <img v-if="item.cardData?.images?.small || item.imageUrl" :src="item.cardData?.images?.small || item.imageUrl" class="item-thumb" loading="lazy" />
+                    <img v-if="item.cardData?.images?.small || item.imageUrl" :src="item.cardData?.images?.small || item.imageUrl" class="item-thumb" loading="lazy" decoding="async" />
                     <div class="item-sealed-icon" v-else><RbIcon name="box" :size="22" /></div>
                     <div>
                       <div class="item-name">{{ getItemName(item) }}</div>
@@ -242,23 +248,23 @@
                   </div>
                 </td>
               </tr>
-            </tbody>
+            </WindowRows>
           </table>
           </div>
 
           <!-- Mobile High-Density List View -->
-          <div class="mobile-item-list show-mobile">
+          <WindowRows v-else class="mobile-item-list" :items="filteredItems" :estimate="96" v-slot="{ rows, start }">
             <div
-              v-for="item in filteredItems"
-              :key="item.id"
-              class="mobile-item-card"
+              v-for="(item, index) in rows"
+              :key="item.id" :data-window-index="start + index"
+              class="mobile-item-card" tabindex="0" @keydown.enter.self="selectItem(item)"
               :class="{ selected: selectedIds.has(item.id) }"
               @click="selectItem(item)"
             >
               <div class="mobile-item-checkbox" @click.stop="toggleItemSelection(item.id)">
                 <div class="custom-checkbox" :class="{ checked: selectedIds.has(item.id) }"></div>
               </div>
-              <img v-if="item.cardData?.images?.small || item.imageUrl" :src="item.cardData?.images?.small || item.imageUrl" class="mobile-item-thumb" />
+              <img v-if="item.cardData?.images?.small || item.imageUrl" :src="item.cardData?.images?.small || item.imageUrl" class="mobile-item-thumb" loading="lazy" decoding="async" />
               <div class="mobile-item-info">
                 <div class="mobile-item-name">{{ getItemName(item) }}</div>
                 <div class="mobile-item-sub">{{ getItemSub(item) }}</div>
@@ -274,7 +280,7 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
               </div>
             </div>
-          </div>
+          </WindowRows>
         </div>
       </div>
     </PullToRefresh>
@@ -595,6 +601,7 @@
 </template>
 
 <script setup>
+import WindowRows from '../components/WindowRows.vue'
 import RbIcon from '../components/icons/RbIcon.vue'
 import { ref, computed, watch, nextTick, onBeforeUnmount, reactive } from 'vue'
 import { tokenMatch } from '../utils/search.js'
@@ -810,13 +817,29 @@ const collapsedMsKeys = computed(() => new Set(Object.keys(portfolio.value?.mast
 
 // ── Hunt-mode gallery ──────────────────────────────────────────────────
 const msGalleryKey = ref(typeof route.query.hunt === 'string' ? route.query.hunt : null)
+// WebKit does not always anchor the document when history above the
+// checklist changes height. Only compensate for changes above the viewport.
+const historyPanel = ref(null)
+watch(historyPanel, (panel, _, cleanup) => {
+  if (!panel) return
+  let previous = panel.offsetHeight
+  const observer = new ResizeObserver(() => {
+    const current = panel.offsetHeight
+    if (panel.getBoundingClientRect().top + previous <= 90 && current !== previous) {
+      window.scrollBy(0, current - previous)
+    }
+    previous = current
+  })
+  observer.observe(panel)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
 const huntPanel = ref(null)
 watch(huntPanel, panel => {
   // Open the chosen checklist, not just the top of a long shelf.
   if (!panel || msGalleryKey.value !== route.query.hunt) return
   // Let the router restore the page position first, then focus this stack.
   requestAnimationFrame(() => {
-    if (!panel.isConnected || huntPanel.value !== panel) return
+    if (!panel.isConnected || huntPanel.value !== panel || route.meta.restoring) return
     panel.scrollIntoView({ block: 'start' })
     panel.focus({ preventScroll: true })
   })
@@ -844,7 +867,6 @@ async function flushHunt() {
 }
 function toggleFound(key, cardId) {
   store.toggleHuntMark(portfolio.value.id, key, cardId)
-  flushHunt()
 }
 
 function addFoundCards(cards) {
@@ -854,11 +876,8 @@ function addFoundCards(cards) {
   // stamped with tomorrow, and the "found today" tally counts local days
   const d = new Date()
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  for (const card of cards) {
-    store.addItem(portfolio.value.id, masterShelfItem(card, today))
-  }
-  store.clearHuntMarks(portfolio.value.id, g.key, cards.map(c => c.id))
-  flushHunt()
+  const missing = missingFromList(g.items, cards)
+  return store.promoteMarks(portfolio.value.id, g.key, missing.map(card => masterShelfItem(card, today)))
 }
 
 const msSuggestion = computed(() => {
@@ -988,6 +1007,8 @@ import { buildShelfLink } from '../utils/shelfLink'
 
 // portfolio/stats resolve from instance-captured id (see setup block above)
 const portfolio = computed(() => store.portfolios.find(p => p.id === instanceShelfId))
+// Keep the chart input stable when marks or selection change.
+const chartShelves = computed(() => [portfolio.value])
 
 const activeFilter = ref('all')
 const itemSearch = ref('')
@@ -1013,6 +1034,12 @@ const confirmDelete = ref(false)
 const confirmBulkDelete = ref(false)
 const editCurrentValue = ref(null)
 const refreshing = ref(false)
+const pullRefreshing = ref(false)
+async function pullRefresh() {
+  if (refreshing.value) return
+  pullRefreshing.value = true
+  try { await refreshPrices() } finally { pullRefreshing.value = false }
+}
 const refreshStatus = ref('')
 const showActionsMenu = ref(false)
 const activeItemMenu = ref(null)
@@ -1087,11 +1114,10 @@ async function copyShelfLink() {
   }
 }
 
-const isMobile = ref(window.innerWidth <= 768)
-let _resizeTimer
+const mobileLayout = window.matchMedia('(max-width: 768px)')
+const isMobile = ref(mobileLayout.matches)
 function onWindowResize() {
-  clearTimeout(_resizeTimer)
-  _resizeTimer = setTimeout(() => { isMobile.value = window.innerWidth <= 768 }, 150)
+  isMobile.value = mobileLayout.matches
 }
 window.addEventListener('resize', onWindowResize)
 
@@ -1415,9 +1441,11 @@ async function mapPool(items, limit, fn) {
   if (!items.length) return
   let i = 0
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    let completed = 0
     while (i < items.length) {
       const idx = i++
       await fn(items[idx], idx)
+      if (++completed % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0))
     }
   })
   await Promise.all(workers)
@@ -1453,6 +1481,29 @@ async function refreshPrices() {
   const REFRESH_CONCURRENCY = 4
   const rawCardRefresh = createRawCardRefresh()
 
+  // Resolve in parallel but invalidate Vue's shelf totals only once per
+  // batch. A user edit or removal supersedes its outstanding quote.
+  const quotes = new Map()
+  let quoteTimer
+  function flushQuotes() {
+    clearTimeout(quoteTimer)
+    quoteTimer = null
+    if (!quotes.size) return
+    const current = store.portfolios.find(p => p.id === shelfId)
+    if (current) {
+      for (const [item, updates] of quotes) {
+        if (current.items[positions.get(item)] === item) store.updateItem(shelfId, item.id, updates, positions.get(item))
+        else if (current.items.includes(item)) store.updateItem(shelfId, item.id, updates)
+      }
+    }
+    quotes.clear()
+  }
+  const positions = new Map(itemsSnapshot.map((item, index) => [item, index]))
+  function queueQuote(item, updates) {
+    quotes.set(item, updates)
+    if (!quoteTimer) quoteTimer = setTimeout(flushQuotes, 120)
+  }
+
   try {
     await Promise.allSettled([
       // Raw EN cards — Rarebox Data and dated exact guides
@@ -1464,14 +1515,14 @@ async function refreshPrices() {
           // fetched card has them, so faceless items heal on refresh
           const updates = refreshUpdates(item, card, price)
           if (updates) {
-            store.updateItem(shelfId, item.id, updates)
+            queueQuote(item, updates)
             updated++
           }
         } catch {}
       }),
       // JP cards — tcgdex (one request per card, stagger)
       mapPool(cardItems.filter(i => store.isJPCard(i)), 2, async (item, idx) => {
-        await new Promise(r => setTimeout(r, idx * 500))
+        if (idx) await new Promise(r => setTimeout(r, 1000))
         try {
           // The discriminator also recognizes nested language on legacy lots.
           const card = await getCard(item.cardId, 'ja')
@@ -1480,7 +1531,7 @@ async function refreshPrices() {
           const updates = refreshUpdates(item, card, price)
           if (updates && price != null) updates.lastPriceUpdate = new Date(Date.parse(card._priceStamp)).toISOString()
           if (updates) {
-            store.updateItem(shelfId, item.id, updates)
+            queueQuote(item, updates)
             updated++
           }
         } catch {}
@@ -1493,7 +1544,7 @@ async function refreshPrices() {
           if (!updates || (item.currentValue === updates.currentValue && item.lastPriceUpdate === updates.lastPriceUpdate
             && item.sealedPriceMode === updates.sealedPriceMode)) return
           if (!item.tcgplayerId && updates.tcgplayerId) linkedSealedGuides++
-          store.updateItem(shelfId, item.id, updates)
+          queueQuote(item, updates)
           updated++
         } catch {}
       }),
@@ -1508,7 +1559,7 @@ async function refreshPrices() {
           }
           const result = await refreshSlabGuide(item)
           if (!result || portfolio.value?.items.find(i => i.id === item.id) !== item) return
-          store.updateItem(shelfId, item.id, guidePriceUpdate(result))
+          queueQuote(item, guidePriceUpdate(result))
           slabRefreshFailures.delete(item.id)
           updated++
         } catch {
@@ -1519,12 +1570,13 @@ async function refreshPrices() {
       mapPool(otherTcgRawItems, REFRESH_CONCURRENCY, async item => {
         const updates = await rawCardRefresh(item)
         if (updates) {
-          store.updateItem(shelfId, item.id, updates)
+          queueQuote(item, updates)
           updated++
         }
       }),
     ])
 
+    flushQuotes()
     if (updated > 0) {
       syncSelected()
       store.recordSnapshot(shelfId)
@@ -1570,6 +1622,7 @@ async function refreshPrices() {
  */
 function startShelfSetup(id) {
   if (disposed || !id || lastSetupShelfId.value === id) return
+  if (!backgroundReady.value) return
   // Only ever set up this instance's captured shelf
   if (id !== instanceShelfId) return
   // Require a real local shelf after store init — not-found must not hit APIs
@@ -1596,6 +1649,34 @@ function flushPendingShelfSetup() {
   startShelfSetup(target)
 }
 
+// Only direct checklist entries compete with an opening gallery. Allow one
+// paint after its success/error state, with a deadline for a stalled provider.
+const backgroundReady = ref(!msGalleryKey.value)
+let paintFrame
+let setupDeadline
+function resumeBackground() {
+  clearTimeout(setupDeadline)
+  cancelAnimationFrame(paintFrame)
+  backgroundReady.value = true
+}
+function resumeAfterPaint() {
+  if (disposed || backgroundReady.value) return
+  paintFrame = requestAnimationFrame(() => {
+    paintFrame = requestAnimationFrame(resumeBackground)
+  })
+}
+watch(() => store.initialized && portfolio.value && !backgroundReady.value
+  ? msGalleryGroup.value?.key || null
+  : undefined, (key, _, onCleanup) => {
+  if (key === undefined) return
+  if (!key) return resumeBackground() // Closed gallery or invalid link.
+  setupDeadline = setTimeout(resumeBackground, 2500)
+  onCleanup(() => {
+    clearTimeout(setupDeadline)
+    cancelAnimationFrame(paintFrame)
+  })
+}, { immediate: true })
+
 // After store init only: run setup + price refresh once for this instance's captured id
 // when a matching portfolio exists. Empty id and missing non-empty id never trigger
 // loadMsSetMeta/refreshPrices. Cold direct-open waits for init (no false not-found).
@@ -1603,7 +1684,7 @@ function flushPendingShelfSetup() {
 // only a same-instance deferral if refresh is already in-flight when setup would run.
 watch(
   () => ({
-    ready: store.initialized,
+    ready: store.initialized && backgroundReady.value,
     id: instanceShelfId || null,
     hasShelf: !!(instanceShelfId && store.portfolios.some(p => p.id === instanceShelfId)),
   }),
@@ -1623,10 +1704,6 @@ watch(
 onBeforeUnmount(() => {
   disposed = true
   window.removeEventListener('resize', onWindowResize)
-  if (_resizeTimer) {
-    clearTimeout(_resizeTimer)
-    _resizeTimer = null
-  }
   if (linkCopiedTimer) {
     clearTimeout(linkCopiedTimer)
     linkCopiedTimer = null
@@ -1645,7 +1722,7 @@ function deletePortfolio() { store.deletePortfolio(portfolio.value.id); router.p
 </script>
 
 <style scoped>
-.portfolio-view { max-width: 1200px; margin: 0 auto; padding-bottom: 80px; }
+.portfolio-view { overflow-anchor: none; max-width: 1200px; margin: 0 auto; padding-bottom: 80px; }
 
 .shelf-gate { min-height: 40vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
 .shelf-gate-state { width: 100%; max-width: 360px; }
@@ -1726,6 +1803,7 @@ function deletePortfolio() { store.deletePortfolio(portfolio.value.id); router.p
 .portfolio-dot-lg { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; margin-top: 6px; }
 .portfolio-name { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; cursor: pointer; }
 .portfolio-header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.refresh-slot { min-height: 32px; }
 .refresh-status-banner { font-size: 12px; font-weight: 700; background: var(--bg-card); padding: 4px 12px; border-radius: 20px; width: fit-content; border: 1.5px solid var(--ink); box-shadow: var(--shadow-pressed); }
 
 .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px; }
@@ -1751,8 +1829,7 @@ function deletePortfolio() { store.deletePortfolio(portfolio.value.id); router.p
 
 /* Mobile Card View */
 .mobile-item-list { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; }
-/* Desktop default: mobile-only blocks hidden (was missing — both layouts rendered) */
-.show-mobile { display: none !important; }
+.shelf-history-placeholder { min-height: 300px; }
 .mobile-item-card { display: flex; align-items: center; padding: 10px 12px; background: var(--bg-card); border: var(--bw) solid var(--ink); border-radius: var(--radius); box-shadow: var(--shadow-pressed); gap: 10px; cursor: pointer; }
 .mobile-item-card.selected { background: var(--accent-dim); }
 .mobile-item-thumb { width: 50px; height: 70px; object-fit: contain; border-radius: 4px; flex-shrink: 0; }
@@ -1860,9 +1937,6 @@ function deletePortfolio() { store.deletePortfolio(portfolio.value.id); router.p
   .no-padding-mobile { border-radius: 0; border-left: none; border-right: none; box-shadow: none; padding: 0; }
   .px-mobile { padding-left: 16px; padding-right: 16px; }
   .mobile-full-width { width: 100%; }
-  .hide-mobile { display: none !important; }
-  .show-mobile { display: block !important; }
-  .mobile-item-list.show-mobile { display: flex !important; }
   /* 6.5: card detail is a grab-handle bottom sheet, not a full takeover —
      the shelf stays visible above it and the handle says "swipe me away" */
   .item-detail-panel {

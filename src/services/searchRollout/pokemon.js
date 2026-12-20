@@ -1,7 +1,7 @@
 // A projection of the app's published Pokémon catalogs, not a second card
 // registry. Engine records contain identity/search terms only. The result
 // sidecar keeps the native app IDs and reuses the existing quote readers.
-import { enPriceKey, normEnNumber } from '../tcg/enPrices.js'
+import { enPriceKey, normEnNumber } from '../tcg/enPriceKey.js'
 import { reviewedJpPromoAt } from '../tcg/jpReviewedPromos.js'
 
 const DATA = 'https://raw.githubusercontent.com/novaoc/rarebox-data/main/catalog'
@@ -207,7 +207,8 @@ export async function loadPokemonSearchCatalog({
 /** Hydrate only displayed or selected search hits through the app quote
  * owners. Unverified/ambiguous listing stays browse-only, never graded or
  * saved as an unrelated printing. `readers` injection is for tests. */
-export async function hydratePokemonSearchHit(source, { printing, readers } = {}) {
+export async function hydratePokemonSearchHit(source, { printing, readers, signal } = {}) {
+  if (signal?.aborted) return null
   if (!source || source.identityBlocked || !source.appId) return null
   const variant = printing ? EXACT_FINISH[printing] || null : null
   if (printing && !variant) return null
@@ -218,7 +219,7 @@ export async function hydratePokemonSearchHit(source, { printing, readers } = {}
   })[source.source]
   if (!read) return null
   const raw = await Promise.resolve().then(() => read(source.appId)).catch(() => null)
-  if (!raw || raw.id !== source.appId || keyFor(source._lang, raw.set?.id) !== keyFor(source._lang, source.setId)
+  if (signal?.aborted || !raw || raw.id !== source.appId || keyFor(source._lang, raw.set?.id) !== keyFor(source._lang, source.setId)
   || titleKey(raw.name) !== titleKey(source.name) || text(raw.number) !== text(source.number)
   || (source.source === 'jp' && (raw._lang !== 'ja' || positiveSku(raw.tcgplayerId) !== source.tcgplayerId))
   || (source._lang === 'en' && raw._lang === 'ja')) return null

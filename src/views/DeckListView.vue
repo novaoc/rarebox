@@ -60,24 +60,24 @@
         <div class="deck-card-stats">
           <div class="deck-stat">
             <span class="deck-stat-label">Needed</span>
-            <span class="deck-stat-val" :class="deckStats(deck.id)?.neededCards > 0 ? 'text-accent' : 'text-success'">
-              {{ deckStats(deck.id)?.neededCards || 0 }}
+            <span class="deck-stat-val" :class="statsByDeck.get(deck.id)?.neededCards > 0 ? 'text-accent' : 'text-success'">
+              {{ statsByDeck.get(deck.id)?.neededCards || 0 }}
             </span>
           </div>
           <div class="deck-stat">
             <span class="deck-stat-label">Owned</span>
-            <span class="deck-stat-val text-success">{{ deckStats(deck.id)?.ownedCards || 0 }}</span>
+            <span class="deck-stat-val text-success">{{ statsByDeck.get(deck.id)?.ownedCards || 0 }}</span>
           </div>
           <div class="deck-stat">
-            <span class="deck-stat-label">{{ deckStats(deck.id)?.unpricedNeededCards ? 'Priced only' : 'Est. to finish' }}</span>
-            <span class="deck-stat-val">{{ finishEstimate(deckStats(deck.id)) }}</span>
+            <span class="deck-stat-label">{{ statsByDeck.get(deck.id)?.unpricedNeededCards ? 'Priced only' : 'Est. to finish' }}</span>
+            <span class="deck-stat-val">{{ finishEstimate(statsByDeck.get(deck.id)) }}</span>
           </div>
         </div>
         <div class="deck-card-progress">
           <div class="progress-bar-bg">
-            <div class="progress-bar-fill" :style="{ width: (deckStats(deck.id)?.completionPct || 0) + '%' }" :class="deckStats(deck.id)?.isComplete ? 'complete' : ''"></div>
+            <div class="progress-bar-fill" :style="{ width: (statsByDeck.get(deck.id)?.completionPct || 0) + '%' }" :class="statsByDeck.get(deck.id)?.isComplete ? 'complete' : ''"></div>
           </div>
-          <span class="progress-label">{{ deckStats(deck.id)?.completionPct || 0 }}%</span>
+          <span class="progress-label">{{ statsByDeck.get(deck.id)?.completionPct || 0 }}%</span>
         </div>
         <div class="deck-card-preview" v-if="deck.cards.length > 0">
           <img
@@ -171,9 +171,9 @@ const newDeckName = ref('')
 const newDeckGame = ref('pokemon')
 const nameInput = ref(null)
 
-function deckStats(deckId) {
-  return deckStore.getDeckStats(deckId)
-}
+const statsByDeck = computed(() => new Map(
+  filteredDecks.value.map(deck => [deck.id, deckStore.getDeckStats(deck.id)])
+))
 
 function finishEstimate(stats) {
   if (!stats || !stats.totalCards || (stats.neededCards && !stats.pricedNeededCards)) return '—'

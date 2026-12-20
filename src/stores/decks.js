@@ -145,12 +145,9 @@ export const useDeckStore = defineStore('decks', () => {
 
   // ── Stats ─────────────────────────────────────────────────────────────
 
-  function getDeckStats(deckId) {
-    const deck = decks.value.find(d => d.id === deckId)
-    if (!deck) return null
-
+  const ownership = computed(() => {
     const portfolioStore = usePortfolioStore()
-    const ownedMap = {}
+    const ownedMap = Object.create(null)
     for (const p of portfolioStore.portfolios) {
       for (const item of p.items) {
         if (item.type === 'card' && item.cardId) {
@@ -159,6 +156,14 @@ export const useDeckStore = defineStore('decks', () => {
       }
     }
 
+    return ownedMap
+  })
+
+  function getDeckStats(deckId) {
+    const deck = decks.value.find(d => d.id === deckId)
+    if (!deck) return null
+
+    const ownedMap = ownership.value
     let totalCostCents = 0
     let pricedNeededCards = 0
     let unmatchedCards = 0
@@ -212,11 +217,14 @@ export const useDeckStore = defineStore('decks', () => {
     const result = await multiSearch(name, { page: 1, pageSize: 50, providers: [game] })
     if (!result?.cards?.length) return null
 
-    const q = (setCode || '').toLowerCase()
+    const q = String(setCode ?? '').trim().toLowerCase()
+    const hasNumber = Boolean(collectorNumberKey(number))
+    if (hasNumber && !q) return null
 
     const matches = result.cards.filter(c => {
       if (game === 'pokemon') {
-        if (c.id && c.id.startsWith(q.replace(/[^a-z0-9]/g, ''))) return true
+        const setId = c.set?.id || c.setId || c.id?.split('-')[0]
+        if (String(setId || '').toLowerCase() === q) return true
       }
       if (game === 'mtg') {
         if (c._raw?.set?.toLowerCase() === q) return true
@@ -238,12 +246,12 @@ export const useDeckStore = defineStore('decks', () => {
       return false
     })
 
-    const hasNumber = number != null && String(number).trim() !== ''
     const scoped = matches.length > 0 || hasNumber ? matches : result.cards
     const candidates = hasNumber
       ? scoped.filter(card => metaCardNameKey(card.name) === metaCardNameKey(name)
         && collectorNumberKey(card.number) === collectorNumberKey(number))
       : scoped
+    if (hasNumber && candidates.length !== 1) return null
     candidates.sort((a, b) => (a.price ?? 999) - (b.price ?? 999))
 
     return candidates[0] || null
@@ -343,6 +351,7 @@ export const useDeckStore = defineStore('decks', () => {
     addCardRaw,
     updateCardQuantity,
     removeCardFromDeck,
+    ownership,
     getDeckStats,
     importMetaDeck,
     refreshDeckPrices,

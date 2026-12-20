@@ -82,6 +82,10 @@ assert.equal(selected.cardId, 'sv3-125', 'Source collector number selects the ex
 assert.equal(selected.price, 20, 'The exact printing keeps its own quote')
 assert.equal(selected.setName, 'Obsidian Flames', 'Provider set objects become display names')
 
+globalThis.__deckSearchCards = [{ ...exact, id: 'sv3pt5-125', set: { id: 'sv3pt5' }, price: 0.25 }]
+const wrongSet = await importOne({ name: 'Charizard ex', setCode: 'sv3', number: '125', quantity: 1 })
+assert.equal(wrongSet.identityStatus, 'source-only', 'A set prefix cannot identify a different expansion')
+
 globalThis.__deckSearchCards = [alternate]
 const unmatched = await importOne({ name: 'Charizard ex', setCode: 'sv3', number: '125', quantity: 1 })
 assert.equal(unmatched.cardId, 'sv3-125', 'An unmatched source keeps its source identity')
@@ -120,6 +124,8 @@ globalThis.fetch = async url => {
   return { ok: true, json: async () => structuredClone(payload) }
 }
 
+assert.equal(await searchRiftboundBySet('Fire', 'OGN', '002'), null, 'A partial title cannot confirm a printing')
+assert.equal(await searchLorcanaBySet('Elsa', '1', '41'), null, 'An incomplete title cannot confirm a version')
 const riftbound = await searchRiftboundBySet('Fire Sprite', 'OGN', '002')
 assert.equal(riftbound?.id, 'r-2', 'Riftbound set lookup honors the source number')
 const lorcana = await searchLorcanaBySet('Elsa — Snow Queen', '1', '41')

@@ -18,6 +18,12 @@ assert.deepEqual(scopeCardQuery('Dark Paladin BLMM EN008 Starlight Yu-Gi-Oh!'), 
 assert.deepEqual(scopeCardQuery('Magic Cylinder YGO'), { game: 'yugioh', text: 'Magic Cylinder' })
 assert.equal(resolveNickname('bolt').game, 'mtg')
 assert.equal(resolveNickname('BEWD').game, 'yugioh')
+for (const query of ['Bubble Mew', 'BubbleMew', 'EN Bubble Mew', 'Bubble Mew PAF']) {
+  assert.equal(resolveNickname(query)?.printingId, 'sv4pt5-232')
+}
+for (const query of ['Bubble Mew JP', 'Bubble Mew 151', 'Bubble Mew ex']) {
+  assert.equal(resolveNickname(query), null)
+}
 assert.equal(splitPrintingCode(sets, 'OGN-303').number, '303')
 assert.equal(splitPrintingCode(sets, 'ltr-246').number, '246')
 assert.equal(splitPrintingCode(sets, 'ltr-0246★').number, '0246★')

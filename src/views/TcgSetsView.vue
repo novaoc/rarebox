@@ -51,8 +51,8 @@
         <div class="sets-count text-muted mb-3" style="font-size:13px">
           {{ filteredSets.length }} set{{ filteredSets.length !== 1 ? 's' : '' }}
         </div>
-        <div class="sets-grid">
-          <div v-for="set in filteredSets" :key="set.id" class="set-card" role="button" tabindex="0"
+        <WindowRows class="sets-grid" :items="filteredSets" :estimate="115" v-slot="{ rows, start }">
+          <div v-for="(set, index) in rows" :key="set.id" :data-window-index="start + index" class="set-card" role="button" tabindex="0"
             @keydown.enter.prevent="openSet(set)" @keydown.space.prevent="openSet(set)" @click="openSet(set)">
             <div class="set-logo-wrap">
               <img v-if="set.logo" :src="set.logo" :alt="set.name" class="set-logo" loading="lazy" draggable="false"
@@ -69,7 +69,7 @@
             </div>
             <span class="set-go" aria-hidden="true">→</span>
           </div>
-        </div>
+        </WindowRows>
       </div>
     </div>
 
@@ -104,11 +104,11 @@
       </div>
 
       <div v-else>
-        <div class="cards-grid">
-          <div v-for="(card, index) in filteredCards" :key="card.id" class="card-result" :class="{ revealed: revealedCard === card.id }" @click="tapCard(card)">
+        <WindowRows class="cards-grid" :items="filteredCards" :estimate="290" v-slot="{ rows, start }">
+          <div v-for="(card, index) in rows" :key="card.id" :data-window-index="start + index" class="card-result" :class="{ revealed: revealedCard === card.id }" @click="tapCard(card)">
             <div class="card-img-wrap">
               <SetCardArtwork :name="card.name" :number="card.number"
-                :primary="card.image" :eager="index < 9" :retry-signal="artworkRetry" />
+                :primary="card.image" :eager="start + index < 9" :retry-signal="artworkRetry" />
               <div class="card-overlay">
                 <button class="btn btn-primary btn-sm" @click.stop="addCard(card)">+ Add</button>
                 <button class="btn btn-secondary btn-sm" @click.stop="detailCard = card">Details</button>
@@ -124,7 +124,7 @@
               </div>
             </div>
           </div>
-        </div>
+        </WindowRows>
       </div>
     </div>
 
@@ -231,6 +231,7 @@
 </template>
 
 <script setup>
+import WindowRows from '../components/WindowRows.vue'
 import SetCardArtwork from '../components/SetCardArtwork.vue'
 import { useSetArtworkRetry } from '../utils/setArtworkRetry.js'
 

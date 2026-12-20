@@ -167,14 +167,12 @@ import RbIcon from '../components/icons/RbIcon.vue'
 import { ref, computed, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { hasDeckPrice, useDeckStore } from '../stores/decks'
-import { usePortfolioStore } from '../stores/portfolio'
 import { smartSearch } from '../utils/searchIntel'
 import { getMarketPrice } from '../services/pokemonApi'
 
 const route = useRoute()
 const router = useRouter()
 const deckStore = useDeckStore()
-const portfolioStore = usePortfolioStore()
 
 const GAME_LABELS = {
   pokemon: 'Pokémon', mtg: 'MTG', lorcana: 'Lorcana',
@@ -293,20 +291,8 @@ const sortedCards = computed(() => {
   })
 })
 
-const ownedMap = computed(() => {
-  const map = {}
-  for (const p of portfolioStore.portfolios) {
-    for (const item of p.items) {
-      if (item.type === 'card' && item.cardId) {
-        map[item.cardId] = (map[item.cardId] || 0) + (item.quantity || 1)
-      }
-    }
-  }
-  return map
-})
-
 function getOwnedQty(cardId) {
-  return ownedMap.value[cardId] || 0
+  return deckStore.ownership[cardId] || 0
 }
 
 function ownedTitle(card) {

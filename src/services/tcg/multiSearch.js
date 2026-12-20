@@ -18,24 +18,35 @@ const TIMEOUT = 8000
 export const collectorNumberKey = value => String(value ?? '').trim().toLowerCase()
   .replace(/^([^0-9]*)0+(?=[0-9])/, '$1')
 
+function printingSet(sets, field, setCode, number) {
+  const code = String(setCode ?? '').trim().toLowerCase()
+  if (!code) return null
+  const exact = sets.find(set => String(set[field]).toLowerCase() === code)
+    || sets.find(set => set.name?.toLowerCase() === code)
+  if (exact || collectorNumberKey(number)) return exact
+  return sets.find(set => set.name?.toLowerCase().startsWith(code))
+    || sets.find(set => set.name?.toLowerCase().includes(code))
+}
+
 function findNamedPrinting(cards, name, number, getName = card => card.name, getNumber = card => card.number) {
   const query = String(name || '').toLowerCase()
   const exact = cards.filter(card => String(getName(card) || '').toLowerCase() === query)
+  if (collectorNumberKey(number)) {
+    const matches = exact.filter(card => collectorNumberKey(getNumber(card)) === collectorNumberKey(number))
+    return query && matches.length === 1 ? matches[0] : null
+  }
   const candidates = exact.length
     ? exact
     : cards.filter(card => String(getName(card) || '').toLowerCase().includes(query))
-  if (number != null && String(number).trim() !== '') {
-    return candidates.find(card => collectorNumberKey(getNumber(card)) === collectorNumberKey(number)) || null
-  }
   return candidates[0]
     || cards.find(card => String(getNumber(card) || '').toLowerCase() === query)
     || null
 }
 
-async function fetchJson(url) {
+async function fetchJson(url, signal) {
   const res = await fetch(url, {
     headers: { Accept: 'application/json' },
-    signal: AbortSignal.timeout(TIMEOUT),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT)]) : AbortSignal.timeout(TIMEOUT),
   })
   if (!res.ok) throw new Error(`http_${res.status}`)
   return res.json()
@@ -48,8 +59,8 @@ function num(v) {
 }
 
 // ── Pokémon ─────────────────────────────────────────────────────────────────
-async function searchPokemon(query, page, pageSize) {
-  const d = await searchCards(query, page, pageSize)
+async function searchPokemon(query, page, pageSize, signal) {
+  const d = await searchCards(query, page, pageSize, signal)
   const raw = d.data || []
   return {
     cards: raw.map(c => ({
@@ -87,10 +98,10 @@ export function extractPokemonPrice(card) {
 }
 
 // ── MTG: Scryfall ───────────────────────────────────────────────────────────
-async function searchMtg(query, page, pageSize) {
+async function searchMtg(query, page, pageSize, signal) {
   // Scryfall uses 1-indexed pages
   const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(query)}&page=${page}&pageSize=${pageSize}&unique=prints&order=released`
-  const d = await fetchJson(url)
+  const d = await fetchJson(url, signal)
   return {
     cards: (d.data || []).map(c => magicPrinting(c)),
     total: d.total_cards || 0,
@@ -98,9 +109,9 @@ async function searchMtg(query, page, pageSize) {
 }
 
 // ── Lorcana: Lorcast ────────────────────────────────────────────────────────
-async function searchLorcana(query) {
+async function searchLorcana(query, page, pageSize, signal) {
   const url = `https://api.lorcast.com/v0/cards/search?q=${encodeURIComponent(query)}`
-  const d = await fetchJson(url)
+  const d = await fetchJson(url, signal)
   const arr = d.results || []
   return {
     cards: arr.map(c => {
@@ -124,15 +135,15 @@ async function searchLorcana(query) {
 // ── One Piece: optcgapi ─────────────────────────────────────────────────────
 // The API returns all ~3300 cards at once; we search client-side.
 let _optCards = null
-async function getOptCards() {
+async function getOptCards(signal) {
   if (_optCards) return _optCards
-  const d = await fetchJson('https://optcgapi.com/api/allSetCards/')
+  const d = await fetchJson('https://optcgapi.com/api/allSetCards/', signal)
   _optCards = Array.isArray(d) ? d : (d?.data || d?.cards || [])
   return _optCards
 }
 
-async function searchOnePiece(query) {
-  const cards = await getOptCards()
+async function searchOnePiece(query, page, pageSize, signal) {
+  const cards = await getOptCards(signal)
   // Cap to avoid huge payloads — but generously: popular names ("Monkey.D.Luffy")
   // span 50+ printings, and smartSearch may post-filter to one set, so a tight
   // cap can drop the exact card the user asked for.
@@ -213,17 +224,18 @@ async function getRiftboundCards() {
   return _riftCardsPromise
 }
 
-async function searchRiftbound(query) {
+async function searchRiftbound(query, page, pageSize, signal) {
   const cards = await getRiftboundCards()
+  signal?.throwIfAborted()
   const matches = cards.filter(c => tokenMatch(query, c.name, c.number, c.set)).slice(0, 50)
-  await hydrateRiftboundPrices(matches)
+  await hydrateRiftboundPrices(matches, signal)
   return { cards: matches, total: matches.length }
 }
 
 // The raw riftcodex feed has no prices. The riftbound browse provider merges
 // variant-aware PriceCharting prices per set (cached) — reuse it so search,
 // trade analyzer and portfolio refresh show the same variant-correct prices.
-async function hydrateRiftboundPrices(matches) {
+async function hydrateRiftboundPrices(matches, signal) {
   const setIds = [...new Set(
     matches.filter(m => m.price == null).map(m => m._raw?.set?.set_id).filter(Boolean)
   )]
@@ -231,6 +243,7 @@ async function hydrateRiftboundPrices(matches) {
   const provider = getProvider('riftbound')
   await Promise.allSettled(setIds.map(async setId => {
     const priced = await provider.getSetCards(setId)
+    signal?.throwIfAborted()
     const byId = new Map(priced.map(c => [c.id, c]))
     for (const m of matches) {
       const hit = byId.get(m.id)
@@ -253,11 +266,7 @@ export async function searchRiftboundBySet(name, setCode, number) {
     // fallback data using "core" / "spiritforged" labels).
     // Guard against empty setCode — startsWith('') matches ALL sets,
     // which causes the wrong set to win and cards not to be found.
-    const matchSet = setCode
-      ? (sets.find(s => s.set_id?.toLowerCase() === setCode?.toLowerCase())
-        || sets.find(s => s.name?.toLowerCase().startsWith(setCode?.toLowerCase()))
-        || sets.find(s => s.name?.toLowerCase().includes(setCode?.toLowerCase())))
-      : null
+    const matchSet = printingSet(sets, 'set_id', setCode, number)
 
     if (matchSet) {
       const cards = []
@@ -288,6 +297,8 @@ export async function searchRiftboundBySet(name, setCode, number) {
       return findNamedPrinting(cards, name, number)
     }
 
+    // Do not replace a numbered source with the same number in a different set.
+    if (collectorNumberKey(number)) return null
     // No matching set found — fall back to full card load
     const allCards = await getRiftboundCards()
     return findNamedPrinting(allCards, name, number)
@@ -301,11 +312,7 @@ export async function searchLorcanaBySet(name, setCode, number) {
     const setsRes = await fetchJson('https://api.lorcast.com/v0/sets')
     const sets = setsRes.results || setsRes || []
 
-    const matchSet = setCode
-      ? (sets.find(s => s.code?.toLowerCase() === setCode?.toLowerCase())
-        || sets.find(s => s.name?.toLowerCase().startsWith(setCode?.toLowerCase()))
-        || sets.find(s => s.name?.toLowerCase().includes(setCode?.toLowerCase())))
-      : null
+    const matchSet = printingSet(sets, 'code', setCode, number)
 
     if (matchSet) {
       const d = await fetchJson(`https://api.lorcast.com/v0/sets/${matchSet.code}/cards`)
@@ -386,9 +393,9 @@ async function searchSealed(query) {
 }
 
 // ── Yu-Gi-Oh: YGOPRODeck ────────────────────────────────────────────────────
-async function searchYugioh(query) {
+async function searchYugioh(query, page, pageSize, signal) {
   const term = query.trim().replace(/\b(blue|red)\s+eyes\b/gi, '$1-eyes')
-  const lookup = q => fetchJson('https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=' + encodeURIComponent(q))
+  const lookup = q => fetchJson('https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=' + encodeURIComponent(q), signal)
   const d = await lookup(term).catch(error => {
     const alt = term === query.trim() ? term.replace(/\s+/g, '-') : query.trim()
     if (alt === term || error.message !== 'http_400') throw error
@@ -527,12 +534,12 @@ export async function resolveCard(cardId, game) {
 // sliced again locally. Full-list providers (and cache hits) return every
 // match, so the local page slice is correct for them.
 const ALL_PROVIDERS = {
-  pokemon: (q, p, ps) => searchPokemon(q, p, ps).then(r => ({ ...r, serverPaged: true })),
-  mtg: (q, p, ps) => searchMtg(q, p, ps).then(r => ({ ...r, serverPaged: true })),
-  lorcana: (q) => searchLorcana(q),
-  'one-piece': (q) => searchOnePiece(q),
-  riftbound: (q) => searchRiftbound(q),
-  yugioh: (q) => searchYugioh(q),
+  pokemon: (q, p, ps, signal) => searchPokemon(q, p, ps, signal).then(r => ({ ...r, serverPaged: true })),
+  mtg: (q, p, ps, signal) => searchMtg(q, p, ps, signal).then(r => ({ ...r, serverPaged: true })),
+  lorcana: searchLorcana,
+  'one-piece': searchOnePiece,
+  riftbound: searchRiftbound,
+  yugioh: searchYugioh,
 }
 
 export function createMultiSearch({
@@ -541,7 +548,8 @@ export function createMultiSearch({
   searchCacheFn = searchCache,
   getOnline = () => (typeof navigator === 'undefined' ? true : navigator.onLine),
 } = {}) {
-  return async function runMultiSearch(query, { page = 1, pageSize = 20, category = 'cards', providers } = {}) {
+  return async function runMultiSearch(query, { page = 1, pageSize = 20, category = 'cards', providers, signal } = {}) {
+  signal?.throwIfAborted()
   if (category === 'sealed') {
     const result = await searchSealed(query).catch(() => ({ cards: [], total: 0 }))
     return result
@@ -571,10 +579,11 @@ export function createMultiSearch({
     // without this, on-device search returns "No cards found" whenever the
     // price pass hasn't finished before the connection dropped.
     if (!getOnline() && localHit?.cards.length) return localHit
-    return providerFns[k](query, page, pageSize).then(result => page === 1 && !result.cards?.length && localHit?.cards.length ? localHit : result).catch(() => (localHit?.cards.length ? localHit : { cards: [], total: 0 }))
+    return providerFns[k](query, page, pageSize, signal).then(result => page === 1 && !result.cards?.length && localHit?.cards.length ? localHit : result).catch(() => (localHit?.cards.length ? localHit : { cards: [], total: 0 }))
   })
 
   const results = await Promise.all(searches)
+  signal?.throwIfAborted()
   const totalCount = results.reduce((sum, r) => sum + (r.totalCount || r.total || 0), 0)
 
   const q = query.toLowerCase()
@@ -599,12 +608,14 @@ export function createMultiSearch({
   const ygo = paged.filter(c => c.game === 'yugioh')
   if (ygo.length) {
     const quotes = await quoteYgoMarkets(ygo)
+    signal?.throwIfAborted()
     const priced = new Map(ygo.map((card, i) => [card, quotes[i]]))
     paged = paged.map(c => priced.get(c) || c)
   }
   const op = paged.filter(c => c.game === 'one-piece')
   if (op.length) {
     const quotes = await quoteOpMarkets(op)
+    signal?.throwIfAborted()
     const priced = new Map(op.map((card, i) => [card, quotes[i]]))
     return { cards: paged.map(c => priced.get(c) || c), totalCount }
   }

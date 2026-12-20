@@ -19,6 +19,7 @@ const Y = (q, label) => ({ q, label, game: 'yugioh' })
 export const NICKNAMES = {
   // ── Pokémon ──
   'moonbreon': { ...N('umbreon vmax swsh7 215', 'Umbreon VMAX (Evolving Skies #215)'), printingId: 'swsh7-215' },
+  'bubble mew': { ...N('mew ex sv4pt5 232', 'Mew ex (Paldean Fates #232)'), game: 'pokemon', printingId: 'sv4pt5-232' },
   'zard': N('charizard', 'Charizard'),
   'base zard': N('charizard base1 4', 'Charizard (Base Set #4)'),
   'base set zard': N('charizard base1 4', 'Charizard (Base Set #4)'),
@@ -76,6 +77,9 @@ export function resolveNickname(raw) {
   // A conflicting set, language or extra name still must not resolve it.
   if (/^(?:(?:evolving skies|swsh7) moon\s*breon|moon\s*breon(?: (?:evolving skies|swsh7))?)$/.test(alias)) {
     return NICKNAMES.moonbreon
+  }
+  if (/^(?:(?:paldean fates|paf|sv4pt5) bubble\s*mew|bubble\s*mew(?: (?:paldean fates|paf|sv4pt5))?)$/.test(alias)) {
+    return NICKNAMES['bubble mew']
   }
   return Object.hasOwn(NICKNAMES, key) ? NICKNAMES[key] : null
 }

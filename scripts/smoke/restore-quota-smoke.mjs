@@ -45,6 +45,36 @@ try {
     args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-background-networking'],
   })
 
+  // Restore the same shelf/set identity. Otherwise stale per-checklist
+  // rows can go unnoticed until the original shelf is imported again.
+  const isolated = await browser.createBrowserContext()
+  try {
+    const page = await isolated.newPage()
+    await page.goto(base + 'settings', { waitUntil: 'domcontentloaded' })
+    await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('portfolio')?.initialized)
+    const result = await page.evaluate(async () => {
+      const { default: db, saveState, saveHuntMarks, saveBackupState, loadState } = await import('/src/db.js')
+      const shelf = hunt => ({ portfolios: [{ id: 's', items: [], masterSets: { set: { hunt } } }] })
+      const marks = async () => (await loadState()).portfolios[0].masterSets.set.hunt
+      await saveState(shelf({}))
+      await saveHuntMarks('s', 'set', { old: 1 })
+      const put = db.state.put
+      db.state.put = function (row) {
+        if (row.key === 'trade_state') throw new DOMException('Full', 'QuotaExceededError')
+        return put.call(this, row)
+      }
+      const failed = await saveBackupState(shelf({ restored: 2 }), {})
+      db.state.put = put
+      const afterAbort = await marks()
+      const saved = await saveBackupState(shelf({ restored: 2 }), {})
+      return { failed, afterAbort, saved, afterRestore: await marks() }
+    })
+    assert.deepEqual(result, { failed: false, afterAbort: { old: 1 }, saved: true, afterRestore: { restored: 2 } })
+    console.log('PASS backup replaces marks atomically and preserves prior marks on abort')
+  } finally {
+    await isolated.close()
+  }
+
   async function runCase(flow, failure) {
     const context = await browser.createBrowserContext()
     const page = await context.newPage()

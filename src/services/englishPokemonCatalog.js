@@ -1,6 +1,7 @@
 // Stable Rarebox IDs, with one bounded catalog load per set and a shared
 // compact search index. No queries to the retiring Pokémon TCG API here.
 import db from '../db.js'
+import { buildEnglishDirectory, fold } from './englishDirectory.js'
 import { dsPokemonSets, dsPokemonSetCards } from './datasetFallback.js'
 import { attachExactEnPrices, enrichPokemonCard, getEnPriceAsset, normEnNumber } from './tcg/enPrices.js'
 
@@ -9,6 +10,19 @@ const SET_LIMIT = 64
 const sets = new Map()
 let indexPromise = null
 let indexExpires = 0
+let byNumber = new Map()
+
+// A complete local name + collector number needs no extra wait for
+// unrelated set-list retries. This is a readiness hint only. Normal
+// parsing, filtering and exact quote checks still run for every game.
+export function hasIndexedEnglishPrinting(query) {
+  if (Date.now() >= indexExpires) return false
+  const hit = /^([^#0-9]+?)\s+(?:#(\d+)|(\d+)\/\d+)$/u.exec(query.trim())
+  if (!hit) return false
+  const name = fold(hit[1])
+  return byNumber.get(normEnNumber(hit[2] || hit[3]))?.some(row => row.key === name) || false
+}
+
 // Search set labels are presentation only; all price and history joins use
 // the exact id in the published name index, never a guessed set name.
 const setLabels = new Map([['swsh7', 'Evolving Skies'], ['me1', 'Mega Evolution']])
@@ -19,19 +33,36 @@ export async function indexedEnglishSets() {
   return [...counts].map(([id, total]) => ({ id, name: setLabels.get(id) || id, total }))
 }
 
-const fold = value => String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
-  .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+// Parsing and normalization of the full public name file happen once
+// per snapshot. Keep the compact directory local for synchronous warm
+// lookups, and release the one-shot worker after delivery.
+async function loadDirectory() {
+  if (typeof window === 'undefined' || !window.Worker) return buildEnglishDirectory()
+  let worker, timer
+  try {
+    return await new Promise((resolve, reject) => {
+      worker = new Worker(new URL('./englishDirectory.worker.js', import.meta.url), { type: 'module' })
+      worker.onmessage = event => resolve(event.data)
+      worker.onerror = worker.onmessageerror = reject
+      timer = setTimeout(reject, 9500)
+    })
+  } catch {
+    return buildEnglishDirectory()
+  } finally {
+    clearTimeout(timer)
+    worker?.terminate()
+  }
+}
 
 function englishIndex() {
   if (indexPromise && indexExpires > Date.now()) return indexPromise
   indexExpires = Date.now() + TTL
+  byNumber = new Map()
   indexPromise = (async () => {
-    const res = await fetch('/name-index.json', { signal: AbortSignal.timeout(8000) })
-    if (!res.ok) throw new Error('pokemon_index_unavailable')
-    const { cards } = await res.json()
-    const rows = (cards || []).filter(row => row[0] === 'pokemon')
-      .map(([, sid, number, name, id]) => ({ sid, number, name, id, key: fold(name) }))
-    if (!rows.length) throw new Error('pokemon_index_empty')
+    const directory = await loadDirectory()
+    if (!directory) throw new Error('pokemon_index_unavailable')
+    const { rows, buckets } = directory
+    byNumber = buckets
     return rows
   })()
   indexPromise.catch(() => { indexExpires = 0 })
@@ -109,15 +140,16 @@ function indexedCard(row) {
 }
 
 export async function searchEnglishCatalog(query, { page = 1, pageSize = 20,
-  setIds = null, number = null, exactName = false } = {}) {
+  setIds = null, number = null, exactName = false, signal } = {}) {
   const normalized = fold(query)
   if (!normalized && !setIds?.length && !number) return { data: [], totalCount: 0 }
   const words = normalized.split(' ').filter(Boolean)
   const allowed = setIds?.length ? new Set(setIds) : null
   const wanted = number ? normEnNumber(number) : null
   const index = await englishIndex()
-  const matches = index.filter(c => (!allowed || allowed.has(c.sid))
-    && (!wanted || normEnNumber(c.number) === wanted)
+  signal?.throwIfAborted()
+  const candidates = wanted ? byNumber.get(wanted) || [] : index
+  const matches = candidates.filter(c => (!allowed || allowed.has(c.sid))
     && (exactName ? c.key === normalized : words.every(w => c.key.includes(w))))
   // Keep catalog release order within equally relevant hits.
   if (normalized && !exactName) matches.sort((a, b) =>
@@ -133,6 +165,7 @@ export async function searchEnglishCatalog(query, { page = 1, pageSize = 20,
     // stop asking for more metadata when a provider is stalled.
     const deadline = Date.now() + 2000
     for (let i = 0; i < ids.length && Date.now() < deadline; i += 4) {
+      signal?.throwIfAborted()
       let timer
       const complete = await Promise.race([
         Promise.all(ids.slice(i, i + 4).map(async sid => {
@@ -145,6 +178,7 @@ export async function searchEnglishCatalog(query, { page = 1, pageSize = 20,
     }
     return rows
   })()])
+  signal?.throwIfAborted()
   const data = found.map(row => {
     const set = bySet.get(row.sid)
     const card = !set ? indexedCard(row)

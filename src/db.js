@@ -17,21 +17,42 @@ db.version(2).stores({
 export default db
 
 // ── Persistence layer ──────────────────────────────────────────────────
-// Single blob approach: entire app state stored as one JSON row.
+// Each checklist has a small overlay in the existing state table. A full
+// snapshot includes its marks, so retire overlays in the same transaction.
+// No schema upgrade or rewrite of historical collections is required.
+const huntRows = () => db.state.where('key').startsWith('hunt:')
+
+export async function saveHuntMarks(shelfId, setKey, marks) {
+  const key = 'hunt:' + JSON.stringify([shelfId, setKey])
+  await db.state.put({ key, shelfId, setKey, marks: { ...marks } })
+}
 
 export async function loadState() {
-  // Only a missing row or an intentional reset means "no collection".
-  // Reject read errors and malformed state: treating either as a fresh install
-  // could replace the actual shelves with a new empty collection.
-  const row = await db.state.get('app_state')
-  if (row === undefined || row.value === null) return null
-  if (!Array.isArray(row.value?.portfolios)) throw new Error('Invalid stored collection')
-  return row.value
+  return db.transaction('r', db.state, async () => {
+    const row = await db.state.get('app_state')
+    if (row === undefined || row.value === null) return null
+    if (!Array.isArray(row.value?.portfolios)) throw new Error('Invalid stored collection')
+    const shelves = new Map(row.value.portfolios.map(p => [p.id, p]))
+    for (const { shelfId, setKey, marks } of await huntRows().toArray()) {
+      const sets = shelves.get(shelfId)?.masterSets
+      if (sets && Object.hasOwn(sets, setKey) && sets[setKey]) sets[setKey].hunt = marks
+    }
+    return row.value
+  })
+}
+
+// Always replace the snapshot and its checklist overlays together.
+// Both callers run this inside the enclosing state transaction.
+async function replaceCollection(state) {
+  await db.state.put({ key: 'app_state', value: state })
+  await huntRows().delete()
 }
 
 export async function saveState(state) {
   try {
-    await db.state.put({ key: 'app_state', value: state })
+    await db.transaction('rw', db.state, async () => {
+      await replaceCollection(state)
+    })
     return true
   } catch (e) {
     console.error('IDB save failed:', e)
@@ -64,7 +85,7 @@ export async function saveTradeState(state) {
 export async function saveBackupState(collection, trade) {
   try {
     await db.transaction('rw', db.state, async () => {
-      await db.state.put({ key: 'app_state', value: collection })
+      await replaceCollection(collection)
       await db.state.put({ key: 'trade_state', value: trade })
     })
     return true
