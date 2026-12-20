@@ -309,4 +309,6 @@ npm run build
 
 ## License
 
-MIT for the Rarebox application code. See the [price archive](https://github.com/novaoc/rarebox-price-history) for the data's sources and terms.
+[MIT](LICENSE) for the Rarebox application code. Third-party card art, trademarks, and data are not relicensed by Rarebox. See the [price archive](https://github.com/novaoc/rarebox-price-history) for data sources and terms.
+
+See our [Code of Conduct](CODE_OF_CONDUCT.md) and [Security Policy](SECURITY.md).
