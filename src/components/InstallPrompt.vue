@@ -1,6 +1,7 @@
 <template>
   <transition name="slide-up">
-    <div v-if="show" class="install-prompt">
+    <!-- Keep the shelf's sticky Add and Retry controls reachable. -->
+    <div v-if="show && route.name !== 'Portfolio'" class="install-prompt">
       <div class="install-content">
         <div class="install-icon">⬡</div>
         <div class="install-text">
@@ -78,7 +79,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { useRoute } from 'vue-router'
 
 const STORAGE_KEY = 'rarebox_install_dismissed'
 
@@ -86,6 +88,10 @@ const show = ref(false)
 const platform = ref('unknown')
 const deferredPrompt = ref(null)
 const showIosGuide = ref(false)
+const route = useRoute()
+
+// A route change closes the guide without dismissing the install offer.
+watch(() => route.name, () => { showIosGuide.value = false })
 
 function detectPlatform() {
   const ua = navigator.userAgent.toLowerCase()

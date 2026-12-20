@@ -59,7 +59,7 @@ runEval('master set compact mode v1 source guards', () => {
 
   // ── Canonical visibleCards only — no synthetic range ─────────────────
   assert(
-    /v-for="card in visibleCards"/.test(gallery),
+    (gallery.match(/:items="visibleCards"/g) || []).length === 2,
     'both layouts must iterate visibleCards',
   )
   const compactBlock = gallery.includes('msg-grid-compact')
@@ -67,7 +67,7 @@ runEval('master set compact mode v1 source guards', () => {
     : ''
   assert(compactBlock.length > 0, 'compact grid class must exist')
   assert(
-    /v-for="card in visibleCards"/.test(compactBlock),
+    /:items="visibleCards"/.test(compactBlock) && /v-for="\(card, index\) in rows"/.test(compactBlock),
     'compact grid must v-for visibleCards (canonical fetched records)',
   )
   // Strip HTML/JS comments before scanning for forbidden synthetic-range code
@@ -133,8 +133,9 @@ runEval('master set compact mode v1 source guards', () => {
   assert(
     /@add-found="addFoundCards"/.test(portfolioView)
       && /function addFoundCards/.test(portfolioView)
-      && /clearHuntMarks/.test(portfolioView),
-    'parent add-found + clearHuntMarks path must remain',
+      && /store\.promoteMarks\(/.test(portfolioView)
+      && /delete target\.masterSets\[key\]\.hunt/.test(portfolioStore),
+    'parent must promote exact holdings and clear marks together',
   )
   assert(
     /function toggleHuntMark/.test(portfolioStore)
@@ -177,8 +178,8 @@ runEval('master set compact mode v1 source guards', () => {
   )
   // Owned → preview; missing → toggle-mark (shared tapCard)
   assert(
-    /function tapCard\(card\)/.test(gallery)
-      && /if \(isOwned\(card\)\)\s*\{\s*preview\.value = card/.test(gallery)
+    /function tapCard\(card, event\)/.test(gallery)
+      && /if \(isOwned\(card\)\)\s*\{\s*openPreview\(card, event\)/.test(gallery)
       && /emit\('toggle-mark',\s*card\.id\)/.test(gallery),
     'tapCard must keep owned→preview and missing→toggle-mark',
   )

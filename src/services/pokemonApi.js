@@ -81,8 +81,8 @@ function toDurableUrl(url, data) {
 
 // English Pokémon uses Rarebox's catalog and the dated static price asset only.
 // Errors remain errors; never fall back to the retired live JSON API.
-export async function searchCards(query, page = 1, pageSize = 20) {
-  return searchEnglishCatalog(query, { page, pageSize })
+export async function searchCards(query, page = 1, pageSize = 20, signal) {
+  return searchEnglishCatalog(query, { page, pageSize, signal })
 }
 
 export async function getCard(id, lang = null) {

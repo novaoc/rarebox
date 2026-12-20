@@ -2,7 +2,7 @@
 // fields only; its results never become portfolio rows or quotes directly.
 import { createCatalogSearchClient } from '../../lib/search-engine/client.js'
 import { unifiedSearchEnabled } from './rank.js'
-import { loadPokemonSearchCatalog, hydratePokemonSearchHit, splitPokemonFinishQuery } from './pokemon.js'
+import { hydratePokemonSearchHit, splitPokemonFinishQuery } from './pokemon.js'
 import { loadPrintedSet } from './printed.js'
 import { printedSets } from '../tcg/printedCatalog.js'
 import { scopeCardQuery } from '../tcg/printingSearch.js'
@@ -83,8 +83,11 @@ const precise = /[#\d]|moon\s*breon|\b(?:signature|showcase|overnumbered)\b/i
 // promo/deck IDs without numbers and punctuation on older printings.
 const pokemonLiteral = /(?:^|\s)(?:(?:ex|dp|bw|xy|sm|sv|swsh|cel|me)\d[a-z0-9]{0,10}-(?:[a-z0-9_]+|[!?])|sv-p-sv-p|sc-\d{1,4}|(?:mf|svk)-(?:dar|fir|gra|lig|psy|wat|met|fgt|fai))(?=\s|$)/i
 const cacheMs = 5 * 60_000
-let pokemonPromise, pokemonTime = 0, worker
-const blockedNative = new WeakMap()
+let pokemonTime = 0, worker
+const pokemon = createCatalogSearchClient({
+  workerFactory: () => new Worker(new URL('./pokemon.worker.js', import.meta.url), { type: 'module' }),
+  initTimeoutMs: 6500, searchTimeoutMs: 1400,
+})
 
 // A literal promo code scopes the printing even when a collector supplies
 // a name. The name is a strict secondary check, never a fuzzy fallback.
@@ -162,36 +165,12 @@ export function scopedCatalog(query, providers) {
   return null
 }
 
-function unresolvedPokemonIdentity(payload, literal) {
-  if (!literal) return null
-  let blocked = blockedNative.get(payload)
-  if (!blocked) {
-    blocked = new Map()
-    for (const source of payload.byId?.values() || []) {
-      if (!source.identityBlocked || !source.appId) continue
-      const key = source.appId.toLowerCase()
-      blocked.set(key, (blocked.get(key) || 0) + 1)
-    }
-    blockedNative.set(payload, blocked)
-  }
-  const count = blocked.get(literal)
-  if (!count) return null
+function unresolvedPokemonIdentity(count) {
   return {cards: [], sealed: [], total: 0, unified: true, understood: [
     count > 1
       ? 'More than one catalog printing uses that set and number. No exact printing or price was selected.'
       : 'That identifier does not identify a verified single-card printing.',
   ]}
-}
-
-function getPokemon() {
-  if (pokemonPromise && Date.now() - pokemonTime < cacheMs) return pokemonPromise
-  pokemonTime = Date.now()
-  const current = loadPokemonSearchCatalog()
-  pokemonPromise = current
-  current.then(result => {
-    if (pokemonPromise === current && !result.records?.length) pokemonPromise = null
-  }).catch(() => { if (pokemonPromise === current) pokemonPromise = null })
-  return current
 }
 
 // Abort waiting for source hydration without canceling a shared public
@@ -205,7 +184,7 @@ function bounded(promise, signal, ms) {
       resolve(value)
     }
     const cancel = () => finish(null)
-    const timer = setTimeout(cancel, ms)
+    const timer = ms ? setTimeout(cancel, ms) : null
     signal?.addEventListener('abort', cancel, {once: true})
     Promise.resolve(promise).then(finish, cancel)
   })
@@ -226,44 +205,60 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
     return { cards, sealed: [], total: cards.length, unified: true, understood: [] }
   }
   if (!unifiedSearchEnabled || typeof Worker !== 'function') return null
+  const deadline = AbortSignal.timeout(scope.game === 'pokemon' ? 2400 : scope.game === 'riftbound' ? 8900 : 5100)
+  signal = signal ? AbortSignal.any([signal, deadline]) : deadline
   const result = await bounded((async () => {
     const {game, code} = scope
-    const payload = game === 'pokemon' ? await getPokemon() : await loadPrintedSet(game, code)
-    const good = payload?.records
-    if (signal?.aborted || !good?.length) return null
-    if (game === 'pokemon') {
-      const ambiguous = unresolvedPokemonIdentity(payload, scope.strictPokemonId)
-      if (ambiguous) return ambiguous
-    }
-    const records = game === 'pokemon' ? good.filter(row => !row.identityBlocked) : good
-    if (game === 'lorcana') {
-      const literal = exactLorcanaLiteral(scope, query, records)
-      const native = literal && payload.payloads?.get(literal.id)
-      if (native) return {cards: [native], sealed: [], understood: [], total: 1, unified: true}
-    }
     const key = [game, code].filter(Boolean).join(':')
-    const api = (worker ||= createCatalogSearchClient({maxCatalogs: 4, initTimeoutMs: 3300, searchTimeoutMs: 1400}))
-    // Pokemon projections are stable within one snapshot window. Printed
-    // adapter caches each set result; avoid assuming a stale revision.
-    await api.initialize(records, {key, revision: game === 'pokemon' ? pokemonTime : undefined})
+    let api, payload
+    if (game === 'pokemon') {
+      api = pokemon
+      if (Date.now() - pokemonTime >= cacheMs) pokemonTime = Date.now()
+      // This worker loads its own snapshots. An unchanged revision reuses
+      // the ready engine even when a previous caller stopped waiting.
+      await api.initialize([], { key, revision: pokemonTime })
+    } else {
+      payload = await loadPrintedSet(game, code)
+      const records = payload?.records
+      if (signal?.aborted || !records?.length) return null
+      if (game === 'lorcana') {
+        const literal = exactLorcanaLiteral(scope, query, records)
+        const native = literal && payload.payloads?.get(literal.id)
+        if (native) return {cards: [native], sealed: [], understood: [], total: 1, unified: true}
+      }
+      api = worker ||= createCatalogSearchClient({maxCatalogs: 4, initTimeoutMs: 3300, searchTimeoutMs: 1400})
+      await api.initialize(records, { key })
+    }
+    if (signal?.aborted) return null
     const finish = game === 'pokemon' ? splitPokemonFinishQuery(query) : null
-    const out = await api.search(finish?.query ?? scope.workerQuery ?? query, {type: 'card', game, lang: finish?.lang ?? scope.lang, limit: pageSize}, {key, signal})
+    const out = await api.search(finish?.query ?? scope.workerQuery ?? query, {
+      type: 'card', game, lang: finish?.lang ?? scope.lang, limit: pageSize, literal: scope.strictPokemonId,
+    }, { key, signal })
+    if (out.blocked) return unresolvedPokemonIdentity(out.blocked)
     const intent = out.intent
     if (!intent || intent.issue || !out.results?.length || out.total > pageSize) return null
     // Preserve existing broad search coverage, source ranking and pagination.
     const exact = !!(intent.numbers?.length || intent.codes?.length || intent.fractions?.length || /\bmoon\s*breon\b/i.test(query))
     if (!exact) return null
-    const cards = (await Promise.all(out.results.map(async row => {
-      const source = (payload.byId ?? payload.payloads)?.get(row.id)
-      if (!source) return null
-      if (game === 'pokemon') return hydratePokemonSearchHit(source, {printing: finish?.printing ?? intent.printing})
+    async function hydrate(row, index) {
+      if (signal?.aborted) return null
+      const source = game === 'pokemon' ? out.sources[index] : (payload.byId ?? payload.payloads)?.get(row.id)
+      if (!source || (game === 'pokemon' && source.id !== row.id)) return null
+      if (game === 'pokemon') return hydratePokemonSearchHit(source, {printing: finish?.printing ?? intent.printing, signal})
       // Foil / normal must go to the existing provider if the data did not
       // certify that exact option. A variant name is not a market finish.
       if (['normal', 'foil', 'etched'].includes(intent.printing) && source.priceVariant !== intent.printing) return null
       return source
-    }))).filter(Boolean)
+    }
+    const cards = []
+    for (let i = 0; i < out.results.length; i += 4) {
+      if (signal?.aborted) return null
+      const group = await Promise.all(out.results.slice(i, i + 4).map((row, n) => hydrate(row, i + n)))
+      if (group.some(card => !card)) return null
+      cards.push(...group)
+    }
     if (!cards.length || cards.length !== out.results.length || signal?.aborted) return null
     return {cards, sealed: [], understood: [], total: cards.length, unified: true}
-  })(), signal, scope.game === 'pokemon' ? 2400 : scope.game === 'riftbound' ? 8900 : 5100)
+  })(), signal)
   return result
 }

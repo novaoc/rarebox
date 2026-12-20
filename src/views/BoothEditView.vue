@@ -124,22 +124,22 @@
       <p>Nothing listed yet. Pull items straight from your shelves, or search the card database for things you haven't tracked.</p>
     </div>
 
-    <div class="be-items">
-      <div v-for="(it, i) in booth.items" :key="i" class="be-item card-sm card">
+    <WindowRows class="be-items" :items="booth.items" :estimate="115" v-slot="{ rows, start }">
+      <div v-for="(it, index) in rows" :key="start + index" :data-window-index="start + index" class="be-item card-sm card">
         <div class="be-item-img" v-if="it.img"><img :src="it.img" :alt="it.name" loading="lazy" @error="$event.target.style.display='none'" /></div>
         <div class="be-item-main">
           <div class="be-item-name">{{ it.name }}</div>
           <div class="be-item-sub">{{ lotLabel(it) }}</div>
         </div>
         <div class="be-item-controls">
-          <label class="be-mini-label" :for="`be-qty-${i}`">Qty</label>
-          <input type="number" min="1" class="input be-qty" :id="`be-qty-${i}`" :aria-label="`Qty for ${it.name}, ${lotLabel(it)}`" :disabled="!!it.certNumber || (syncOn(booth) && !!it.srcShelfId)" v-model.number="it.qty" @change="it.qty = Math.max(1, Math.floor(+it.qty) || 1); onQtyChange(it)" />
-          <label class="be-mini-label" :for="`be-ask-${i}`">Asking $</label>
-          <input type="number" min="0" step="0.01" class="input be-price" :id="`be-ask-${i}`" :aria-label="`Asking $ for ${it.name}, ${lotLabel(it)}`" v-model.number="it.price" @change="saveListingAsk(it); persist()" />
-          <button class="btn btn-ghost btn-icon" :aria-label="`Remove listing for ${it.name}, ${lotLabel(it)}`" @click="removeItem(i)">✕</button>
+          <label class="be-mini-label" :for="`be-qty-${start + index}`">Qty</label>
+          <input type="number" min="1" class="input be-qty" :id="`be-qty-${start + index}`" :aria-label="`Qty for ${it.name}, ${lotLabel(it)}`" :disabled="!!it.certNumber || (syncOn(booth) && !!it.srcShelfId)" v-model.number="it.qty" @change="it.qty = Math.max(1, Math.floor(+it.qty) || 1); onQtyChange(it)" />
+          <label class="be-mini-label" :for="`be-ask-${start + index}`">Asking $</label>
+          <input type="number" min="0" step="0.01" class="input be-price" :id="`be-ask-${start + index}`" :aria-label="`Asking $ for ${it.name}, ${lotLabel(it)}`" v-model.number="it.price" @change="saveListingAsk(it); persist()" />
+          <button class="btn btn-ghost btn-icon" :aria-label="`Remove listing for ${it.name}, ${lotLabel(it)}`" @click="removeItem(start + index)">✕</button>
         </div>
       </div>
-    </div>
+    </WindowRows>
 
     <!-- Picker: items from your shelves -->
     <div v-if="pickerOpen" class="modal-overlay" @click.self="pickerOpen = false">
@@ -165,15 +165,15 @@
             <button v-if="picked.length" class="btn btn-ghost btn-sm" @click="picked = []">Clear ({{ picked.length }})</button>
             <span v-if="pickerCapped" class="be-pick-cap">QR cap: {{ MAX_BOOTH_ITEMS }} listings per booth</span>
           </div>
-          <div class="picker-list">
-            <label v-for="item in pickerItems" :key="item.id" class="picker-row">
+          <WindowRows class="picker-list" :items="pickerItems" :estimate="56" local v-slot="{ rows, start }">
+            <label v-for="(item, index) in rows" :key="item.id" :data-window-index="start + index" class="picker-row">
               <input type="checkbox" v-model="picked" :value="item.id" />
               <span class="picker-name">{{ itemName(item) }}</span>
               <span class="picker-sub">{{ lotLabel(item) }}</span>
               <span class="picker-price">{{ shelfListing(item).market == null ? 'No guide' : fmtMoney(shelfListing(item).market) }}</span>
             </label>
             <p v-if="!pickerItems.length" class="text-muted" style="font-size:13px; text-align:center; padding: 16px 0">No items match.</p>
-          </div>
+          </WindowRows>
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary" @click="pickerOpen = false">Cancel</button>
@@ -264,6 +264,7 @@
 </template>
 
 <script setup>
+import WindowRows from '../components/WindowRows.vue'
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePortfolioStore } from '../stores/portfolio'
@@ -748,6 +749,7 @@ function clearLoc() {
 
 .picker-list { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .picker-row {
+  flex-shrink: 0;
   display: flex; align-items: center; gap: 10px;
   padding: 9px 10px; border: 1.5px solid var(--border-subtle); border-radius: 10px;
   cursor: pointer; font-size: 13.5px;

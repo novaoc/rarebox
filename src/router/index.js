@@ -41,9 +41,40 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior: (to) => to.hash
-    ? { el: to.hash, top: 76, behavior: 'smooth' }
-    : { top: 0 }
+  scrollBehavior(to, from, saved) {
+    if (saved) {
+      // A routed shelf may still be waiting on IndexedDB or the gallery.
+      // Stop restoring immediately if the user starts navigating the page.
+      to.meta.restoring = true
+      return new Promise(resolve => {
+        const controller = new AbortController()
+        const observer = new ResizeObserver(check)
+        const content = new MutationObserver(check)
+        const timer = setTimeout(() => finish(saved), 4000)
+        function finish(position) {
+          observer.disconnect()
+          content.disconnect()
+          clearTimeout(timer)
+          controller.abort()
+          resolve(router.currentRoute.value === to ? position : false)
+        }
+        function check() {
+          if (router.currentRoute.value !== to) return finish(false)
+          if (document.querySelector('.main-content > .fade-leave-active')) return
+          const shelf = document.querySelector('.portfolio-view:not(.shelf-gate)')
+          if (to.name === 'Portfolio' && (!shelf || shelf.querySelector('.msg-loading, .shelf-history-placeholder'))) return
+          if (document.documentElement.scrollHeight >= saved.top + innerHeight) finish(saved)
+        }
+        for (const event of ['wheel', 'touchstart', 'keydown', 'pointerdown']) {
+          window.addEventListener(event, () => finish(false), { signal: controller.signal, passive: true })
+        }
+        observer.observe(document.body)
+        content.observe(document.body, { childList: true, subtree: true })
+        requestAnimationFrame(check)
+      })
+    }
+    return to.hash ? { el: to.hash, top: 76, behavior: 'smooth' } : { top: 0 }
+  }
 })
 
 // Catch navigation errors so transitions don't silently hang

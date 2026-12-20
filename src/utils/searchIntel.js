@@ -21,11 +21,12 @@
 import { multiSearch } from '../services/tcg/multiSearch'
 import { searchSealed } from '../services/sealedIndex'
 import { explicitlySealedSearch } from './sealedSearchQuery.js'
+import { titleKey, buildCardTitles } from '../services/cardTitles.js'
 import { searchJapanese, indexedJapaneseSets, loadJapaneseIndex } from '../services/jpSearch'
 import { printedKey, printedSets } from '../services/tcg/printedCatalog.js'
 import { searchEnExtras } from '../services/enExtras'
 import { getSets as getPokemonSets, getJapaneseSets, JP_EN_NAMES, getMarketPrice } from '../services/pokemonApi'
-import { searchEnglishCatalog, indexedEnglishSets } from '../services/englishPokemonCatalog.js'
+import { searchEnglishCatalog, indexedEnglishSets, hasIndexedEnglishPrinting } from '../services/englishPokemonCatalog.js'
 import { getProvider } from '../services/tcg/providers'
 import { findNamedOpPrintings, opIntent, searchOpPrintings } from '../services/tcg/onePieceSearch.js'
 import { findMagicPrinting, findYgoSetPrintings } from '../services/tcg/providers.js'
@@ -306,29 +307,41 @@ function blackLotusEdition(q, game) {
 // Use shipped card identities to distinguish names from coincidental set
 // codes. These lookups only protect input tokens; they do not select a
 // printing or supply a quote. Search still verifies identity and filters.
-const titleKey = value => String(value || '').normalize('NFKC').toLowerCase()
-  .replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+
+// Normalize the complete public catalogs off-thread. A one-shot worker
+// leaves a synchronous lookup for warm queries and releases the raw rows.
+async function titleDirectory() {
+  if (typeof Worker !== 'undefined') {
+    let worker, timer
+    try {
+      return await new Promise((resolve, reject) => {
+        worker = new Worker(new URL('../services/cardTitles.worker.js', import.meta.url), { type: 'module' })
+        worker.onmessage = event => event.data ? resolve(event.data) : reject()
+        worker.onerror = worker.onmessageerror = reject
+        timer = setTimeout(reject, 11000)
+      })
+    } catch {
+      // Worker creation may be blocked. Reuse the existing index readers.
+    } finally {
+      clearTimeout(timer)
+      worker?.terminate()
+    }
+  }
+  const [en, ja] = await Promise.all([
+    import('../services/nameSearch.js').then(({ loadIndex }) => loadIndex()).catch(() => []),
+    loadJapaneseIndex().catch(() => []),
+  ])
+  return { names: buildCardTitles(en, ja), complete: Boolean(en.length && ja.length) }
+}
+
 let titleIndex
 let titleIndexPending
 function loadTitleIndex() {
   if (titleIndex) return Promise.resolve(titleIndex)
-  return titleIndexPending ||= (async () => {
-    const [en, ja] = await Promise.all([
-      import('../services/nameSearch.js').then(({ loadIndex }) => loadIndex()).catch(() => []),
-      loadJapaneseIndex().catch(() => []),
-    ])
-    const names = new Map()
-    const add = (name, game, lang) => {
-      const key = titleKey(name)
-      if (!key) return
-      if (!names.has(key)) names.set(key, new Set())
-      names.get(key).add(game + ':' + lang)
-    }
-    for (const [game, , , name] of en) add(name, game, 'en')
-    for (const [, , name] of ja) add(name, 'pokemon', 'ja')
-    if (en.length && ja.length) titleIndex = names
+  return titleIndexPending ||= titleDirectory().then(({ names, complete }) => {
+    if (complete) titleIndex = names
     return names
-  })().finally(() => { titleIndexPending = null })
+  }).finally(() => { titleIndexPending = null })
 }
 
 function cardTitleTokens(tokens, names, game) {
@@ -357,6 +370,15 @@ function cardTitleTokens(tokens, names, game) {
   return protectedTokens
 }
 
+// Use the same two- or three-word match as the parser below. Only bypass
+// provider readiness for a full label and number with one known JP set.
+function indexedJapaneseSetNumber(tokens) {
+  if (tokens.length < 3 || tokens.length > 4 || !/^#\d+$/.test(tokens.at(-1))) return false
+  const key = tokens.slice(0, -1).join('').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const hits = _partialIndex.NAMES.get(key)
+  return hits?.[0]?.lang === 'ja' && hits.every(hit => hit === hits[0])
+}
+
 export async function parseQuery(q, { game, cardTitles = true } = {}) {
   const edition = blackLotusEdition(q, game)
   const tokens = (edition?.clean ?? String(q || '').trim()).split(/\s+/)
@@ -368,7 +390,9 @@ export async function parseQuery(q, { game, cardTitles = true } = {}) {
   const soft = [] // code-shaped tokens that resolved to nothing — dropped from clean text
   const understood = []
   const rest = []
-  let index = await codeIndexFast()
+  const ready = _partialIndex && (!game || game === 'pokemon') &&
+    (hasIndexedEnglishPrinting(String(q || '')) || indexedJapaneseSetNumber(tokens))
+  let index = ready ? _partialIndex : await codeIndexFast()
   const ygoCode = game === 'yugioh' ? scopedYgoCode(tokens, index) : null
   if (ygoCode) index = await ygoExactCodeIndex(index, ygoCode.code)
   const names = index?.NAMES || null
@@ -623,10 +647,10 @@ function matchesSets(result, sets) {
   })
 }
 
-async function searchPokemonInSets(text, setIds, pageSize, number = null) {
+async function searchPokemonInSets(text, setIds, pageSize, number = null, signal) {
   const safe = (text || '').replace(/[:"()*\[\]{}!^~\\]/g, ' ').trim()
   if (!safe && !setIds?.length && !number) return []
-  const raw = (await searchEnglishCatalog(safe, { setIds, pageSize, number })).data
+  const raw = (await searchEnglishCatalog(safe, { setIds, pageSize, number, signal })).data
   return raw.map(c => ({
     id: c.id,
     name: c.name,
@@ -658,7 +682,9 @@ export async function smartSearch(q, options = {}) {
   // Give a warm local lookup first chance; on cold connections start the
   // existing source path in parallel rather than adding two serial waits.
   let fallback
-  const start = () => fallback ||= legacySearch(q, options)
+  const speculative = new AbortController()
+  const fallbackSignal = signal ? AbortSignal.any([signal, speculative.signal]) : speculative.signal
+  const start = () => fallback ||= legacySearch(q, { ...options, signal: fallbackSignal })
   // For a known Riftbound set, fetching the single local identity index is
   // cheaper than letting an all-set network search compete with the same
   // cold download. Only use that live fallback if the local lookup misses.
@@ -670,7 +696,10 @@ export async function smartSearch(q, options = {}) {
   } catch { /* partial catalog or unavailable worker: keep the old path */ }
   finally { clearTimeout(timer) }
   if (signal?.aborted) return {cards: [], sealed: [], total: 0, understood: []}
-  if (exact) return exact
+  if (exact) {
+    speculative.abort()
+    return exact
+  }
   const previous = await start()
   if (!scope.strictPokemonId) return previous
   // A literal card identifier must never display unrelated fuzzy cards
@@ -691,11 +720,18 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   if (hit && Date.now() - hit.ts < MEMO_TTL) return hit.result
   // Product search uses the live catalogue index as written. Card parsing can
   // swallow product words or pick a different game for ambiguous set names.
-  const sealedOptions = { games: providers?.length ? providers : undefined, limit: sealedLimit }
+  const sealedOptions = { signal, games: providers?.length ? providers : undefined, limit: sealedLimit }
   if (sealedIntent) {
     const direct = await searchSealed(q, { ...sealedOptions, throwIfUnavailable: true, signal })
     if (direct.length) return { cards: [], sealed: direct, total: direct.length, understood: [] }
   }
+  // Numbered card searches can start their related-product lookup while
+  // the code index waits for slow set metadata. Keep the same scope and
+  // limit as the filtered leg, and discard this result if parsing differs.
+  const filteredLimit = Math.min(sealedLimit * 3, 36)
+  const related = !sealedIntent && /(?:#\d|\d\/\d)/.test(q)
+    ? searchSealed(q, { ...sealedOptions, limit: filteredLimit }).catch(() => [])
+    : null
   // community slang: "moonbreon" → the canonical query, resolved by the
   // normal brain (set codes + numbers give an exact top hit)
   const scope = scopeCardQuery(q)
@@ -722,6 +758,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   const parseText = lorcanaSet ? scope.text.replace(lorcanaSet[0], '#' + lorcanaSet[2] + ' ') : scope.text
   const ygoScoped = provSet?.size === 1 && provSet.has('yugioh')
   const parsed = await parseQuery(nick ? nick.q : parseText, { game: requestedGame || (ygoScoped ? 'yugioh' : null), cardTitles: !sealedIntent && !nick })
+  signal?.throwIfAborted()
   if (parsed.unresolvedYgoCode) {
     return { cards: [], sealed: [], total: 0, understood: ['Printing: ' + parsed.unresolvedYgoCode] }
   }
@@ -784,7 +821,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // the filter ("luffy eb02 manga": the Manga row must reach the filter)
   const hasFilters = parsed.sets.length || parsed.number || parsed.rarity
   const fetchSize = hasFilters ? Math.min(pageSize * 4, 96) : pageSize
-  const sealedFetch = hasFilters ? Math.min(sealedLimit * 3, 36) : sealedLimit
+  const sealedFetch = hasFilters ? filteredLimit : sealedLimit
 
   // One slow source must not hold the whole search hostage (provider
   // 8s timeout was the p90) — every leg races a 4s deadline. But if the
@@ -798,6 +835,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     return Promise.race([p, new Promise(res => setTimeout(() => res(empty), LEG_MS))])
   }
 
+  signal?.throwIfAborted()
   const jobs = []
 
   // Don't make one provider's outage contagious: an unrelated fuzzy
@@ -808,7 +846,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     jobs.push(leg(import('../services/nameSearch.js').then(async ({ findIndexedPrintings }) => ({
       kind: 'indexed',
       cards: await findIndexedPrintings(parsed.clean, {
-        providers: provSet, sets: parsed.sets, number: parsed.number, limit: fetchSize,
+        providers: provSet, sets: parsed.sets, number: parsed.number, limit: fetchSize, signal,
       }, getProvider),
     })).catch(() => ({ kind: 'indexed', cards: [] })), { kind: 'indexed', cards: [] }))
   }
@@ -828,7 +866,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // EN Pokémon set codes (or a bare collector number) get a TARGETED API
   // query — post-filtering a paged newest-first search would miss old sets.
   if (!wantJa && pokemonOk && (enPkmSets.length || (parsed.number && !parsed.sets.length))) {
-    jobs.push(leg(searchPokemonInSets(parsed.clean, enPkmSets.map(s => s.setId), fetchSize, parsed.number)
+    jobs.push(leg(searchPokemonInSets(parsed.clean, enPkmSets.map(s => s.setId), fetchSize, parsed.number, signal)
       .then(cards => ({ kind: 'cards', cards })).catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
   } else if (!wantJa && pokemonOk && pkmText && !parsed.sets.length) {
     // A plain Pokémon name needs a FAST English leg to keep pace with the
@@ -837,7 +875,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     // crowded English off the page (the regression this fixes). Route it
     // through a Pokémon-only multiSearch, which serves the preloaded local
     // card cache first: instant, and immune to the live API's rate limits.
-    jobs.push(leg(multiSearch(parsed.clean, { page: 1, pageSize: fetchSize, providers: ['pokemon'] })
+    jobs.push(leg(multiSearch(parsed.clean, { page: 1, pageSize: fetchSize, signal, providers: ['pokemon'] })
       .then(r => ({ kind: 'cards', cards: r.cards || [] })).catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
   }
 
@@ -907,7 +945,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     let games = [...new Set(parsed.sets.filter(s => s.lang !== 'ja').map(s => s.game))]
     if (provSet) games = games.length ? games.filter(g => provSet.has(g)) : [...provSet]
     if (provSet && !games.length) games = [...provSet]
-    jobs.push(leg(multiSearch(text, { page: 1, pageSize: fetchSize, providers: games.length ? games : undefined })
+    jobs.push(leg(multiSearch(text, { page: 1, pageSize: fetchSize, signal, providers: games.length ? games : undefined })
       .then(r => ({ kind: 'cards', cards: r.cards || [], total: r.totalCount || 0 })).catch(() => ({ kind: 'cards', cards: [] })), { kind: 'cards', cards: [] }))
   }
 
@@ -915,12 +953,14 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // joins the query: a bare "OP05" searches its set's boxes, and
   // "surging sparks etb" can't get drowned by newer sets' ETBs in the
   // recency-sorted index.
-  jobs.push(leg(searchSealed(q, { ...sealedOptions, limit: sealedFetch })
+  const products = related && hasFilters ? related : searchSealed(q, { ...sealedOptions, limit: sealedFetch })
+  jobs.push(leg(products
     .then(items => items.length || !parsed.sets.length ? items
       : searchSealed(sealedQuery, { ...sealedOptions, limit: sealedFetch }))
     .then(items => ({ kind: 'sealed', items: items || [] })).catch(() => ({ kind: 'sealed', items: [] })), { kind: 'sealed', items: [] }))
 
   let results = await Promise.all(jobs)
+  signal?.throwIfAborted()
   let cards = results.filter(r => r.kind === 'cards').flatMap(r => r.cards)
   let sealed = results.find(r => r.kind === 'sealed')?.items || []
   // The JP leg reads a local file and always answers instantly, so on a
@@ -959,11 +999,11 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
       const { rescueByName, hydratePokemonRescues, rescueMtg } = await import('../services/nameSearch.js')
       const [byName, mtg] = await Promise.all([
         rescueByName(text, { limit: 12 }),
-        (!provSet || provSet.has('mtg')) ? rescueMtg(text) : Promise.resolve([]),
+        (!provSet || provSet.has('mtg')) ? rescueMtg(text, signal) : Promise.resolve([]),
       ])
       let rescued = [...mtg, ...byName]
       if (provSet) rescued = rescued.filter(c => provSet.has(c.game))
-      cards = await hydratePokemonRescues(rescued)
+      cards = await hydratePokemonRescues(rescued, signal)
     } catch { /* rescue is best-effort */ }
   }
 
@@ -1041,6 +1081,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   // The new engine selects/ranks within already-verified provider identities.
   // Keep untouched hydrated payloads (including correct source/date/finish).
   cards = (await rankProviderCards(q, cards, { providers, signal })).slice(0, Math.max(pageSize, 30))
+  signal?.throwIfAborted()
   // An unavailable exact card must not redirect to a similarly named box.
   sealed = parsed.number || parsed.printingCode ? [] : sealed.slice(0, sealedLimit)
 
