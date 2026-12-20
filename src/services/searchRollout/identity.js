@@ -7,6 +7,7 @@ import { loadPrintedSet } from './printed.js'
 import { printedSets } from '../tcg/printedCatalog.js'
 import { scopeCardQuery } from '../tcg/printingSearch.js'
 import { searchJapanese } from '../jpSearch.js'
+import { resolveNickname } from '../../utils/nicknames.js'
 
 // Scope only to published set keys, not provider requests constructed from
 // arbitrary text. Codes and labels refer to the same native set, not a
@@ -111,6 +112,11 @@ export function scopedCatalog(query, providers) {
   const promo = japanesePromoCode(query)
   if (promo) return { game: 'pokemon', jpPromo: { ...promo,
     forbidden: promo.forbidden || Boolean(providers?.length && !providers.includes('pokemon')) } }
+  const nickname = resolveNickname(normalize(query))
+  if (nickname?.game === 'pokemon' && nickname.printingId &&
+      (!providers?.length || providers.includes('pokemon'))) {
+    return { game: 'pokemon', lang: 'en', strictPokemonId: nickname.printingId, workerQuery: nickname.printingId }
+  }
   if (!precise.test(query) && !pokemonLiteral.test(query)) return null
   const q = normalize(query)
   const eligible = game => !providers?.length || providers.includes(game)
@@ -226,7 +232,7 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
     if (signal?.aborted) return null
     const finish = game === 'pokemon' ? splitPokemonFinishQuery(query) : null
     const out = await api.search(finish?.query ?? scope.workerQuery ?? query, {
-      type: 'card', game, lang: finish?.lang, limit: pageSize, literal: scope.strictPokemonId,
+      type: 'card', game, lang: finish?.lang ?? scope.lang, limit: pageSize, literal: scope.strictPokemonId,
     }, { key, signal })
     if (out.blocked) return unresolvedPokemonIdentity(out.blocked)
     const intent = out.intent
