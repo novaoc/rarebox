@@ -311,12 +311,19 @@ watch(preview, async (card, previous) => {
     document.querySelector('.msg-preview-close')?.focus({ preventScroll: true })
   } else if (!card && previous) {
     const index = visibleCards.value.findIndex(c => c.id === previous.id)
-    const cell = trigger?.closest('[data-window-index]')
-    if (cell?.isConnected && Number(cell.dataset.windowIndex) === index) {
-      trigger.focus({ preventScroll: true })
+    const opener = trigger
+    trigger = null
+    const cell = opener?.closest('[data-window-index]')
+    if (opener?.isConnected && Number(cell?.dataset.windowIndex) === index) {
+      opener.focus({ preventScroll: true })
     } else {
       const row = await grid.value?.reveal(index, innerHeight / 3)
-      row?.querySelector('button')?.focus({ preventScroll: true })
+      // On missing cards the first button changes the mark. Return to
+      // the preview action even when paging mounted a different row.
+      const selector = isOwned(previous)
+        ? '.msg-comfort-primary, .msg-compact-primary'
+        : '.msg-enlarge, .msg-compact-preview'
+      if (!preview.value) row?.querySelector(selector)?.focus({ preventScroll: true })
     }
   }
 })
