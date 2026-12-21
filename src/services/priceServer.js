@@ -12,7 +12,8 @@ import {
 } from '../utils/riftboundVariant.js'
 
 import { canFindAutomaticSlabGuide, matchGradedGuide, parseGradedGuideRef, trackedSlabRef,
-  slabIdentityKey, verifiedSlabGuideRef, findSlabGuideQuery } from '../utils/gradedGuide.js'
+  slabIdentityKey, directSlabGuideRef, verifiedSlabGuideRef, findSlabGuideQuery } from '../utils/gradedGuide.js'
+import { catalogSlab, parseSlabSearchQuery } from '../utils/slabSearch.js'
 import { matchSealedPriceCharting } from '../utils/sealedValuation.js'
 import { pcGradeForItem, riftboundGradedFetchGuard } from '../utils/gradedPriceQuery.js'
 
@@ -129,7 +130,17 @@ function gradeLabel(key) {
   return m ? `Grade ${m[1]}${m[2] ? `.${m[2]}` : ''}` : String(key)
 }
 
-async function fetchFullGradePrices(guide) {
+// Multiple grades of the same printing share one full-guide request.
+const pendingGrades = new Map()
+function fetchFullGradePrices(guide) {
+  const key = guide?.id || guide?.path
+  if (!pendingGrades.has(key)) {
+    pendingGrades.set(key, loadFullGradePrices(guide).finally(() => pendingGrades.delete(key)))
+  }
+  return pendingGrades.get(key)
+}
+
+async function loadFullGradePrices(guide) {
   const id = String(guide?.id || '')
   const path = guide?.path || ''
   if (!/^\d{1,20}$/.test(id) && !path) throw new Error('no_graded_data')
@@ -158,17 +169,24 @@ async function fetchFullGradePrices(guide) {
   return value
 }
 
-/**
- * Fetch market price from PriceCharting.
- * @param {string} query  - e.g. "Gengar VMAX Fusion Strike"
- * @param {string} grade  - "ungraded", "9", "10", "psa10", etc.
- */
-/**
- * Graded-market search for the booth pickers: products that actually have
- * graded prices, mapped to { name, set, image, psa9, psa10 }.
- */
+// Booths use the same catalog printings as shelf search. Resolve the
+// selected grade on demand, never fan out guide requests over a result list.
 export async function searchGradedProducts(query, { limit = 12 } = {}) {
-  const products = await searchPC(query)
+  const { query: term, selectedGrade, error } = parseSlabSearchQuery(query)
+  if (error || !term) return []
+  try {
+    const [{ smartSearch }, { searchHistoryRef }] = await Promise.all([
+      import('../utils/searchIntel.js'), import('../utils/searchHistory.js'),
+    ])
+    const { cards } = await smartSearch(term, { pageSize: limit, sealedOnly: false })
+    const results = cards.filter(card => !card.sealed).map(card => {
+      const slab = catalogSlab(card, searchHistoryRef(card))
+      return { ...slab, id: card.id, set: slab.setName, image: card.image, graded: true,
+        catalogSlab: true, selectedGrade }
+    }).filter(c => c.name && c.number && c.set)
+    if (results.length) return results.slice(0, limit)
+  } catch { /* The direct provider may still have this printing. */ }
+  const products = await searchPC(term)
   return products
     .map(p => ({
       id: String(p.id ?? p.productName ?? ''),
@@ -177,7 +195,7 @@ export async function searchGradedProducts(query, { limit = 12 } = {}) {
       image: p.imageUri || '',
       psa9: parsePrice(p.price3),
       psa10: parsePrice(p.price2),
-      graded: true,
+      graded: true, selectedGrade,
     }))
     .filter(p => p.name && (p.psa9 != null || p.psa10 != null)) // $0 grades are real prices
     .slice(0, limit)
@@ -212,6 +230,19 @@ export async function lookupSlabGuide(slab, input, { automatic = false } = {}) {
   const ref = parseGradedGuideRef(source)
   if (ref) return verifiedSlabQuote(slab, ref, await fetchFullGradePrices(ref))
   if (source.includes('://') || /^[\d]+$/.test(source)) throw new Error('invalid_product')
+  if (source === findSlabGuideQuery(slab)) {
+    const direct = verifiedSlabGuideRef(slab) || directSlabGuideRef(slab)
+    if (direct) {
+      // A failed path may have a nonstandard spelling. Only fall back to
+      // search for lookup failures, never after seeing a missing grade.
+      let data
+      try { data = await fetchFullGradePrices(direct) } catch (error) {
+        if (direct.id || error.message === 'timeout') throw error
+      }
+      if (data) return verifiedSlabQuote(slab, direct, data)
+    }
+  }
+  if (automatic && autoSearchBlockedUntil > Date.now()) throw new Error('search_unavailable_cooldown')
   // From the search results, validate candidate names and sets before making
   // any quote request. CHALLENGE/OFFLINE means no suggestion, never a proxy.
   let products
@@ -246,11 +277,8 @@ export function discoverSlabGuide(slab) {
   const now = Date.now()
   if ((automaticSlabMisses.get(key) || 0) > now
     || automaticSlabRequests.size >= AUTO_SLAB_REQUEST_LIMIT) return Promise.resolve(null)
-  const ref = verifiedSlabGuideRef(slab)
-  if (!ref && autoSearchBlockedUntil > now) return Promise.resolve(null)
   const request = (async () => {
     try {
-      if (ref) return verifiedSlabQuote(slab, ref, await fetchFullGradePrices(ref))
       return await lookupSlabGuide(slab, findSlabGuideQuery(slab), { automatic: true })
     } catch (error) {
       if (error.message === 'search_unavailable') autoSearchBlockedUntil = Date.now() + AUTO_SLAB_RETRY

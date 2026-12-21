@@ -53,6 +53,7 @@ globalThis.fetch = async function (request) {
     return Response.json(term === 'ambiguous' ? [good, { ...good, id: '1234' }] : [other, good])
   }
   const params = new URL(request, 'https://rarebox.io').searchParams
+  if (params.get('path') === '/game/pokemon-fusion-strike/gengar-vmax-157') return new Response('', { status: 404 })
   if (params.has('path')) assert.equal(params.get('path'), path)
   if (params.get('id') === '2771297') {
     await delayedGengar
@@ -104,5 +105,5 @@ const beforeMiss = fetched.length
 const unmapped = { ...gengar, cardId: 'swsh8-157', cardData: { ...gengar.cardData, number: '157' } }
 assert.equal(await discoverSlabGuide(unmapped), null)
 assert.equal(await discoverSlabGuide(unmapped), null)
-assert.equal(fetched.length, beforeMiss + 1, 'an unmatched slab only runs one bounded search per cooldown')
+assert.equal(fetched.length, beforeMiss + 2, 'one direct attempt and one search per cooldown')
 console.log('PASS automatic Gengar for legacy unknown, exact verified EN identity, cooldown, dedupe and manual race protection')

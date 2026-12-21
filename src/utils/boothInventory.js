@@ -57,8 +57,8 @@ export function catalogListing(c) {
   return {
     type, game: c.game || 'pokemon', ...lotIdentity(c),
     // PriceCharting product IDs are not single-card catalog IDs.
-    cardId: type === 'graded' ? '' : String(c.id ?? ''),
-    ...(type === 'graded' ? { pcProductId: String(c.id) } : {}),
+    cardId: type === 'graded' && !c.catalogSlab ? '' : String(c.id ?? ''),
+    ...(type === 'graded' && !c.catalogSlab ? { pcProductId: String(c.id) } : {}),
     ...(type === 'sealed' ? { tcgplayerId: String(c.id), sealedType: 'sealed' } : {}),
     name: c.name || '', setName: c.set || '', number: c.number || '', qty: 1,
     img: c.image || '', price: market ?? 0, market, priceStamp: c.priceStamp,
