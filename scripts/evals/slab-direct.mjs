@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { discoverSlabGuide, refreshSlabGuide, lookupSlabGuide } from '../../src/services/priceServer.js'
-import { directSlabGuideRef, guidePriceUpdate, findSlabGuideQuery } from '../../src/utils/gradedGuide.js'
+import { directSlabGuideRef, guidePriceUpdate, findSlabGuideQuery, matchGradedGuide } from '../../src/utils/gradedGuide.js'
+import { retryFirstEditionPokemonSlab } from '../../src/utils/slabSearch.js'
 import { gradesByCompany } from '../../src/utils/slabGrades.js'
 
 const samples = [
@@ -14,6 +15,9 @@ const samples = [
   ['mtg', 'Orcish Bowmasters', 'The Lord of the Rings: Tales of Middle-earth', '103', 'magic-lord-of-the-rings/orcish-bowmasters-103', 'normal'],
   ['yugioh', 'Blue-Eyes White Dragon', '2016 Mega-Tins', 'CT13-EN008', 'yugioh-2016-mega-tins/blue-eyes-white-dragon-ct13-en008'],
   ['yugioh', 'Dark Magician', '2016 Mega-Tins', 'CT13-EN003', 'yugioh-2016-mega-tins/dark-magician-ct13-en003'],
+  ...[139, 140, 141, 142].map(n =>
+    ['pokemon', 'Pikachu V-UNION', 'SWSH Black Star Promos', 'SWSH' + n,
+      'pokemon-celebrations/pikachu-v-union-swsh' + n, 'holofoil']),
   ['pokemon', 'Mew ex', 'Paldean Fates', '232/091', 'pokemon-paldean-fates/mew-ex-232', 'holofoil'],
   ['pokemon', 'Gengar VMAX (JP)', 'Gengar VMAX High-Class Deck', '020', 'pokemon-japanese-gengar-vmax-high-class/gengar-vmax-20', 'normal', 'ja'],
   ['one-piece', 'Shanks', 'Romance Dawn', 'OP01-120', 'one-piece-romance-dawn/shanks-op01-120'],
@@ -86,4 +90,35 @@ assert.equal(directSlabGuideRef({ ...base, _lang: 'fr' }), null)
 assert.equal(directSlabGuideRef({ ...base, setName: 'Japanese Test' }), null)
 assert.equal(directSlabGuideRef({ ...base, _lang: 'en', cardData: { _lang: 'ja' } }), null)
 assert.equal(directSlabGuideRef({ ...base, priceVariant: 'unknown' }), null)
+for (const number of [139, 140, 141, 142]) {
+  const printing = { ...defaults, game: 'pokemon', _lang: 'en', name: 'Pikachu V-UNION',
+    setName: 'SWSH Black Star Promos', number: 'SWSH' + number, priceVariant: 'holofoil' }
+  const url = 'https://www.pricecharting.com/game/pokemon-celebrations/pikachu-v-union-swsh'
+  assert.equal(matchGradedGuide(printing, url + number), true)
+  assert.equal(matchGradedGuide(printing, url + (number === 142 ? 139 : number + 1)), false)
+  assert.equal(matchGradedGuide(printing, 'https://www.pricecharting.com/game/pokemon-promo/pikachu-v-union-set'), false)
+  assert.equal(matchGradedGuide({ ...printing, _lang: 'ja' }, url + number), false)
+  assert.equal(matchGradedGuide({ ...printing, priceVariant: 'reverseHolofoil' }, url + number), false)
+}
+const first = { game: 'pokemon', _lang: 'en', id: 'x-lugia-demo', number: '9', name: 'Lugia',
+  price: 25, priceVariant: 'unlimitedHolofoil', _raw: { tcgplayer: { prices: { '1stEditionHolofoil': {} } } } }
+const unlimited = { ...first, id: 'x-unlimited-demo', _raw: null }
+const japanese = { ...first, id: 'x-japanese-demo', _lang: 'ja' }
+let calls = 0
+const catalog = async (term, options) => {
+  calls++
+  assert.equal(term, 'Lugia Neo Genesis')
+  assert.deepEqual(options.providers, ['pokemon'])
+  return { cards: [first, unlimited, japanese], sealed: [], understood: [] }
+}
+for (const spelling of ['1st Edition', 'first-edition']) {
+  const result = await retryFirstEditionPokemonSlab('Lugia Neo Genesis ' + spelling, catalog)
+  assert.equal(result.cards.length, 1)
+  assert.equal(result.cards[0].id, first.id)
+  assert.equal(result.cards[0].priceVariant, '1stEditionHolofoil')
+  assert.equal(result.cards[0].price, null)
+}
+assert.equal(await retryFirstEditionPokemonSlab('Lugia Neo Genesis', catalog), null)
+assert.equal(await retryFirstEditionPokemonSlab('Lugia Neo Genesis 1st Edition', catalog, { providers: ['yugioh'] }), null)
+assert.equal(calls, 2)
 console.log('PASS', samples.length, 'printings,', hits, 'graded quotes + refreshes,', missing, 'unavailable kept empty')

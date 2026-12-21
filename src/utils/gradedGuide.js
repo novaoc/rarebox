@@ -91,6 +91,15 @@ function guideName(slab, jp) {
   return name
 }
 
+// PriceCharting catalogs these four English Black Star Promos under
+// Celebrations. This is not a set-wide alias: the jumbo, lot, Japanese
+// releases and other promos must never inherit one of these guides.
+function isCelebrationsPikachuComponent(game, jp, set, name, number, variant) {
+  return game === 'pokemon' && !jp && set === 'swsh black star promos'
+    && name === 'pikachu v union' && /^swsh(?:139|140|141|142)$/.test(number)
+    && ['', 'holofoil'].includes(variant)
+}
+
 const GUIDE_PREFIX = { pokemon: 'pokemon', 'one-piece': 'one-piece', mtg: 'magic',
   magic: 'magic', lorcana: 'lorcana', yugioh: 'yugioh', riftbound: 'riftbound' }
 
@@ -120,6 +129,7 @@ export function directSlabGuideRef(slab) {
     name = name.replace(/ overnumbered$/, '')
   }
   const variant = String(slab.priceVariant || '').toLowerCase()
+  if (isCelebrationsPikachuComponent(game, jp, set, name, number, variant)) set = 'celebrations'
   let finish = ''
   if (Object.hasOwn(FINISH_LABELS, variant)) finish = FINISH_LABELS[variant][0]
   else if (!['', 'normal', 'holofoil'].includes(variant)) return null
@@ -163,6 +173,9 @@ export function matchGradedGuide(slab, url, { confirmedProduct = false } = {}) {
   const collectorNumber = String(slab.number ?? slab.cardData?.number ?? '').trim().split('/')[0]
   const expectedNumber = normalize(collectorNumber.replace(/^#/, ''))
   const actualName = normalize(cardSlug)
+  if (isCelebrationsPikachuComponent(game, intendedJP, expectedSet, expectedName, expectedNumber, variant)) {
+    return actualSet === 'celebrations' && actualName === expectedName + ' ' + expectedNumber
+  }
   if (game === 'riftbound' && expectedSet && expectedSet === actualSet && expectedName && expectedNumber) {
     // Slugs drop brackets; preserve exact variant in both forms, and keep the
     // existing set and zero-padding semantics from the shared Riftbound helpers.

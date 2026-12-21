@@ -206,7 +206,7 @@ import { getAlertsForCard, addAlert, removeAlert, requestNotificationPermission 
 import { searchHistoryRef, sealedSearchHistoryItem } from '../utils/searchHistory.js'
 import { explicitlySealedSearch } from '../utils/sealedSearchQuery.js'
 import { discoverSlabGuide } from '../services/priceServer.js'
-import { catalogSlab, parseSlabSearchQuery, pokemonSearchSelection } from '../utils/slabSearch.js'
+import { catalogSlab, parseSlabSearchQuery, pokemonSearchSelection, retryFirstEditionPokemonSlab } from '../utils/slabSearch.js'
 import { unifiedSearchEnabled } from '../services/searchRollout/rank.js'
 import { reviewedJpPromoAt } from '../services/tcg/jpReviewedPromos.js'
 import PriceChart from '../components/PriceChart.vue'
@@ -465,9 +465,12 @@ async function doSearch(targetPage = 1, { autoMode = true } = {}) {
     if (targetPage === 1) {
       // Keep the same parser as Table Mode, decks, wantlists and trades.
       const options = { pageSize, providers, confirmCodes: true, signal: request.signal }
-      const r = await smartSearch(catalogTerm, {
+      let r = await smartSearch(catalogTerm, {
         ...options, sealedLimit: kind.value === 'sealed' ? Infinity : pageSize, sealedOnly: kind.value === 'sealed',
       })
+      if (!r.cards.length && kind.value === 'graded') {
+        r = await retryFirstEditionPokemonSlab(catalogTerm, smartSearch, options) || r
+      }
       if (seq !== searchSeq) return
       const inGame = card => !providers || providers.includes(card.game)
       let sealed = r.sealed.filter(inGame)

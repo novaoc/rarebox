@@ -1,3 +1,4 @@
+import { attachExactEnPrices, getEnPriceAsset } from '../services/tcg/enPrices.js'
 import { gradesByCompany } from './slabGrades.js'
 
 // Only the Slabs search mode calls this. Keep a card nickname or registry
@@ -28,6 +29,41 @@ export function parseSlabSearchQuery(value) {
   const catalogQuery = (query.slice(0, start) + ' ' + query.slice(end + (stripClose ? 1 : 0))).replace(/\s+/g, ' ').trim()
   return { query: catalogQuery, selectedGrade,
     error: catalogQuery ? '' : 'Add a card name, nickname, or set to search for this grade.' }
+}
+
+// An edition qualifier cannot be left in the Pokémon card title, but
+// removing it must never turn into a quote for the regular printing.
+export async function retryFirstEditionPokemonSlab(query, search, options = {}) {
+  const { providers, signal } = options
+  if (providers?.length && !providers.includes('pokemon')) return null
+  const hits = [...String(query).matchAll(/(?<![\p{L}\p{N}])(?:1st|first)[ -]+edition(?![\p{L}\p{N}])/giu)]
+  if (hits.length !== 1 || signal?.aborted) return null
+  const [hit] = hits
+  const term = (query.slice(0, hit.index) + ' ' + query.slice(hit.index + hit[0].length)).trim().replace(/\s+/g, ' ')
+  if (!term) return null
+  const result = await search(term, { ...options, providers: ['pokemon'], sealedOnly: false })
+  if (signal?.aborted || !result.cards?.length) return null
+  let asset
+  const cards = []
+  for (const card of result.cards) {
+    if (signal?.aborted) return null
+    if (card.game !== 'pokemon' || card.jp || card._lang === 'ja' || card.sealed) continue
+    let raw = card._raw
+    const variants = ['1stEditionHolofoil', '1stEditionNormal']
+    if (!variants.some(v => Object.hasOwn(raw?.tcgplayer?.prices || {}, v))
+      && !String(card.id || '').startsWith('x-')) {
+      asset ||= await getEnPriceAsset()
+      if (asset.variants) raw = attachExactEnPrices({ ...(raw || card), _dataset: true }, asset)
+    }
+    // An existing match explicitly carrying this exact key also proves it.
+    for (const priceVariant of variants) {
+      if (priceVariant !== card.priceVariant && !Object.hasOwn(raw?.tcgplayer?.prices || {}, priceVariant)) continue
+      cards.push({ ...card, _raw: raw, priceVariant, price: null, priceStamp: null })
+    }
+  }
+  if (!cards.length) return null
+  return { ...result, cards, sealed: [], understood: [...(result.understood || []), '1st Edition'],
+    suggestion: null, total: cards.length, unified: true }
 }
 
 // Do not drop a flat catalog row's exact printing data when richer details

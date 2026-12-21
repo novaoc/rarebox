@@ -13,7 +13,7 @@ import {
 
 import { canFindAutomaticSlabGuide, matchGradedGuide, parseGradedGuideRef, trackedSlabRef,
   slabIdentityKey, directSlabGuideRef, verifiedSlabGuideRef, findSlabGuideQuery } from '../utils/gradedGuide.js'
-import { catalogSlab, parseSlabSearchQuery } from '../utils/slabSearch.js'
+import { catalogSlab, parseSlabSearchQuery, retryFirstEditionPokemonSlab } from '../utils/slabSearch.js'
 import { matchSealedPriceCharting } from '../utils/sealedValuation.js'
 import { pcGradeForItem, riftboundGradedFetchGuard } from '../utils/gradedPriceQuery.js'
 
@@ -178,7 +178,9 @@ export async function searchGradedProducts(query, { limit = 12 } = {}) {
     const [{ smartSearch }, { searchHistoryRef }] = await Promise.all([
       import('../utils/searchIntel.js'), import('../utils/searchHistory.js'),
     ])
-    const { cards } = await smartSearch(term, { pageSize: limit, sealedOnly: false })
+    const options = { pageSize: limit, sealedOnly: false }
+    let { cards } = await smartSearch(term, options)
+    if (!cards.length) cards = (await retryFirstEditionPokemonSlab(term, smartSearch, options))?.cards || cards
     const results = cards.filter(card => !card.sealed).map(card => {
       const slab = catalogSlab(card, searchHistoryRef(card))
       return { ...slab, id: card.id, set: slab.setName, image: card.image, graded: true,
