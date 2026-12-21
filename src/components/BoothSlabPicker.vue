@@ -3,7 +3,7 @@
     <summary>Choose slab</summary>
     <div class="slab-options">
       <label>Game
-        <select v-model="game" class="select">
+        <select v-model="game" class="select" :disabled="product.catalogSlab">
           <option value="" disabled>Select game</option>
           <option v-for="g in SUPPORTED_GAMES" :key="g.id" :value="g.id">{{ g.label }}</option>
         </select>
@@ -42,14 +42,14 @@ import { gradesByCompany } from '../utils/slabGrades'
 import { pcGradeForItem, extractCollectorNumber } from '../utils/gradedPriceQuery'
 import { moneyOrNull } from '../utils/boothInventory'
 import { SUPPORTED_GAMES } from '../services/priceFeedService'
-import { gradedQuote } from '../services/priceServer'
+import { discoverSlabGuide, gradedQuote } from '../services/priceServer'
 
 const props = defineProps({ product: Object, buy: Boolean, disabled: Boolean, action: { type: String, default: 'List' } })
 const emit = defineEmits(['pick'])
 const norm = text => String(text || '').toLowerCase().replace(/[^a-z0-9]/g, '')
-const game = ref(SUPPORTED_GAMES.find(g => norm(props.product.set).includes(norm(g.match)))?.id || '')
-const company = ref('PSA')
-const grade = ref(props.product.psa10 != null ? '10' : '9')
+const game = ref((props.product.game === 'mtg' ? 'magic' : props.product.game) || SUPPORTED_GAMES.find(g => norm(props.product.set).includes(norm(g.match)))?.id || '')
+const company = ref(props.product.selectedGrade?.gradingCompany || 'PSA')
+const grade = ref(props.product.selectedGrade?.grade || (props.product.catalogSlab || props.product.psa10 != null ? '10' : '9'))
 const cert = ref('')
 const paid = ref(null)
 const busy = ref(false)
@@ -57,9 +57,10 @@ const checked = ref(false)
 const fetched = ref(null)
 const tier = computed(() => pcGradeForItem({ type: 'graded', gradingCompany: company.value, grade: grade.value }))
 const guide = computed(() => {
+  if (props.product.catalogSlab) return fetched.value?.price ?? null
   if (tier.value === 'grade9') return props.product.psa9
   if (tier.value === 'psa10') return props.product.psa10
-  return fetched.value
+  return fetched.value?.price ?? null
 })
 watch(company, c => {
   if (!gradesByCompany[c].includes(grade.value)) grade.value = gradesByCompany[c][0]
@@ -69,16 +70,22 @@ async function lookup() {
   const key = tier.value
   busy.value = true
   try {
-    const result = await gradedQuote(props.product.id, key)
-    if (tier.value === key) fetched.value = result?.price ?? null
+    const result = props.product.catalogSlab
+      ? await discoverSlabGuide({ ...props.product, grade: grade.value, gradingCompany: company.value })
+      : await gradedQuote(props.product.id, key)
+    if (tier.value === key) fetched.value = result
   } catch { /* No guide: keep the slab unpriced. */ }
   finally { busy.value = false; checked.value = tier.value === key }
 }
 function pick() {
   emit('pick', {
     ...props.product, game: game.value, grade: grade.value, gradingCompany: company.value,
-    number: extractCollectorNumber(props.product.name) || '',
-    _lang: /japanese/i.test(props.product.set || '') ? 'ja' : undefined,
+    number: props.product.number || extractCollectorNumber(props.product.name) || '',
+    _lang: props.product._lang || (/japanese/i.test(props.product.set || '') ? 'ja' : undefined),
+    ...(props.product.catalogSlab && fetched.value && {
+      pcGuidePath: fetched.value.product_path, pcProductId: fetched.value.product_id,
+      slabPriceMode: 'guide', priceStamp: fetched.value.observedAt,
+    }),
     certNumber: cert.value || undefined, price: guide.value, _cost: paid.value,
   })
   cert.value = ''

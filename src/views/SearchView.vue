@@ -105,6 +105,11 @@
               <div>{{ selectedCard.set }}</div>
               <div class="search-hint">{{ printing(selectedCard) }}</div>
               <div v-if="detailKind === 'graded' && slabGrade" class="search-hint">Selected grade: {{ slabGrade.gradingCompany }} {{ slabGrade.grade }}</div>
+              <template v-if="detailKind === 'graded' && slabGrade">
+                <strong v-if="slabQuote" class="detail-price">${{ slabQuote.price.toFixed(2) }}</strong>
+                <small v-if="slabQuote">PriceCharting · {{ slabQuote.grade_label }}{{ slabQuote.grade.startsWith('grade') ? ' · combined graders' : '' }}</small>
+                <small v-else role="status">{{ checkingSlab ? 'Checking guide…' : 'No verified guide available' }}</small>
+              </template>
               <strong class="detail-price" v-if="detailKind !== 'graded'">
                 {{ getPrice(selectedCard) == null ? 'No price' : '$' + getPrice(selectedCard).toFixed(2) }}
               </strong>
@@ -200,7 +205,8 @@ import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
 import { getAlertsForCard, addAlert, removeAlert, requestNotificationPermission } from '../utils/alerts'
 import { searchHistoryRef, sealedSearchHistoryItem } from '../utils/searchHistory.js'
 import { explicitlySealedSearch } from '../utils/sealedSearchQuery.js'
-import { parseSlabSearchQuery, pokemonSearchSelection } from '../utils/slabSearch.js'
+import { discoverSlabGuide } from '../services/priceServer.js'
+import { catalogSlab, parseSlabSearchQuery, pokemonSearchSelection } from '../utils/slabSearch.js'
 import { unifiedSearchEnabled } from '../services/searchRollout/rank.js'
 import { reviewedJpPromoAt } from '../services/tcg/jpReviewedPromos.js'
 import PriceChart from '../components/PriceChart.vue'
@@ -302,6 +308,23 @@ const suggestion = ref(null)
 const failed = ref(false)
 const otherCount = ref(0)
 const slabGrade = ref(null)
+const slabQuote = ref(null)
+const checkingSlab = ref(false)
+// Only price a selected printing. Discard late responses after navigation,
+// a grade change or enrichment of the selected card's finish.
+watch([selectedCard, detailKind, slabGrade], async ([card, kind, grade], _, onCleanup) => {
+  slabQuote.value = null
+  checkingSlab.value = false
+  if (!card || kind !== 'graded' || !grade) return
+  let current = true
+  onCleanup(() => { current = false })
+  checkingSlab.value = true
+  const quote = await discoverSlabGuide({ ...catalogSlab(card, searchHistoryRef(card)), ...grade })
+  if (current) {
+    slabQuote.value = quote
+    checkingSlab.value = false
+  }
+})
 const gradeSearchError = ref('')
 const booths = ref([])
 const boothId = ref('')

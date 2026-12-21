@@ -47,3 +47,14 @@ export function pokemonSearchSelection(card, identity) {
     priceStamp: card.priceStamp || raw.priceStamp || null,
   }
 }
+
+// Build a slab identity from catalog fields only. Never carry a raw market
+// price or timestamp into a graded result.
+export function catalogSlab(card, identity) {
+  const printing = identity.game === 'pokemon' ? pokemonSearchSelection(card, identity) : card
+  return {
+    type: 'graded', game: identity.game, cardId: card.id, _lang: identity.lang,
+    name: printing.name, setName: printing.set?.name || identity.setName,
+    number: printing.number ?? identity.number, priceVariant: printing.priceVariant || card._raw?.priceVariant,
+  }
+}

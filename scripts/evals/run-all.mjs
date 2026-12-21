@@ -44,6 +44,7 @@ const evals = [
   'scripts/evals/booth-excel.mjs',
   'scripts/evals/spreadsheet-import.mjs',
   'scripts/evals/slab-guide.mjs',
+  'scripts/evals/slab-direct.mjs',
   'scripts/evals/slab-search.mjs',
   'scripts/evals/slab-set-title-aliases.mjs',
   'scripts/evals/shelf-link.mjs',
