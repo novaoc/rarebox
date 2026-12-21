@@ -678,7 +678,11 @@ export async function smartSearch(q, options = {}) {
   if (sealedOnly ?? explicitlySealedSearch(q)) return legacySearch(q, options)
   const engine = await import('../services/searchRollout/identity.js').catch(() => null)
   const scope = engine?.scopedCatalog(q, providers)
-  if (!scope || (typeof Worker !== 'function' && !scope.jpPromo)) return legacySearch(q, options)
+  const noRiftVariant = () => ({ cards: [], sealed: [], total: 0, unified: true, understood: [] })
+  if (!scope) return legacySearch(q, options)
+  if (typeof Worker !== 'function' && !scope.jpPromo) {
+    return scope.shortRiftVariant ? noRiftVariant() : legacySearch(q, options)
+  }
   // Give a warm local lookup first chance; on cold connections start the
   // existing source path in parallel rather than adding two serial waits.
   let fallback
@@ -700,6 +704,7 @@ export async function smartSearch(q, options = {}) {
     speculative.abort()
     return exact
   }
+  if (scope.shortRiftVariant) return noRiftVariant()
   const previous = await start()
   if (!scope.strictPokemonId) return previous
   // A literal card identifier must never display unrelated fuzzy cards

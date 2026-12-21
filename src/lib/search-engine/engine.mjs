@@ -144,6 +144,14 @@ function identifiers(record) {
   if (id) exact.push(id)
   const printed = printedCodeKey(record.printedCode)
   if (printed) exact.push(printed)
+  // Riftbound shorthand can omit the set total, but a variant suffix
+  // (letter or signature star) is part of the printing's identity.
+  const riftVariant = gameKey(record.game) === 'riftbound' &&
+    /^([a-z][a-z0-9]{1,8})-(\d{1,4}(?:[a-z]{1,2}\*?|\*))-\d{1,4}$/.exec(printed)
+  if (riftVariant && setCodes.includes(riftVariant[1])) {
+    exact.push(riftVariant[1] + '-' + riftVariant[2])
+    exact.push(riftVariant[1] + '-' + numberKey(riftVariant[2]))
+  }
   if (record.sku != null) exact.push(String(record.sku).toLowerCase().trim())
   if (record.tcgplayerId != null) exact.push(String(record.tcgplayerId).toLowerCase().trim())
   for (const gtin of [record.upc, record.ean, record.gtin, record.barcode, ...array(record.upcs), ...array(record.barcodes)]) {
