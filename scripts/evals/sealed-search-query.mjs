@@ -128,7 +128,6 @@ try {
   assert.equal(japanese.price, guide.price, 'hydrate the exact dated original row')
   assert.equal(japanese.priceStamp, guide.priceStamp)
   assert.deepEqual(sealedSearchHistoryItem(japanese), { type: 'sealed', game: 'mtg', _lang: 'en', tcgplayerId: '673083' })
-  assert.equal((await searchSealed('Riftbound OGN Viktor champion deck display'))[0].price, null)
   assert.deepEqual(ids(await searchSealed('One Piece English Japanese ST28 Yamato starter display')), [])
   assert.deepEqual(ids(await searchSealed('One Piece ST28 Yamato booster case')), [])
   assert.deepEqual(ids(await searchSealed('MTG Final Fantasy EN Basic Booster Display')), [])
@@ -147,14 +146,15 @@ try {
   const { searchSealed: duplicateFixture } = await import('../../src/services/sealedIndex.js?shared-barcode-eval')
   globalThis.fetch = async () => Response.json({
     stamp: '2026-12-16T20:06:25Z',
-    rows: [[89001, 'Synthetic Booster Display (English)', 'Fixture', '0196214124813', 1.25],
+    rows: [[89001, 'Synthetic Booster Display (English)', 'Fixture', '0196214124813', 0],
       [89002, 'Synthetic Booster Display (Japanese)', 'Fixture', '0196214124813', 2.50],
       [89003, 'Conflicting Booster Display (Japanese)', 'Fixture', '0196214124813', 3],
       [89003, 'Conflicting Booster Display (English)', 'Fixture', '0196214124813', 9]],
   })
   assert.deepEqual(ids(await duplicateFixture('0196 2141 2481 3', { games: ['mtg'] })), ['89001', '89002'])
-  assert.deepEqual(ids(await duplicateFixture('MTG JP 0196 2141 2481 3')), ['89002'])
-  assert.deepEqual(ids(await duplicateFixture('MTG EN 0196 2141 2481 3')), ['89001'])
+  const quotes = rows => rows.map(row => [row.id, row.price])
+  assert.deepEqual(quotes(await duplicateFixture('MTG JP 0196 2141 2481 3')), [['89002', 2.50]])
+  assert.deepEqual(quotes(await duplicateFixture('MTG EN 0196 2141 2481 3')), [['89001', null]])
 } finally {
   globalThis.fetch = previous
   globalThis.Worker = OriginalWorker
