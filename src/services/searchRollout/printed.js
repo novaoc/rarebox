@@ -1,7 +1,8 @@
 // Riftbound and Lorcana adapters for the production search index. The
 // index gets compact identity records, and the UI keeps each original
 // provider printing for native add, chart and artwork handling.
-import { printedSets } from '../tcg/printedCatalog.js'
+import { printedSets, lorcastQuote } from '../tcg/printedCatalog.js'
+import { titleKey } from '../cardTitles.js'
 
 const DATASET = 'https://raw.githubusercontent.com/novaoc/rarebox-data/main'
 const PRINTINGS_URL = '/riftbound-printings.json'
@@ -181,7 +182,7 @@ function lorcanaNative(row, setId, cachedNow = null) {
   // are intentionally not accepted as native printing identity.
   if (!LORCANA_ID.test(row?.id) || !text(row.name) || !text(row.number)) return null
   const structuredSet = text(row.set?.code || row.set?.id)
-  if (row.game && row.game !== 'lorcana' ||
+  if (row.game && row.game !== 'lorcana' || row._lang && row._lang !== 'en' ||
       row.setId != null && text(row.setId) !== setId ||
       SET_CODE.test(structuredSet) && structuredSet !== setId ||
       row._raw?.set?.code != null && text(row._raw.set.code) !== setId ||
@@ -419,3 +420,38 @@ export function createPrintedAdapter({
 }
 
 export const { loadPrintedIdentities, loadPrintedSet } = createPrintedAdapter()
+
+
+// Exact titles in the bundled names index identify candidate sets; only a
+// native printing in those sets can verify its rarity, finish and quote.
+export async function searchLorcanaEnchanted(title, { sets, number, lang, finish, signal }) {
+  const key = titleKey(title)
+  const hasTitle = row => [row.name, ...(row.searchAliases || [])].some(name => titleKey(name) === key)
+  const acceptsSet = id => !sets.length || sets.some(set => set.game === 'lorcana' && set.setId === id)
+  const index = await optionalWithin(loadNames(), LORCANA_ALIAS_WAIT_MS)
+  const candidates = index?.filter(row => row[0] === 'lorcana' && titleKey(row[3]) === key) || []
+  const targets = [...new Set(candidates.map(row => row[1]))].filter(acceptsSet)
+  let rows = []
+  if (candidates.length) {
+    if (lang && lang !== 'en') return []
+    for (let offset = 0; offset < targets.length; offset += 4) {
+      signal?.throwIfAborted()
+      const catalogs = await Promise.all(targets.slice(offset, offset + 4).map(id =>
+        optionalWithin(loadPrintedSet('lorcana', id), 5100)))
+      for (const catalog of catalogs) if (catalog) rows.push(...catalog.payloads.values())
+    }
+  } else {
+    // A cold or older name index can miss the title. Lorcast recognizes
+    // rarity:enchanted; an unqualified request can return a regular reprint.
+    const { multiSearch } = await import('../tcg/multiSearch.js')
+    const result = await multiSearch(title + ' rarity:enchanted', { providers: ['lorcana'], pageSize: 96, signal })
+    rows = result.cards.filter(card => card._raw?.lang === 'en' && card.id === card._raw.id && SET_CODE.test(text(card._raw.set?.code)))
+      .map(card => lorcanaNative({ ...card, ...lorcastQuote(card._raw, finish) }, card._raw.set?.code))
+      .filter(row => row && hasTitle(row))
+    if (!rows.length) return null
+  }
+  signal?.throwIfAborted()
+  return rows.filter(row => row.rarity.toLowerCase() === 'enchanted' && hasTitle(row) &&
+    acceptsSet(row.setId) && (!lang || row._lang === lang) && (!finish || row.priceVariant === finish) &&
+    (!number || row.number.replace(/^0+(?=\d)/, '') === number.replace(/^0+(?=\d)/, '')))
+}

@@ -58,6 +58,7 @@ jobs:
           npm run smoke:browser
           node scripts/smoke/sealed-search.mjs
           node scripts/smoke/printing-search.mjs
+          node scripts/smoke/slab-search-identity.mjs
           node scripts/smoke/search-parity.mjs
           node scripts/smoke/search-offline.mjs
           node scripts/smoke/shelf-history-progressive.mjs

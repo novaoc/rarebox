@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { discoverSlabGuide, refreshSlabGuide, lookupSlabGuide } from '../../src/services/priceServer.js'
 import { directSlabGuideRef, guidePriceUpdate, findSlabGuideQuery, matchGradedGuide } from '../../src/utils/gradedGuide.js'
-import { retryFirstEditionPokemonSlab } from '../../src/utils/slabSearch.js'
+import { catalogListing, listingToShelfItem, boothSearchRowKey } from '../../src/utils/boothInventory.js'
+import { catalogSlab, searchSlabCatalog } from '../../src/utils/slabSearch.js'
 import { gradesByCompany } from '../../src/utils/slabGrades.js'
 
 const samples = [
@@ -45,7 +46,8 @@ globalThis.fetch = async url => {
   }
   requests++
   const path = new URL(url, 'https://rarebox.io').searchParams.get('path')
-  return guides.has(path) ? Response.json(guides.get(path)) : new Response('', { status: 404 })
+  const id = new URL(url, 'https://rarebox.io').searchParams.get('id')
+  return guides.has(id || path) ? Response.json(guides.get(id || path)) : new Response('', { status: 404 })
 }
 // Simulate a provider challenge first. Its cooldown must never block direct lookup.
 const defaults = { type: 'graded', grade: '10', gradingCompany: 'PSA' }
@@ -100,25 +102,81 @@ for (const number of [139, 140, 141, 142]) {
   assert.equal(matchGradedGuide({ ...printing, _lang: 'ja' }, url + number), false)
   assert.equal(matchGradedGuide({ ...printing, priceVariant: 'reverseHolofoil' }, url + number), false)
 }
-const first = { game: 'pokemon', _lang: 'en', id: 'x-lugia-demo', number: '9', name: 'Lugia',
-  price: 25, priceVariant: 'unlimitedHolofoil', _raw: { tcgplayer: { prices: { '1stEditionHolofoil': {} } } } }
-const unlimited = { ...first, id: 'x-unlimited-demo', _raw: null }
-const japanese = { ...first, id: 'x-japanese-demo', _lang: 'ja' }
-let calls = 0
-const catalog = async (term, options) => {
-  calls++
-  assert.equal(term, 'Lugia Neo Genesis')
-  assert.deepEqual(options.providers, ['pokemon'])
-  return { cards: [first, unlimited, japanese], sealed: [], understood: [] }
+// The catalog can return its default finish for either wording. The
+// requested English edition must be selected before consulting a guide.
+const first = '1stEditionHolofoil', unlimited = 'unlimitedHolofoil'
+const lugia = { id: 'neo1-9', game: 'pokemon', set: 'Neo Genesis', number: '9', name: 'Lugia', _lang: 'en',
+  priceVariant: first, price: 95, priceStamp: 'yesterday',
+  _raw: { id: 'neo1-9', _exactEnPrices: true, tcgplayer: { prices: { [first]: {}, [unlimited]: {} } } } }
+const baseTerm = 'Lugia Neo Genesis #9'
+const result = cards => ({ cards, sealed: [], understood: [], total: cards.length })
+const neighbor = { ...lugia, id: 'neo1-10', number: '10', _raw: { ...lugia._raw, id: 'neo1-10' } }
+const japanese = { ...lugia, _lang: 'ja' }
+const catalog = async (query, options) => {
+  if (options.providers?.includes('pokemon')) assert.equal(query, baseTerm)
+  return result([neighbor, japanese, lugia])
 }
-for (const spelling of ['1st Edition', 'first-edition']) {
-  const result = await retryFirstEditionPokemonSlab('Lugia Neo Genesis ' + spelling, catalog)
-  assert.equal(result.cards.length, 1)
-  assert.equal(result.cards[0].id, first.id)
-  assert.equal(result.cards[0].priceVariant, '1stEditionHolofoil')
-  assert.equal(result.cards[0].price, null)
+for (const [qualifier, variant] of [['1st Edition', first], ['first-edition', first], ['unlimited', unlimited],
+  ['unlimited edition holofoil', unlimited]]) {
+  const found = await searchSlabCatalog(baseTerm + ' ' + qualifier, catalog)
+  assert.deepEqual(found.cards.map(c => [c.id, c.priceVariant, c.price, c.priceStamp]), [['neo1-9', variant, null, null]])
 }
-assert.equal(await retryFirstEditionPokemonSlab('Lugia Neo Genesis', catalog), null)
-assert.equal(await retryFirstEditionPokemonSlab('Lugia Neo Genesis 1st Edition', catalog, { providers: ['yugioh'] }), null)
-assert.equal(calls, 2)
+const unqualified = await searchSlabCatalog(baseTerm, async () => result([lugia]))
+assert.deepEqual(unqualified.cards.map(c => c.priceVariant).sort(), [first, unlimited].sort())
+for (const qualifier of ['unlimited non-holo', 'unlimited reverse holo', 'unlimited master ball', 'unlimited 1st Edition', 'JP unlimited']) {
+  assert.deepEqual((await searchSlabCatalog(baseTerm + ' ' + qualifier, catalog)).cards, [])
+}
+for (const only of ['initial', 'base']) {
+  const found = await searchSlabCatalog(baseTerm + ' unlimited', async q =>
+    result((q === baseTerm) === (only === 'base') ? [lugia] : []))
+  assert.deepEqual(found.cards.map(c => c.priceVariant), [unlimited])
+}
+for (const badTerm of [baseTerm, baseTerm + ' unlimited']) {
+  const found = await searchSlabCatalog(baseTerm + ' unlimited', async q => {
+    if (q === badTerm) throw new Error('provider offline')
+    return result([lugia])
+  })
+  assert.deepEqual(found.cards.map(c => c.priceVariant), [unlimited])
+}
+const firstOnly = { ...lugia, _raw: { ...lugia._raw, tcgplayer: { prices: { [first]: {} } } } }
+assert.deepEqual((await searchSlabCatalog(baseTerm + ' unlimited', async () => result([firstOnly]))).cards, [])
+const magic = { id: '2ed-233', game: 'mtg', set: 'Unlimited Edition', name: 'Black Lotus' }
+assert.deepEqual((await searchSlabCatalog('Black Lotus Unlimited', async (q, opts) =>
+  result(opts.providers ? [] : [magic]))).cards, [magic])
+const ygo = { id: 'lob-001', game: 'yugioh', priceVariant: first }
+assert.deepEqual((await searchSlabCatalog('Blue Eyes 1st edition', async q => {
+  assert.equal(q, 'Blue Eyes 1st edition')
+  return result([ygo])
+}, { providers: ['yugioh'] })).cards, [ygo])
+
+const stored = []
+for (const [variant, productId, slug, psa10] of [
+  [first, '2324884', 'lugia-1st-edition-9', 378200],
+  [unlimited, '762330', 'lugia-9', 32100],
+]) {
+  const path = '/game/pokemon-neo-genesis/' + slug
+  const url = 'https://www.pricecharting.com' + path
+  const slab = { ...catalogSlab({ ...lugia, priceVariant: variant },
+    { game: 'pokemon', setId: 'neo1', setName: 'Neo Genesis', number: '9', lang: 'en' }), ...defaults }
+  const data = { product_url: url, prices: { psa10, grade9: 123 } }
+  guides.set(productId, data)
+  assert.deepEqual(directSlabGuideRef(slab), { path })
+  const quote = await discoverSlabGuide(slab)
+  assert.deepEqual([quote.price, quote.grade, quote.product_id, quote.product_path], [psa10, 'psa10', productId, path])
+  assert.equal(await discoverSlabGuide({ ...slab, gradingCompany: 'TAG' }), null)
+  assert.equal(matchGradedGuide({ ...slab, priceVariant: variant === first ? unlimited : first }, url), false)
+  assert.equal(matchGradedGuide({ ...slab, priceVariant: variant.replace('Holofoil', 'Normal') }, url), false)
+  const product = { ...slab, id: lugia.id, set: slab.setName, catalogSlab: true, graded: true,
+    selectedGrade: { gradingCompany: 'PSA', grade: '10' } }
+  const listing = catalogListing({ ...product, price: quote.price, pcProductId: quote.product_id,
+    pcGuidePath: quote.product_path, slabPriceMode: 'guide' })
+  const saved = listingToShelfItem(listing)
+  assert.deepEqual([saved.cardId, saved.priceVariant, saved.pcProductId, saved.pcGuidePath, saved.currentValue],
+    [lugia.id, variant, productId, path, psa10])
+  assert.equal((await refreshSlabGuide(saved)).price, psa10)
+  await assert.rejects(refreshSlabGuide({ ...saved, priceVariant: variant === first ? unlimited : first }), /wrong_printing/)
+  stored.push(boothSearchRowKey(product))
+}
+assert.equal(new Set(stored).size, 2)
+console.log('PASS both Lugia editions, catalog retries, grade identity, Booth save and pinned refresh')
 console.log('PASS', samples.length, 'printings,', hits, 'graded quotes + refreshes,', missing, 'unavailable kept empty')

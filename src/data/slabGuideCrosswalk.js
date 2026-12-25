@@ -6,3 +6,10 @@ export const verifiedEnglishSlabGuides = Object.freeze({
   'sv3pt5-199': ['5809582', '/game/pokemon-scarlet-&-violet-151/charizard-ex-199'],
   'swsh7-215': ['2513024', '/game/pokemon-evolving-skies/umbreon-vmax-215'],
 })
+
+// Both guides refer to English Neo Genesis Lugia #9 (Rare Holo).
+// The unqualified provider title is the unlimited holofoil printing.
+export const neoGenesisLugiaGuides = Object.freeze({
+  unlimitedHolofoil: ['762330', '/game/pokemon-neo-genesis/lugia-9'],
+  '1stEditionHolofoil': ['2324884', '/game/pokemon-neo-genesis/lugia-1st-edition-9'],
+})

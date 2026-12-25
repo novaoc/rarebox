@@ -206,7 +206,7 @@ import { getAlertsForCard, addAlert, removeAlert, requestNotificationPermission 
 import { searchHistoryRef, sealedSearchHistoryItem } from '../utils/searchHistory.js'
 import { explicitlySealedSearch } from '../utils/sealedSearchQuery.js'
 import { discoverSlabGuide } from '../services/priceServer.js'
-import { catalogSlab, parseSlabSearchQuery, pokemonSearchSelection, retryFirstEditionPokemonSlab } from '../utils/slabSearch.js'
+import { catalogSlab, isPokemonEditionVariant, parseSlabSearchQuery, pokemonSlabEdition, pokemonSearchSelection, searchSlabCatalog } from '../utils/slabSearch.js'
 import { unifiedSearchEnabled } from '../services/searchRollout/rank.js'
 import { reviewedJpPromoAt } from '../services/tcg/jpReviewedPromos.js'
 import PriceChart from '../components/PriceChart.vue'
@@ -332,7 +332,15 @@ const boothLink = computed(() => {
   if (!boothId.value) return '/booth'
   // Pass a public catalog search, never a price, quantity or saved holding.
   // The booth picker still requires a user to confirm a matching printing.
-  const q = lastQuery.value
+  const card = selectedCard.value
+  let q = lastQuery.value
+  if (detailKind.value === 'graded' && card?.game === 'pokemon' && isPokemonEditionVariant(card.priceVariant)
+    && !pokemonSlabEdition(q)) {
+    const identity = searchHistoryRef(card)
+    const grade = slabGrade.value
+    q = [card.name, identity.setId || identity.setName, '#' + card.number, 'EN', formatVariantLabel(card.priceVariant),
+      grade && grade.gradingCompany, grade && grade.grade].filter(Boolean).join(' ')
+  }
   return { name: 'BoothEdit', params: { id: boothId.value }, query: detailKind.value === 'card' ? { q } : { q, type: detailKind.value } }
 })
 const variants = computed(() => getAllVariants(selectedCard.value?._raw || selectedCard.value)
@@ -465,12 +473,10 @@ async function doSearch(targetPage = 1, { autoMode = true } = {}) {
     if (targetPage === 1) {
       // Keep the same parser as Table Mode, decks, wantlists and trades.
       const options = { pageSize, providers, confirmCodes: true, signal: request.signal }
-      let r = await smartSearch(catalogTerm, {
+      const search = kind.value === 'graded' ? (q, opts) => searchSlabCatalog(q, smartSearch, opts) : smartSearch
+      const r = await search(catalogTerm, {
         ...options, sealedLimit: kind.value === 'sealed' ? Infinity : pageSize, sealedOnly: kind.value === 'sealed',
       })
-      if (!r.cards.length && kind.value === 'graded') {
-        r = await retryFirstEditionPokemonSlab(catalogTerm, smartSearch, options) || r
-      }
       if (seq !== searchSeq) return
       const inGame = card => !providers || providers.includes(card.game)
       let sealed = r.sealed.filter(inGame)
@@ -497,7 +503,9 @@ async function doSearch(targetPage = 1, { autoMode = true } = {}) {
       totalCount.value = r.unified ? results.value.length : kind.value === 'sealed' ? sealedPages.length
         : r.understood.length ? results.value.length : Math.max(r.total || 0, results.value.length)
     } else {
-      const data = await multiSearch(catalogTerm, { page: targetPage, pageSize, providers, signal: request.signal })
+      const options = { page: targetPage, pageSize, providers, signal: request.signal }
+      const data = kind.value === 'graded'
+        ? await searchSlabCatalog(catalogTerm, multiSearch, options) : await multiSearch(catalogTerm, options)
       if (seq !== searchSeq) return
       results.value = data.cards || []
       totalCount.value = data.totalCount || 0

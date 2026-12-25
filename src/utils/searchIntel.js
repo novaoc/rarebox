@@ -30,7 +30,7 @@ import { searchEnglishCatalog, indexedEnglishSets, hasIndexedEnglishPrinting } f
 import { getProvider } from '../services/tcg/providers'
 import { findNamedOpPrintings, opIntent, searchOpPrintings } from '../services/tcg/onePieceSearch.js'
 import { findMagicPrinting, findYgoSetPrintings } from '../services/tcg/providers.js'
-import { scopeCardQuery, splitPrintingCode, isMagicCollectorNumber, exactYgoRaritySuffix } from '../services/tcg/printingSearch.js'
+import { scopeCardQuery, swshPromoNumber, splitPrintingCode, isMagicCollectorNumber, exactYgoRaritySuffix } from '../services/tcg/printingSearch.js'
 import { tokenMatch } from './search.js'
 import { rankProviderCards } from '../services/searchRollout/rank.js'
 
@@ -676,6 +676,14 @@ const MEMO_MAX = 40
 export async function smartSearch(q, options = {}) {
   const { pageSize = 24, providers = null, sealedOnly = null, signal } = options
   if (sealedOnly ?? explicitlySealedSearch(q)) return legacySearch(q, options)
+  const promo = swshPromoNumber(q)
+  if (promo) {
+    const { findSwshPromo } = await import('../services/searchRollout/pokemon.js')
+    const card = !providers?.length || providers.includes('pokemon')
+      ? await findSwshPromo(q, promo, { signal }) : null
+    const cards = card ? [card] : []
+    return { cards, sealed: [], total: cards.length, unified: true, understood: ['No. ' + promo] }
+  }
   const engine = await import('../services/searchRollout/identity.js').catch(() => null)
   const scope = engine?.scopedCatalog(q, providers)
   if (!scope || (typeof Worker !== 'function' && !scope.jpPromo)) return legacySearch(q, options)
@@ -804,6 +812,17 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     return { cards: [], sealed, total: sealed.length, understood: parsed.understood }
   }
 
+  // A trailing rarity on a complete Lorcana title is a printing constraint.
+  // Keep literal titles (e.g. Enchanted Teapot) and other games on their normal path.
+  const enchanted = (!provSet || provSet.has('lorcana')) && /^(.+?)\s+\(?enchanted\)?(?:\s+(foil|normal|nonfoil|non-foil))?$/i.exec(parsed.clean)
+  if (enchanted && !parsed.soft.length) {
+    const { searchLorcanaEnchanted } = await import('../services/searchRollout/printed.js')
+    const finish = enchanted[2] ? (/^foil$/i.test(enchanted[2]) ? 'foil' : 'normal') : null
+    let cards = await searchLorcanaEnchanted(enchanted[1], { ...parsed, finish, signal })
+    if (cards && parsed.rarity) cards = cards.filter(card => matchesRarity(card, parsed.rarity))
+    if (cards) return { cards: cards.slice(0, pageSize), sealed: [], total: cards.length,
+      understood: [...parsed.understood, 'Rarity: Enchanted'], unified: true }
+  }
 
   // One Piece set and variant filters need the full catalogue, before
   // cross-game paging and the fallback to similarly named printings.

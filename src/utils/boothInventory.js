@@ -51,6 +51,14 @@ export function lotLabel(item) {
     .filter(Boolean).join(' · ')
 }
 
+// Vue must recreate the picker when the catalog ID stays the same but
+// the finish or requested grade changes. Each picker owns its checked quote.
+export function boothSearchRowKey(card) {
+  return JSON.stringify([card.graded ? 'graded' : card.sealed ? 'sealed' : 'card',
+    card.game, card.id, card.set, card.number, card._lang, card.priceVariant, card.tcgplayerId,
+    card.selectedGrade?.gradingCompany, card.selectedGrade?.grade])
+}
+
 export function catalogListing(c) {
   const type = c.graded ? 'graded' : c.sealed ? 'sealed' : 'card'
   const market = moneyOrNull(c.price)

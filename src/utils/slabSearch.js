@@ -1,4 +1,6 @@
-import { attachExactEnPrices, getEnPriceAsset } from '../services/tcg/enPrices.js'
+import { attachExactEnPrices, getEnPriceAsset, normEnNumber } from '../services/tcg/enPrices.js'
+import { splitPokemonFinishQuery } from '../services/searchRollout/pokemon.js'
+import { scopeCardQuery } from '../services/tcg/printingSearch.js'
 import { gradesByCompany } from './slabGrades.js'
 
 // Only the Slabs search mode calls this. Keep a card nickname or registry
@@ -31,39 +33,108 @@ export function parseSlabSearchQuery(value) {
     error: catalogQuery ? '' : 'Add a card name, nickname, or set to search for this grade.' }
 }
 
-// An edition qualifier cannot be left in the Pokémon card title, but
-// removing it must never turn into a quote for the regular printing.
-export async function retryFirstEditionPokemonSlab(query, search, options = {}) {
-  const { providers, signal } = options
+const editionToken = /(?<![\p{L}\p{N}])(?:(?:1st|first)[ -]+edition|(?:unlimited|shadowless)(?:[ -]+edition)?)(?![\p{L}\p{N}])/giu
+const finishToken = /(?<![\p{L}\p{N}])(?:reverse[ -]+holo(?:foil)?|non[ -]*holo(?:foil)?|non[ -]*foil|normal|holo(?:foil)?|foil)(?![\p{L}\p{N}])/giu
+const editionKey = /^(?:1stEdition|unlimited|shadowless)(?:Holofoil|Normal)$/
+
+export function isPokemonEditionVariant(variant) {
+  return editionKey.test(variant)
+}
+
+export function pokemonSlabEdition(query, providers) {
   if (providers?.length && !providers.includes('pokemon')) return null
-  const hits = [...String(query).matchAll(/(?<![\p{L}\p{N}])(?:1st|first)[ -]+edition(?![\p{L}\p{N}])/giu)]
-  if (hits.length !== 1 || signal?.aborted) return null
-  const [hit] = hits
-  const term = (query.slice(0, hit.index) + ' ' + query.slice(hit.index + hit[0].length)).trim().replace(/\s+/g, ' ')
-  if (!term) return null
-  const result = await search(term, { ...options, providers: ['pokemon'], sealedOnly: false })
-  if (signal?.aborted || !result.cards?.length) return null
+  const scope = scopeCardQuery(query)
+  if (scope.game && scope.game !== 'pokemon') return null
+  const editions = [...query.matchAll(editionToken)]
+  if (!editions.length) return null
+  const finishes = [...query.matchAll(finishToken)]
+  const label = editions[0][0].toLowerCase()
+  const prefix = /^(?:1st|first)/.test(label) ? '1stEdition' : label.startsWith('unlimited') ? 'unlimited' : 'shadowless'
+  const term = query.replace(editionToken, ' ').replace(finishToken, ' ').replace(/\s+/g, ' ').trim()
+  const printing = splitPokemonFinishQuery(query.replace(editionToken, ' '))?.printing
+  const finish = finishes[0]?.[0].toLowerCase()
+  const suffix = finish && (/^(?:non|normal)/.test(finish) ? 'Normal' : 'Holofoil')
+  // Edition keys belong to the English catalog. Conflicting qualifiers
+  // must not be broadened into the default English finish during rescue.
+  const invalid = editions.length !== 1 || finishes.length > 1 || finish?.startsWith('reverse') || !term
+    || (printing && !['normal', 'holo'].includes(printing))
+    || /\b(?:ja|jp|jpn|jap|japanese|fr|french|de|german|it|italian|es|spanish|ko|kr|korean|zh|chinese)\b/i.test(term)
+  const numbers = [...term.matchAll(/(?:^|\s)#([a-z0-9_-]+)(?=\/|\s|$)/gi)].map(hit => normEnNumber(hit[1]))
+  return { term, prefix, suffix, number: numbers[0], invalid: invalid || numbers.length > 1 }
+}
+
+// A flat catalog row may have only a default price. On the Slabs tab,
+// make each certified edition selectable even when it has no graded quote.
+async function pokemonSlabEditionRows(candidates, edition, signal) {
   let asset
   const cards = []
-  for (const card of result.cards) {
-    if (signal?.aborted) return null
-    if (card.game !== 'pokemon' || card.jp || card._lang === 'ja' || card.sealed) continue
-    let raw = card._raw
-    const variants = ['1stEditionHolofoil', '1stEditionNormal']
-    if (!variants.some(v => Object.hasOwn(raw?.tcgplayer?.prices || {}, v))
-      && !String(card.id || '').startsWith('x-')) {
-      asset ||= await getEnPriceAsset()
-      if (asset.variants) raw = attachExactEnPrices({ ...(raw || card), _dataset: true }, asset)
+  for (const card of candidates) {
+    signal?.throwIfAborted()
+    const raw = card._raw
+    const languages = [card._lang, raw?._lang, raw?.lang].filter(Boolean)
+    if (card.game !== 'pokemon' || card.sealed || card.jp || languages.some(lang => !/^(?:en|eng|english)$/i.test(lang))
+      || (raw?.id && raw.id !== card.id)) {
+      if (!edition) cards.push(card)
+      continue
     }
-    // An existing match explicitly carrying this exact key also proves it.
-    for (const priceVariant of variants) {
-      if (priceVariant !== card.priceVariant && !Object.hasOwn(raw?.tcgplayer?.prices || {}, priceVariant)) continue
-      cards.push({ ...card, _raw: raw, priceVariant, price: null, priceStamp: null })
+    if (edition?.number && normEnNumber(card.number ?? raw?.number) !== edition.number) continue
+    const keys = new Set(Object.keys(raw?.tcgplayer?.prices || {}))
+    if (card.priceVariant) keys.add(card.priceVariant)
+    let enriched = raw
+    if ((edition || !keys.size || [...keys].some(isPokemonEditionVariant))
+      && !raw?._exactEnPrices && card.id && !card.id.startsWith('x-')) {
+      asset ||= await getEnPriceAsset()
+      signal?.throwIfAborted()
+      if (asset.variants) {
+        enriched = attachExactEnPrices({ ...(raw || card), _dataset: true }, asset)
+        for (const key of Object.keys(enriched.tcgplayer.prices)) keys.add(key)
+        // Keep proven but currently unpriced variants from the provider.
+        enriched.tcgplayer.prices = { ...raw?.tcgplayer?.prices, ...enriched.tcgplayer.prices }
+      }
+    }
+    if (!edition && ![...keys].some(isPokemonEditionVariant)) {
+      cards.push(card)
+      continue
+    }
+    for (const priceVariant of keys) {
+      if (edition && (!editionKey.test(priceVariant) || !priceVariant.startsWith(edition.prefix)
+        || (edition.suffix && !priceVariant.endsWith(edition.suffix)))) continue
+      cards.push({ ...card, _raw: enriched, priceVariant, price: null, priceStamp: null })
     }
   }
-  if (!cards.length) return null
-  return { ...result, cards, sealed: [], understood: [...(result.understood || []), '1st Edition'],
-    suggestion: null, total: cards.length, unified: true }
+  return cards
+}
+
+export async function searchSlabCatalog(query, search, options = {}) {
+  const edition = pokemonSlabEdition(query, options.providers)
+  if (!edition) {
+    const result = await search(query, options)
+    // A finish explicitly selected by the shared catalog must stay selected.
+    if ([...query.matchAll(finishToken)].length || splitPokemonFinishQuery(query)) return result
+    const cards = await pokemonSlabEditionRows(result.cards, null, options.signal)
+    return { ...result, cards, total: Math.max(result.total || 0, cards.length) }
+  }
+  // Other games keep their original query (e.g. Black Lotus Unlimited).
+  // Only the Pokémon search drops the edition and then certifies its keys.
+  const [original, base] = await Promise.allSettled([
+    search(query, options),
+    edition.invalid ? null : search(edition.term, { ...options, providers: ['pokemon'], sealedOnly: false }),
+  ])
+  options.signal?.throwIfAborted()
+  if (original.status === 'rejected' && !base.value) throw original.reason
+  const result = original.value || { cards: [], sealed: [], understood: [] }
+  const other = result.cards.filter(card => card.game !== 'pokemon')
+  const candidates = edition.invalid ? [] : [...(base.value?.cards || []), ...result.cards]
+  const rows = await pokemonSlabEditionRows(candidates, edition, options.signal)
+  const seen = new Set()
+  const pokemon = rows.filter(card => {
+    const key = JSON.stringify([card.id, card.priceVariant])
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  const cards = [...pokemon, ...other]
+  return { ...result, cards, sealed: [], total: cards.length, unified: true, suggestion: null }
 }
 
 // Do not drop a flat catalog row's exact printing data when richer details

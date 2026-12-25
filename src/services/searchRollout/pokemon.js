@@ -234,3 +234,28 @@ export async function hydratePokemonSearchHit(source, { printing, readers, signa
     hydrationRequired: false, _raw: { ...raw, tcgplayerId: source.tcgplayerId || raw.tcgplayerId },
   }
 }
+
+// This catalog family uses its complete printed number in the native ID.
+// Read that one card, then verify the name, language, set, number and any
+// requested finish. A missing or mismatching printing ends the search.
+export async function findSwshPromo(query, number, { signal, readers } = {}) {
+  if (signal?.aborted) return null
+  const finish = splitPokemonFinishQuery(query)
+  if (finish?.lang === 'ja') return null
+  const title = (finish?.query ?? query).split(/\s+/)
+    .filter(token => token.replace(/^#/, '').toUpperCase() !== number).join(' ')
+    .replace(/\b(?:SWSH Black Star Promos|swshp|en|eng|english)\b/gi, ' ')
+    .replace(/^\s*(?:pok[eé]mon|pkmn|pkm)\s+/i, '')
+  const id = 'swshp-' + number
+  const read = readers?.en || (async key => (await import('../englishPokemonCatalog.js')).englishCardById(key))
+  const raw = await read(id).catch(() => null)
+  if (!raw?.name || (raw._lang && raw._lang !== 'en') || signal?.aborted) return null
+  const words = value => value.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []
+  const nameWords = words(raw.name)
+  if (!words(title).every(word => nameWords.includes(word))) return null
+  const source = { game: 'pokemon', source: 'en', _lang: 'en', appId: id, name: raw.name, number,
+    setId: 'swshp', set: 'SWSH Black Star Promos' }
+  return hydratePokemonSearchHit(source, {
+    printing: finish?.printing, signal, readers: { ...readers, en: async () => raw },
+  })
+}

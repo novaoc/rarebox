@@ -1,12 +1,39 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createSearchEngine } from '../../src/lib/search-engine/engine.mjs'
-import { adaptPokemonCatalog, hydratePokemonSearchHit, loadPokemonSearchCatalog, splitPokemonFinishQuery } from '../../src/services/searchRollout/pokemon.js'
+import { adaptPokemonCatalog, findSwshPromo, hydratePokemonSearchHit, loadPokemonSearchCatalog, splitPokemonFinishQuery } from '../../src/services/searchRollout/pokemon.js'
+import { swshPromoNumber } from '../../src/services/tcg/printingSearch.js'
 const json = f => JSON.parse(readFileSync(new URL('../../public/' + f, import.meta.url), 'utf8'))
 const local = {
   namesSnapshot: json('name-index.json'), extrasSnapshot: json('en-extras.json'), jpSnapshot: json('jp-index.json'),
   enPriceAsset: json('en-prices.json'), jpPriceAsset: json('jp-prices.json'),
 }
+// Run exact promo searches against shipped name rows, including an unpriced hit.
+const promos = new Map(local.namesSnapshot.cards.filter(row => row[0] === 'pokemon' && row[1] === 'swshp')
+  .map(([, setId, number, name, id]) => [id, { id, name, number, set: { id: setId, name: 'SWSH Black Star Promos' },
+    tcgplayer: { prices: number === 'SWSH142' ? {} : { holofoil: { market: 3 } } } }]))
+const promoReaders = {
+  en: async id => promos.get(id),
+  getMarketPrice: (card, variant) => variant ? card.tcgplayer.prices[variant]?.market
+    : card.tcgplayer.prices.holofoil ? { price: 3, variant: 'holofoil' } : null,
+}
+const promoSearch = (q, readers = promoReaders) => findSwshPromo(q, swshPromoNumber(q), { readers })
+for (const n of [139, 140, 141, 142]) {
+  const query = 'Pikachu V-UNION #swsh' + n + ' English'
+  const hit = await promoSearch(query)
+  assert.equal(hit?.id, 'swshp-SWSH' + n)
+  assert.equal(hit.price, n === 142 ? null : 3)
+}
+assert.equal((await promoSearch('SWSH Black Star Promos SWSH139 holo')).priceVariant, 'holofoil')
+for (const query of ['Pikachu V-UNION SWSH999', 'Pikachu V-UNION SWSH139a', 'Pikachu V-UNION SWSH138', 'Pikachu SWSH139 SWSH140',
+  'Pikachu V-UNION SWSH139 JP', 'Pikachu V-UNION SWSH139 reverse holo', 'Jumbo Pikachu V-UNION SWSH139']) {
+  assert.equal(await promoSearch(query), null, query)
+}
+assert.equal(await promoSearch('Pikachu SWSH139', { ...promoReaders, en: async () => promos.get('swshp-SWSH140') }), null)
+assert.equal(swshPromoNumber('Pikachu V-UNION'), null)
+assert.equal(swshPromoNumber('Pikachu SWSH7 #58'), null)
+assert.equal(swshPromoNumber('swshp-SWSH139'), null)
+
 const data = adaptPokemonCatalog({
   ...local,
   enSets: [{ id: 'sv3pt5', name: '151', printedTotal: 165 }, { id: 'sv3', name: 'Obsidian Flames', printedTotal: 197 }],

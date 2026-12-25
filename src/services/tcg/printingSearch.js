@@ -26,6 +26,13 @@ export function scopeCardQuery(query) {
   return { game: null, text: q }
 }
 
+// SWSH1–SWSH12 are expansion codes. Three printed digits, including
+// zero padding, identify a Sword & Shield Black Star Promo instead. Keep
+// unknown longer numbers and suffixes literal so they cannot select a neighbor.
+export function swshPromoNumber(query) {
+  return /(?:^|\s)#?(SWSH\d{3,4}[a-z]?)(?=\s|$)/i.exec(query)?.[1].toUpperCase() || null
+}
+
 // Check URL-safe collector characters found in Scryfall's paper prints.
 // Keep the full spelling; stars, daggers, leading zeros and internal
 // series separators can distinguish different printings.
