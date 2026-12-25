@@ -127,12 +127,12 @@
             <span v-for="u in searchUnderstood" :key="u" class="bt-understood-chip">{{ u }}</span>
           </div>
           <div class="bt-search-list">
-            <div v-for="(c, ri) in visibleResults" :key="(c.graded ? 'g' : c.sealed ? 's' : 'c') + (c.game || '') + c.id" class="bt-search-row" :class="{ 'bt-top-match': ri === 0 && searchCat !== 'graded' }">
+            <div v-for="(c, ri) in visibleResults" :key="boothSearchRowKey(c)" class="bt-search-row" :class="{ 'bt-top-match': ri === 0 && searchCat !== 'graded' }">
               <span v-if="ri === 0 && searchCat !== 'graded'" class="bt-top-chip">Top match</span>
               <img v-if="c.image" :src="c.image" class="bt-search-img" loading="lazy" @error="$event.target.style.display='none'" />
               <span v-else class="bt-search-img bt-search-noimg"><RbIcon name="card" :size="22" /></span>
               <span class="bt-search-name">{{ c.name }} <span v-if="c.sealed" class="badge badge-info bt-sealed">Sealed</span><span v-else-if="c.jp" class="badge badge-info bt-sealed">JP</span>
-                <span class="bt-search-sub">{{ [c.set, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ') }}</span>
+                <span class="bt-search-sub">{{ [c.set, c.number ? '#' + c.number : '', c.graded && c.priceVariant && formatVariantLabel(c.priceVariant)].filter(Boolean).join(' · ') }}</span>
               </span>
               <BoothSlabPicker v-if="c.graded" :product="c" :buy="buyMode" :disabled="atCap" @pick="addFromSearch($event, buyMode)" />
               <template v-else-if="buyMode">
@@ -184,11 +184,11 @@
             <button class="btn btn-secondary btn-sm" type="submit" :disabled="tradeBusy || tradeQuery.trim().length < 2">{{ tradeBusy ? '…' : 'Search' }}</button>
           </form>
           <div v-if="tradeResults.length" class="bt-search-list bt-trade-results">
-            <div v-for="c in tradeResults" :key="(c.graded ? 'g' : c.sealed ? 's' : 'c') + c.game + c.id" class="bt-search-row">
+            <div v-for="c in tradeResults" :key="boothSearchRowKey(c)" class="bt-search-row">
               <img v-if="c.image" :src="c.image" class="bt-search-img" loading="lazy" @error="$event.target.style.display='none'" />
               <span v-else class="bt-search-img bt-search-noimg"><RbIcon name="card" :size="22" /></span>
               <span class="bt-search-name">{{ c.name }} <span v-if="c.sealed" class="badge badge-info bt-sealed">Sealed</span><span v-else-if="c.jp" class="badge badge-info bt-sealed">JP</span>
-                <span class="bt-search-sub">{{ [c.set, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ') }}</span>
+                <span class="bt-search-sub">{{ [c.set, c.number ? '#' + c.number : '', c.graded && c.priceVariant && formatVariantLabel(c.priceVariant)].filter(Boolean).join(' · ') }}</span>
               </span>
               <BoothSlabPicker v-if="c.graded" :product="c" action="Take" @pick="takeIncoming" />
               <span v-else class="bt-search-price">{{ c.price != null ? fmtMoney(c.price) : '—' }}</span>
@@ -312,11 +312,12 @@ import { exportBoothLedger } from '../utils/boothExcel'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
 import { rankForTable, dedupeForTable } from '../utils/tableSearchRank'
 import { searchGradedProducts } from '../services/priceServer'
+import { formatVariantLabel } from '../services/pokemonApi'
 import BoothSlabPicker from '../components/BoothSlabPicker.vue'
 import { tokenMatch } from '../utils/search'
 import { generateSecret, displayUrl, deriveChannel, deriveSigChannel, publishState, subscribeSig } from '../utils/remoteQr'
 import { phonePeer } from '../utils/remoteP2p'
-import { ensureBoothReportLotIds, lotLabel, catalogListing, moneyOrNull, saveListingAsk } from '../utils/boothInventory'
+import { ensureBoothReportLotIds, lotLabel, boothSearchRowKey, catalogListing, moneyOrNull, saveListingAsk } from '../utils/boothInventory'
 import { canMoveListing, linkedLot, restoreLot, shelfAdd, shelfRemove, returnToSource, reclaimFromSource } from '../utils/boothShelf'
 
 import { usePortfolioStore } from '../stores/portfolio'

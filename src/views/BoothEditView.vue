@@ -207,10 +207,10 @@
             </button>
           </div>
           <div class="search-list">
-            <div v-for="c in visibleResults" :key="(c.graded ? 'g' : '') + (c.game || '') + c.id" class="picker-row search-row">
+            <div v-for="c in visibleResults" :key="boothSearchRowKey(c)" class="picker-row search-row">
               <img v-if="c.image" :src="c.image" class="search-img" loading="lazy" @error="$event.target.style.display='none'" />
               <span v-else class="search-img search-noimg">🃏</span>
-              <span class="picker-name">{{ c.name }} <span v-if="c.sealed" class="badge badge-info be-sealed-badge">Sealed</span><span v-else-if="c.jp" class="badge badge-info be-sealed-badge">JP</span><span class="picker-sub" style="display:block">{{ [gameLabel(c.game), c.set, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ') }}</span></span>
+              <span class="picker-name">{{ c.name }} <span v-if="c.sealed" class="badge badge-info be-sealed-badge">Sealed</span><span v-else-if="c.jp" class="badge badge-info be-sealed-badge">JP</span><span class="picker-sub" style="display:block">{{ [gameLabel(c.game), c.set, c.number ? '#' + c.number : '', c.graded && c.priceVariant && formatVariantLabel(c.priceVariant)].filter(Boolean).join(' · ') }}</span></span>
               <BoothSlabPicker v-if="c.graded" :product="c" :disabled="atCap" @pick="addFromSearch" />
               <template v-else>
                 <span class="picker-price">{{ c.price != null ? fmtMoney(c.price) : '—' }}</span>
@@ -271,9 +271,10 @@ import { usePortfolioStore } from '../stores/portfolio'
 import BoothShareModal from '../components/BoothShareModal.vue'
 import { loadBooths, saveBooths, boothTotal, MAX_BOOTH_ITEMS, binderItems, suggestBinders, MAX_BINDERS } from '../utils/booth'
 import { smartSearch, warmSearchIntel } from '../utils/searchIntel'
-import { lotLabel, catalogListing, shelfListing, saveListingAsk } from '../utils/boothInventory'
+import { lotLabel, boothSearchRowKey, catalogListing, shelfListing, saveListingAsk } from '../utils/boothInventory'
 import { canMoveListing, syncOn, ensureBoothShelf, shelfAdd, shelfSetQty, returnToSource, moveFromCurated, syncAll } from '../utils/boothShelf'
 import { searchGradedProducts } from '../services/priceServer'
+import { formatVariantLabel } from '../services/pokemonApi'
 import BoothSlabPicker from '../components/BoothSlabPicker.vue'
 import { uploadLogo, logoUploadAvailable } from '../services/imageHost'
 import RbIcon from '../components/icons/RbIcon.vue'

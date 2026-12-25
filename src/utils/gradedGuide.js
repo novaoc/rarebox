@@ -1,6 +1,6 @@
 import { buildGradedPcQuery, pcGradeForItem, normalizeCollectorNumber, detectRiftboundVariant } from './gradedPriceQuery.js'
 import { normalizeRiftboundSetKey } from './riftboundVariant.js'
-import { verifiedEnglishSlabGuides } from '../data/slabGuideCrosswalk.js'
+import { neoGenesisLugiaGuides, verifiedEnglishSlabGuides } from '../data/slabGuideCrosswalk.js'
 
 const PC_HOST = 'www.pricecharting.com'
 const PATH = /^\/game\/[a-z\d_.&!'+()-]{1,160}\/[a-z\d_.&!'+()-]{1,200}$/i
@@ -91,6 +91,15 @@ function guideName(slab, jp) {
   return name
 }
 
+// PriceCharting catalogs these four English Black Star Promos under
+// Celebrations. This is not a set-wide alias: the jumbo, lot, Japanese
+// releases and other promos must never inherit one of these guides.
+function isCelebrationsPikachuComponent(game, jp, set, name, number, variant) {
+  return game === 'pokemon' && !jp && set === 'swsh black star promos'
+    && name === 'pikachu v union' && /^swsh(?:139|140|141|142)$/.test(number)
+    && ['', 'holofoil'].includes(variant)
+}
+
 const GUIDE_PREFIX = { pokemon: 'pokemon', 'one-piece': 'one-piece', mtg: 'magic',
   magic: 'magic', lorcana: 'lorcana', yugioh: 'yugioh', riftbound: 'riftbound' }
 
@@ -120,12 +129,15 @@ export function directSlabGuideRef(slab) {
     name = name.replace(/ overnumbered$/, '')
   }
   const variant = String(slab.priceVariant || '').toLowerCase()
+  if (isCelebrationsPikachuComponent(game, jp, set, name, number, variant)) set = 'celebrations'
   let finish = ''
   if (Object.hasOwn(FINISH_LABELS, variant)) finish = FINISH_LABELS[variant][0]
   else if (!['', 'normal', 'holofoil'].includes(variant)) return null
   // Origins overnumbered cards are foil-only and listed by collector number.
   if (game === 'riftbound' && set === 'origins' && variant === 'foil'
     && / (?:overnumbered|signature)$/.test(guideName(slab, jp))) finish = ''
+  if (game === 'pokemon' && !jp && set === 'neo genesis' && name === 'lugia' && number === '9'
+    && variant === 'unlimitedholofoil') finish = ''
   if (variant === 'foil' && implicitFoil(game, set, name, number)) finish = ''
   const slug = parts => parts.filter(Boolean).join(' ').replace(/ +/g, '-')
   const path = '/game/' + slug([GUIDE_PREFIX[game], jp && 'japanese', set]) + '/' + slug([name, finish, number])
@@ -163,6 +175,18 @@ export function matchGradedGuide(slab, url, { confirmedProduct = false } = {}) {
   const collectorNumber = String(slab.number ?? slab.cardData?.number ?? '').trim().split('/')[0]
   const expectedNumber = normalize(collectorNumber.replace(/^#/, ''))
   const actualName = normalize(cardSlug)
+  if (game === 'pokemon' && !intendedJP && expectedSet === 'neo genesis' && expectedName === 'lugia' && expectedNumber === '9') {
+    const guide = neoGenesisLugiaGuides[slab.priceVariant]
+    if (Array.isArray(guide)) return ref.path === guide[1]
+    // Old listings may have a pinned product but no finish label. Continue
+    // to honor that exact guide without assigning a default to a new row.
+    const pinned = trackedSlabRef(slab)
+    return !variant && Object.values(neoGenesisLugiaGuides).some(([id, path]) => ref.path === path
+      && (pinned?.id || pinned?.path) && (!pinned.id || pinned.id === id) && (!pinned.path || pinned.path === path))
+  }
+  if (isCelebrationsPikachuComponent(game, intendedJP, expectedSet, expectedName, expectedNumber, variant)) {
+    return actualSet === 'celebrations' && actualName === expectedName + ' ' + expectedNumber
+  }
   if (game === 'riftbound' && expectedSet && expectedSet === actualSet && expectedName && expectedNumber) {
     // Slugs drop brackets; preserve exact variant in both forms, and keep the
     // existing set and zero-padding semantics from the shared Riftbound helpers.
@@ -210,7 +234,7 @@ export function canFindAutomaticSlabGuide(slab) {
 export function verifiedSlabGuideRef(slab) {
   const language = String(slab?._lang || slab?.cardData?._lang || 'en').toLowerCase()
   if ((slab?.game || 'pokemon') !== 'pokemon' || !['en', 'eng', 'english'].includes(language)) return null
-  const linked = verifiedEnglishSlabGuides[slab.cardId]
+  const linked = slab.cardId === 'neo1-9' ? neoGenesisLugiaGuides[slab.priceVariant] : verifiedEnglishSlabGuides[slab.cardId]
   if (!Array.isArray(linked)) return null
   const [id, path] = linked
   return matchGradedGuide(slab, `https://${PC_HOST}${path}`) ? { id, path } : null

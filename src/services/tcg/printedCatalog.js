@@ -50,8 +50,9 @@ export const printedSets = {
 const literal = value => String(value || '').normalize('NFKD').toLowerCase()
   .replace(/[\u0300-\u036f'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
-export function lorcastQuote(card) {
+export function lorcastQuote(card, finish = null) {
   for (const [field, priceVariant] of [['usd', 'normal'], ['usd_foil', 'foil']]) {
+    if (finish && finish !== priceVariant) continue
     const raw = card?.prices?.[field]
     if (/^\d+(?:\.\d+)?$/.test(String(raw)) && Number.isFinite(Number(raw))) {
       return { price: Number(raw), priceVariant }

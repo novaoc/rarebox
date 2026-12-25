@@ -25,7 +25,7 @@ export function hasIndexedEnglishPrinting(query) {
 
 // Search set labels are presentation only; all price and history joins use
 // the exact id in the published name index, never a guessed set name.
-const setLabels = new Map([['swsh7', 'Evolving Skies'], ['me1', 'Mega Evolution']])
+const setLabels = new Map([['swsh7', 'Evolving Skies'], ['swshp', 'SWSH Black Star Promos'], ['me1', 'Mega Evolution']])
 
 export async function indexedEnglishSets() {
   const counts = new Map()

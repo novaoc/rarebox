@@ -45,11 +45,16 @@ function respond(req) {
   if (url.hostname === 'api.lorcast.com') {
     const chapter = { code: '1', name: 'The First Chapter' }
     const rows = ['42', '207'].map(number => ({
-      id: 'elsa-' + number, name: 'Elsa', version: 'Spirit of Winter', collector_number: number,
+      id: number === '42' ? 'crd_04bca46a8e2d4e9ba0fbdbfc6c99e51e' : 'crd_cbc18e77d7ec4d50bf19650a9a559686',
+      rarity: number === '42' ? 'Legendary' : 'Enchanted', name: 'Elsa', version: 'Spirit of Winter', collector_number: number,
       set: chapter, prices: { usd: number === '42' ? '0.00' : null, usd_foil: '54.12' },
     }))
     if (url.pathname === '/v0/sets') return json({ results: [chapter] })
     if (url.pathname === '/v0/sets/1/cards') return json(rows)
+    if (url.pathname === '/v0/sets/9/cards') return json([{ ...rows[0],
+      id: 'crd_096f0a6be34a4134aaa682c768cceeec', collector_number: '43', set: { code: '9', name: 'Fabled' },
+    }])
+    if (/enchanted/i.test(url.searchParams.get('q'))) return json({ results: [] })
     if (/elsa/i.test(url.searchParams.get('q'))) return json({ results: rows })
   }
   if (url.hostname === 'api.scryfall.com') {
@@ -130,6 +135,12 @@ try {
       await check('Blue-Eyes White Dragon LOB-EN001 Ultra Rare', [['#LOB-EN001', 'Ultra Rare', '$36.00']])
       await check('Blue-Eyes White Dragon LOB-EN001 Secret Rare', [])
       await check('BEWD', [['#ABC-100'], ['#LOB-001'], ['#LOB-EN001', '$36.00'], ['#LOB-EN001', '$0.00']])
+      await check('Elsa Spirit of Winter Enchanted', [['Elsa', 'The First Chapter', '#207', 'Enchanted', 'foil', '$54.12']])
+      await check('Elsa Spirit of Winter Enchanted foil', [['#207', 'Enchanted', 'foil', '$54.12']])
+      await check('Elsa Spirit of Winter Enchanted nonfoil', [])
+      await check('Elsa Spirit of Winter #42 Enchanted', [])
+      await check('Elsa Spirit of Winter Enchanted JP', [])
+      await check('Elsa The First Chapter #207', [['Elsa', '#207', 'Enchanted', 'foil', '$54.12']])
       await check('Lorcana 1 #42', [['Elsa', '#42', '$0.00']])
       await check('Disney Lorcana 1 #207', [['Elsa', '#207', 'foil', '$54.12']])
       await check('Lorcana Elsa #999', [])

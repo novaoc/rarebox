@@ -219,6 +219,8 @@ const lorcana = {
           image: img.small || img.normal || '',
           price: quote.price,
           priceVariant: quote.priceVariant,
+          setId: c.set?.code,
+          _lang: c.lang,
           rarity: c.rarity || '',
         }
       })
