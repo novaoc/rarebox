@@ -136,6 +136,9 @@ try {
     ['Riftbound Origins booster box', 'Sealed', [['Origins - Booster Display', '#635368'], ['Origins - Booster Display Case', '#635369']]],
     ['Terastal Fest ex #217', 'Cards', [['Umbreon ex', '#217 · JP']]],
     ['Teemo Origins #307*', 'Cards', [['Teemo - Swift Scout (Signature)', '#307*']]],
+    ['Teemo OGN-307*', 'Cards', [['Teemo - Swift Scout (Signature)', '#307*']]],
+    ['Jinx OGN-030a', 'Cards', [['Jinx - Demolitionist (Alternate Art)', '#030a']]],
+    ['Jinx OGN-030zz', 'Cards', []],
     ['Gengar vmax JP', 'Cards', [['Gengar VMAX', '#002 · JP'], ['Gengar VMAX', '#020 · JP']]],
     ['Gengar VMAX sGG #020 JP', 'Cards', [['Gengar VMAX', '#020 · JP']]],
   ]

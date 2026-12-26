@@ -129,7 +129,13 @@ export function scopedCatalog(query, providers) {
   if (can('riftbound') && (focused || !anotherGame.test(scope.text))) {
     const compounds = [...scope.text.matchAll(exactRiftCode)].map(hit => exactCode('riftbound', hit[1]))
     const code = oneCode(compounds)
-    if (code) return { game: 'riftbound', code }
+    if (code) {
+      // A short code with a variant suffix is an exact printing request.
+      // If the worker cannot certify it, don't serve a fuzzy sibling.
+      const shortRiftVariant = new RegExp('(?:^|[\\s(])' + escape(code) +
+        '-\\d{1,4}(?:[a-z]{1,2}\\*?|\\*)(?=\\s|$|[,;)])', 'i').test(scope.text)
+      return { game: 'riftbound', code, shortRiftVariant, workerQuery: shortRiftVariant ? q : undefined }
+    }
     if (compounds.length) return null
     const strong = focused === 'riftbound' || !focused && riftSpecial.test(scope.text)
     const phrase = findSetPhrase('riftbound', scope.text, code => strong || code === 'SFD')
