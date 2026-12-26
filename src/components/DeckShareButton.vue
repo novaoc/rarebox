@@ -39,7 +39,7 @@
 <script setup>
 import { computed, onBeforeUnmount, ref, useId } from 'vue'
 import { deckShareUrl } from '../utils/deckShare.js'
-import { shortenWithTinyUrl } from '../utils/shortLink.js'
+import { verifiedShortLink } from '../utils/shortLink.js'
 
 const props = defineProps({ deck: { type: Object, required: true } })
 const dialog = ref(null)
@@ -57,8 +57,8 @@ const links = computed(() => [
 ].filter(item => item.url))
 const hint = computed(() => {
   if (!online.value) return 'You’re offline. You can still copy the full link. Short links need internet access.'
-  if (shortUrl.value) return 'The TinyURL link opens the same snapshot online. For a direct deck preview, use the full link.'
-  return 'Shortening sends the full deck link to TinyURL. Opening the short link requires internet access.'
+  if (shortUrl.value) return 'Verified against the full deck link. If a chat skips the preview, send the full link.'
+  return 'Shortening sends the full deck link to da.gd. Opening the short link requires internet access.'
 })
 
 let revision = 0
@@ -108,10 +108,10 @@ async function shorten() {
   shortening.value = true
   error.value = ''
   try {
-    const short = await shortenWithTinyUrl(url.value, current.signal)
+    const short = await verifiedShortLink(url.value, current.signal)
     if (!current.signal.aborted) shortUrl.value = short
   } catch {
-    if (!current.signal.aborted) error.value = 'Couldn’t shorten this deck link. Try again or copy the full link.'
+    if (!current.signal.aborted) error.value = 'Couldn’t verify the short link. Try again or copy the full link.'
   } finally {
     if (request === current) {
       request = null

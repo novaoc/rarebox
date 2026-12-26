@@ -81,7 +81,6 @@
 <script setup>
 import { ref, onBeforeUnmount, watch, computed } from 'vue'
 import QRCode from 'qrcode'
-import { shortenWithTinyUrl } from '../utils/shortLink.js'
 import { encodeBoothBytes, boothShareUrl, boothTotal, fmtBoothDate, binderItems } from '../utils/booth'
 import { boothQrOptions, SINGLE_BOOTH_QR_LIMIT, useBoothQr } from '../composables/useBoothQr'
 
@@ -162,7 +161,11 @@ async function shorten() {
   shortening.value = true
   shortenError.value = ''
   try {
-    const text = await shortenWithTinyUrl(shareUrl.value, request.signal)
+    const resp = await fetch('https://tinyurl.com/api-create.php?url=' + encodeURIComponent(shareUrl.value), {
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]), referrerPolicy: 'no-referrer',
+    })
+    const text = (await resp.text()).trim()
+    if (!resp.ok || !/^https:\/\/tinyurl\.com\/[a-z0-9_-]+$/i.test(text)) throw new Error('bad response')
     if (run === revision && !request.signal.aborted) shortUrl.value = text
   } catch {
     if (run === revision && !request.signal.aborted) {

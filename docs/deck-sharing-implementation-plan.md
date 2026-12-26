@@ -78,11 +78,11 @@ The maximum token has 7,800 base64url characters or 5,850 compressed bytes. Deco
 
 ### Optional short links
 
-**Shorten for socials** uses Booth’s TinyURL request only after an explicit click. The dialog explains that TinyURL receives the entire public URL and opening a short link needs internet access. The request sends the existing URL unchanged as a single encoded parameter. No second serialization, card filtering, or price snapshot is involved. A successful redirect opens the same deck, including quantities, printings and unmatched cards. Prices can refresh when the recipient opens it.
+**Shorten for socials** uses the da.gd service from Booth’s directory feature only after an explicit click. The dialog explains that da.gd receives the entire public URL and opening a short link needs internet access. The request sends the existing URL unchanged as a single encoded parameter. Rarebox then asks da.gd to expand the code and requires an exact match with the original URL before displaying the short link. No second serialization, card filtering, or price snapshot is involved. A successful redirect opens the same deck, including quantities, printings and unmatched cards. Prices can refresh when the recipient opens it.
 
 Closing the dialog or going offline cancels a pending request. Reconnecting never submits it. A failed or invalid response leaves the full link usable. Each new share starts with the full URL only. The short link depends on the provider and some chat clients may skip previews for redirects. Use the full Rarebox link for a direct preview.
 
-The browser smoke test intercepts TinyURL, compares the destination to the full URL, follows a redirect in a clean profile, and checks the restored deck. It also verifies offline behavior, retry, and copying without sending any test deck to a third party.
+The browser smoke test intercepts da.gd, compares the destination to the full URL, follows a redirect in a clean profile, and checks the restored deck. It also verifies offline behavior, retry, and copying without sending any test deck to a third party.
 
 ### Privacy and preview
 

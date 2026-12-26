@@ -13,7 +13,7 @@ const browser = await puppeteer.launch({ executablePath: process.env.PUPPETEER_E
 const errors = []
 const requests = []
 const shortTargets = []
-const shortLink = 'https://tinyurl.com/deck-smoke'
+const shortLink = 'https://da.gd/deck-smoke'
 const roles = ['rarebox_workspace_v1', 'rarebox_tcg_prefs', 'rarebox_card_db_ready', 'rarebox_decks', 'rarebox_booths']
 const stamp = new Date().toISOString()
 const pokes = played.cards.filter(card => !card.identityStatus)
@@ -51,11 +51,16 @@ async function fresh(width = 390) {
     }
     // Never publish a test snapshot. Simulate a malformed reply, a successful
     // retry, and an actual HTTP redirect to the exact submitted destination.
-    if (u.host === 'tinyurl.com' && u.pathname === '/api-create.php') {
+    if (u.host === 'da.gd' && u.pathname === '/shorten') {
       shortTargets.push(u.searchParams.get('url'))
-      if (req.headers().referer) errors.push('Unexpected TinyURL referrer')
+      if (req.headers().referer) errors.push('Unexpected da.gd referrer')
       return req.respond({ status: 200, contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' },
-        body: shortTargets.length === 1 ? 'https://tinyurl.com.evil.invalid/not-a-link' : shortLink })
+        body: shortTargets.length === 1 ? 'https://da.gd/invalid?bad' : shortLink })
+    }
+    if (u.host === 'da.gd' && u.pathname === '/coshorten/deck-smoke') {
+      const target = shortTargets.at(-1)
+      return req.respond({ status: 200, contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' },
+        body: shortTargets.length === 2 ? target.slice(0, -1) : target })
     }
     if (u.href === shortLink) return req.respond({ status: 302, headers: { location: shortTargets.at(-1) } })
     if (u.origin === base && u.pathname === '/en-prices.json') {
@@ -125,15 +130,19 @@ async function share(page, selector = shareButton, testShortLink = false) {
   assert.equal(await page.evaluate(() => window.copiedDeck), value)
   if (testShortLink) {
     assert.deepEqual(shortTargets, [])
-    assert.match(await page.$eval('dialog[open]', el => el.innerText), /TinyURL/)
-    await page.click(shorten)
-    await page.waitForSelector('dialog[open] [role=alert]')
-    assert.equal(await page.$eval(field, el => el.value), value)
-    assert.equal(await page.$('dialog[open] [aria-label="Short deck link"]'), null)
+    assert.match(await page.$eval('dialog[open]', el => el.innerText), /da\.gd/)
+    // A malformed code or a valid code pointing to a truncated token must fail closed.
+    for (const count of [1, 2]) {
+      await page.click(shorten)
+      await page.waitForSelector('dialog[open] [role=alert]')
+      assert.equal(shortTargets.length, count)
+      assert.equal(await page.$eval(field, el => el.value), value)
+      assert.equal(await page.$('dialog[open] [aria-label="Short deck link"]'), null)
+    }
     await page.click(shorten)
     const shortField = 'dialog[open] [aria-label="Short deck link"]'
     await page.waitForSelector(shortField)
-    assert.deepEqual(shortTargets, [value, value])
+    assert.deepEqual(shortTargets, [value, value, value])
     assert.equal(await page.$eval(shortField, el => el.value), shortLink)
     await page.click('dialog[open] .link-block + .link-block .btn-primary')
     assert.equal(await page.evaluate(() => window.copiedDeck), shortLink)
@@ -237,7 +246,7 @@ try {
   await page.click('.add-btn')
   const edited = await share(page, shareButton, true)
   assert.equal(await share(page), edited)
-  assert.equal(shortTargets.length, 2)
+  assert.equal(shortTargets.length, 3)
   const copy = await decodeDeck(new URL(edited).searchParams.get('d'))
   assert.equal(copy.name, 'Revised deck')
   assert.equal(copy.cards.find(c => c.name === 'Dreepy').quantity, 5)
@@ -279,7 +288,7 @@ try {
   assert.equal(other.url(), edited)
   assert.equal((await other.$$('.deck-card-row')).length, copy.cards.length)
   assert.deepEqual(await decodeDeck(new URL(await share(other)).searchParams.get('d')), copy)
-  assert.equal(shortTargets.length, 2)
+  assert.equal(shortTargets.length, 3)
   console.log('PASS opt-in shortening, offline, no auto-upload, invalid reply, retry, copy and lossless redirect')
   assert.match(await other.$eval('.edit-title', el => el.innerText), /Revised deck/)
   assert.equal(await other.$eval('.pill-num', e => e.innerText), '—')
