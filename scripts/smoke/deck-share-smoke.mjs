@@ -12,6 +12,8 @@ const browser = await puppeteer.launch({ executablePath: process.env.PUPPETEER_E
   headless: true, args: ['--no-sandbox', '--disable-background-networking'] })
 const errors = []
 const requests = []
+const shortTargets = []
+const shortLink = 'https://tinyurl.com/deck-smoke'
 const roles = ['rarebox_workspace_v1', 'rarebox_tcg_prefs', 'rarebox_card_db_ready', 'rarebox_decks', 'rarebox_booths']
 const stamp = new Date().toISOString()
 const pokes = played.cards.filter(card => !card.identityStatus)
@@ -47,6 +49,15 @@ async function fresh(width = 390) {
       requests.push(u.host + u.pathname)
       if (req.headers().referer?.includes('?d=')) errors.push('Leaked deck referrer')
     }
+    // Never publish a test snapshot. Simulate a malformed reply, a successful
+    // retry, and an actual HTTP redirect to the exact submitted destination.
+    if (u.host === 'tinyurl.com' && u.pathname === '/api-create.php') {
+      shortTargets.push(u.searchParams.get('url'))
+      if (req.headers().referer) errors.push('Unexpected TinyURL referrer')
+      return req.respond({ status: 200, contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' },
+        body: shortTargets.length === 1 ? 'https://tinyurl.com.evil.invalid/not-a-link' : shortLink })
+    }
+    if (u.href === shortLink) return req.respond({ status: 302, headers: { location: shortTargets.at(-1) } })
     if (u.origin === base && u.pathname === '/en-prices.json') {
       return json({ schema: 2, stamp: stale ? '2020-01-01' : stamp, prices, variants })
     }
@@ -96,7 +107,9 @@ const waitDeck = async page => {
   await page.waitForFunction(() => !document.querySelector('.load-state .spinner'))
   assert.equal(await page.$('.loader-overlay'), null)
 }
-async function share(page, selector = '.deck-builder-actions > .btn-primary') {
+const shareButton = '.deck-builder-actions > .btn-primary'
+const shorten = 'dialog[open] .shorten'
+async function share(page, selector = shareButton, testShortLink = false) {
   await page.click(selector)
   const field = 'dialog[open] input[aria-label="Full deck link"]'
   await page.waitForSelector(field, { visible: true })
@@ -110,6 +123,22 @@ async function share(page, selector = '.deck-builder-actions > .btn-primary') {
   await page.click('dialog[open] .modal-footer .btn-primary')
   await page.waitForFunction(() => document.querySelector('dialog[open] .modal-footer .btn-primary')?.textContent === 'Copied!')
   assert.equal(await page.evaluate(() => window.copiedDeck), value)
+  if (testShortLink) {
+    assert.deepEqual(shortTargets, [])
+    assert.match(await page.$eval('dialog[open]', el => el.innerText), /TinyURL/)
+    await page.click(shorten)
+    await page.waitForSelector('dialog[open] [role=alert]')
+    assert.equal(await page.$eval(field, el => el.value), value)
+    assert.equal(await page.$('dialog[open] [aria-label="Short deck link"]'), null)
+    await page.click(shorten)
+    const shortField = 'dialog[open] [aria-label="Short deck link"]'
+    await page.waitForSelector(shortField)
+    assert.deepEqual(shortTargets, [value, value])
+    assert.equal(await page.$eval(shortField, el => el.value), shortLink)
+    await page.click('dialog[open] .link-block + .link-block .btn-primary')
+    assert.equal(await page.evaluate(() => window.copiedDeck), shortLink)
+    assert.equal(await page.$eval(field, el => el.value), value)
+  }
   await page.click('dialog[open] .modal-header button')
   return value
 }
@@ -189,7 +218,13 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await waitDeck(page)
   assert.match(await page.$eval('.coverage', e => e.innerText), /51 of 60/)
+  await page.click(shareButton)
+  await page.waitForSelector(shorten + ':disabled')
+  assert.equal(await page.$eval('dialog[open] input', el => el.value), url)
   await page.setOfflineMode(false)
+  await page.waitForSelector(shorten + ':enabled')
+  await page.click('dialog[open] .modal-header button')
+  assert.deepEqual(shortTargets, [])
   await page.click('.edit-title')
   await page.$eval('.name-input', el => el.select())
   await page.keyboard.type('Revised deck')
@@ -200,7 +235,9 @@ try {
   await page.keyboard.press('Enter')
   await page.waitForSelector('.add-btn')
   await page.click('.add-btn')
-  const edited = await share(page)
+  const edited = await share(page, shareButton, true)
+  assert.equal(await share(page), edited)
+  assert.equal(shortTargets.length, 2)
   const copy = await decodeDeck(new URL(edited).searchParams.get('d'))
   assert.equal(copy.name, 'Revised deck')
   assert.equal(copy.cards.find(c => c.name === 'Dreepy').quantity, 5)
@@ -237,8 +274,13 @@ try {
 
   const other = await fresh(280)
   stale = true
-  await go(other, edited)
+  await go(other, shortLink)
   await waitDeck(other)
+  assert.equal(other.url(), edited)
+  assert.equal((await other.$$('.deck-card-row')).length, copy.cards.length)
+  assert.deepEqual(await decodeDeck(new URL(await share(other)).searchParams.get('d')), copy)
+  assert.equal(shortTargets.length, 2)
+  console.log('PASS opt-in shortening, offline, no auto-upload, invalid reply, retry, copy and lossless redirect')
   assert.match(await other.$eval('.edit-title', el => el.innerText), /Revised deck/)
   assert.equal(await other.$eval('.pill-num', e => e.innerText), '—')
   assert.equal(await other.evaluate(() => document.documentElement.scrollWidth), 280)

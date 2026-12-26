@@ -74,7 +74,15 @@ The version 1 wire representation is a UTF-8 JSON array.
 
 The row retains the provider's printing ID, including variant suffixes. Language defaults to English. Empty trailing strings are omitted and a final `1` marks a source-only row. The decoder rejects unknown versions, games and invalid fields before exposing any rows. It preserves list order and the core, sample, event or unverified label. Only explicit sharing builds a URL. No deck ID, shelf data, prices, artwork URLs or source-account details are serialized.
 
-The maximum token has 7,800 base64url characters or 5,850 compressed bytes. Decoding stops at 96 KiB of JSON. A deck can contain 1–250 rows, 1–999 copies per row and up to 2,000 total copies. These are transport limits. The editor does not check event legality. The Node 22 regression fixtures measured 811 characters for the published 60-card played list and 5,147 for a synthetic 100-printing Commander deck. Large links can exceed chat message limits. The share dialog warns above 2,000 characters and never contacts a shortening service.
+The maximum token has 7,800 base64url characters or 5,850 compressed bytes. Decoding stops at 96 KiB of JSON. A deck can contain 1–250 rows, 1–999 copies per row and up to 2,000 total copies. These are transport limits. The editor does not check event legality. The Node 22 regression fixtures measured 811 characters for the published 60-card played list and 5,147 for a synthetic 100-printing Commander deck. Large links can exceed chat message limits. The share dialog warns above 2,000 characters. The full link remains available to copy or share, including offline.
+
+### Optional short links
+
+**Shorten for socials** uses Booth’s TinyURL request only after an explicit click. The dialog explains that TinyURL receives the entire public URL and opening a short link needs internet access. The request sends the existing URL unchanged as a single encoded parameter. No second serialization, card filtering, or price snapshot is involved. A successful redirect opens the same deck, including quantities, printings and unmatched cards. Prices can refresh when the recipient opens it.
+
+Closing the dialog or going offline cancels a pending request. Reconnecting never submits it. A failed or invalid response leaves the full link usable. Each new share starts with the full URL only. The short link depends on the provider and some chat clients may skip previews for redirects. Use the full Rarebox link for a direct preview.
+
+The browser smoke test intercepts TinyURL, compares the destination to the full URL, follows a redirect in a clean profile, and checks the restored deck. It also verifies offline behavior, retry, and copying without sending any test deck to a third party.
 
 ### Privacy and preview
 
