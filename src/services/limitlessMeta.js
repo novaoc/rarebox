@@ -84,7 +84,7 @@ export function normalizeLimitlessDeck(game, row, event, index = new Map()) {
   const eventDate = new Date(event.date).toISOString().slice(0, 10)
   return {
     name: row.deck.name + ' · #' + row.placing + ' · ' + eventDate,
-    archetype: row.deck.name, game, listKind: 'event',
+    archetype: row.deck.name, game, format: config.format, listKind: 'event',
     eventDate, sourceUrl: 'https://play.limitlesstcg.com/tournament/' + event.id + '/standings',
     description: 'Placed #' + row.placing + ' · ' + event.name + ' · ' + eventDate + ' (UTC)',
     meta: { rank: row.placing, eventPlayers: event.players },

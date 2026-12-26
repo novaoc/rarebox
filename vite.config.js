@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import deckShare from './api/deck-share.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -42,7 +43,15 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), rareboxServiceWorker()],
+  plugins: [vue(), rareboxServiceWorker(), {
+    name: 'rarebox-deck-preview',
+    configurePreviewServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (req.url.split('?')[0] !== '/decks/share') return next()
+        deckShare(req, res).catch(next)
+      })
+    },
+  }],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },

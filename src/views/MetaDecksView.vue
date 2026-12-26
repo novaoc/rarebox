@@ -61,6 +61,7 @@
           <button class="btn btn-ghost btn-sm" @click="expanded = expanded === deck.name ? null : deck.name">
             {{ expanded === deck.name ? 'Hide List' : 'View List' }}
           </button>
+          <DeckShareButton v-if="deck.cards.every(card => card.cardId)" :deck="deck" />
         </div>
 
         <!-- Expanded card list -->
@@ -81,6 +82,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import DeckShareButton from '../components/DeckShareButton.vue'
 import { useDeckStore } from '../stores/decks'
 import { fetchLiveMetaDecks, getMetaExamples, META_SOURCES } from '../services/metaDecksApi'
 

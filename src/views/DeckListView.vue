@@ -81,8 +81,8 @@
         </div>
         <div class="deck-card-preview" v-if="deck.cards.length > 0">
           <img
-            v-for="card in deck.cards.filter(c => c.image).slice(0, 5)"
-            :key="card.cardId"
+            v-for="(card, index) in deck.cards.filter(c => c.image).slice(0, 5)"
+            :key="index"
             :src="card.image"
             class="deck-preview-img"
             loading="lazy"

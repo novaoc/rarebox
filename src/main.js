@@ -18,6 +18,7 @@ installOfflineArtFallback()
 // The durable browse cache (IndexedDB) grew without bound before — cap it
 // once per session, after startup work has settled
 setTimeout(() => {
+  if (router.currentRoute.value.name === 'SharedDeck') return
   import('./services/tcg/providers').then(m => m.sweepBrowseCache()).catch(() => {})
   // One Piece market moves; the cached card DB doesn't — merge fresh
   // TCGplayer prices in once a day (stamp-gated inside)
@@ -46,7 +47,9 @@ app.config.warnHandler = (msg, instance, trace) => {
 app.use(createPinia())
 app.use(router)
 app.component('apexchart', DeferredChart)
-app.mount('#app')
+// Resolve a cold share before App can mount any collection or onboarding UI.
+if (router.resolve(location.pathname).name === 'SharedDeck') router.isReady().then(() => app.mount('#app'))
+else app.mount('#app')
 
 // Also catch unhandled promise rejections
 window.addEventListener('unhandledrejection', (e) => {

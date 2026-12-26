@@ -1,6 +1,6 @@
 # Deck sharing — implementation handoff
 
-Status: proposal only. This draft PR supplies the product specification; it is not the implementation. A separate agent will continue the work on this branch when assigned by the maintainer. Do not merge or deploy the proposal as a finished feature.
+The draft now includes an implementation. Keep it open for review and deployment checks. The [implementation notes](#implementation-notes) describe the wire format and how to verify it.
 
 ## Goal
 
@@ -58,3 +58,38 @@ Each shared deck URL must have a real, per-deck Open Graph preview when pasted t
 Battle simulator integration/training, deck discovery/community feed, persistent public deck hosting, accounts, rankings, social analytics, redesign of landing page, modifying private collections, and changing vendor transport semantics. Future simulator compatibility is an architectural opportunity but not part of this PR. Keep scope focused on deck sharing.
 
 Read `AGENTS.md` and the engineering playbook first. This spec is the baseline from the maintainer's request; inspect current source and existing conventions before implementation. Work through reversible blockers yourself, test through the actual user-facing entry point, and state what you could not verify.
+
+## Implementation notes
+
+### Portable links
+
+`https://rarebox.io/decks/share?d=<token>` carries the whole snapshot in one query parameter. The static route takes precedence over local deck IDs and fits the existing service worker navigation allowlist. A fragment would keep the deck off the HTTP request and prevent link previews. This feature therefore uses the booth gzip and base64url approach with a separate public payload. Booth fragments, QR frames, short links and encrypted pairing stay unchanged.
+
+The version 1 wire representation is a UTF-8 JSON array.
+
+```text
+[1, game, title, format, listKind, rows]
+[quantity, cardId, name, setCode, number, setName, language, finish, rarity, productId, sourceOnly]
+```
+
+The row retains the provider's printing ID, including variant suffixes. Language defaults to English. Empty trailing strings are omitted and a final `1` marks a source-only row. The decoder rejects unknown versions, games and invalid fields before exposing any rows. It preserves list order and the core, sample, event or unverified label. Only explicit sharing builds a URL. No deck ID, shelf data, prices, artwork URLs or source-account details are serialized.
+
+The maximum token has 7,800 base64url characters or 5,850 compressed bytes. Decoding stops at 96 KiB of JSON. A deck can contain 1–250 rows, 1–999 copies per row and up to 2,000 total copies. These are transport limits. The editor does not check event legality. The Node 22 regression fixtures measured 811 characters for the published 60-card played list and 5,147 for a synthetic 100-printing Commander deck. Large links can exceed chat message limits. The share dialog warns above 2,000 characters and never contacts a shortening service.
+
+### Privacy and preview
+
+Anyone who receives the link can read the name and list. The browser, chat provider, preview crawler and first-party hosting infrastructure can see the URL and may retain it in history or access logs. Keep personal information out of deck titles. The application does not log the payload or store a server copy. A public snapshot has no central revocation mechanism.
+
+The first Vercel rewrite sends this path to `api/deck-share.js`. The function includes the built `dist/index.html` using [Vercel function configuration](https://vercel.com/docs/project-configuration/vercel-json#functions). It decodes locally and inserts escaped title, description, canonical URL, Open Graph and Twitter fields into that shell before serving it to every user agent. It uses a fixed 512×512 Rarebox icon. Malformed links get generic HTML and HTTP 400. Responses set `noindex`, `no-referrer` and `private, no-store`. Social networks can independently cache previews. No prices appear in preview metadata.
+
+### First visit and quotes
+
+The public route defers collection startup and the cross-game background refresh. A valid snapshot opens an in-memory Pinia draft. Only `Save to My Decks` appends a fresh local ID. Editing and re-sharing leave the incoming URL unchanged. Normal home navigation restores the existing role routing and setup flow. The per-game loader uses the normal IndexedDB catalog cache without setting game preferences or the global setup flag. The service worker can serve its generic installed shell offline and the browser still decodes the same query.
+
+The game allowlist matches all six active entries in `TCGS`. The existing loader has one representative Magic printing per oracle card and one initial Yu-Gi-Oh! set per passcode. A missing or different printing may need a separate provider lookup. Japanese Pokémon and One Piece use their game's additional catalogs. Unconfirmed releases, source-only entries, expired quotes and guide-only values remain unpriced. The subtotal counts every priced copy, including zero-dollar quotes, independently of shelf ownership. A saved local deck retains the separate estimate to finish it.
+
+### Verification
+
+Run `npm run eval:harness`, `npm run eval:danger`, `npm run build` and `npm run smoke:browser` with the project Node version and `PUPPETEER_EXECUTABLE_PATH`. The browser command includes `scripts/smoke/deck-share-smoke.mjs`. It exercises the built Vite preview with the same HTTP handler, controlled provider feeds, isolated profiles and an offline reload. Additional regression checks are `node scripts/smoke/deck-builder-smoke.mjs`, `node scripts/smoke/booth-offline-smoke.mjs` and `node scripts/test_remote_protocol.mjs`.
+
+Before release, use two public test decks on the deployed preview. Request both URLs directly with a Discordbot user agent and check the raw tags, HTTP status and built script references. Verify an actual unfurl in an approved channel and native share on iOS Safari. Local browser emulation cannot verify those integrations.

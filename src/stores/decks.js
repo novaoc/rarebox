@@ -2,8 +2,10 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { usePortfolioStore } from './portfolio'
 import { getMarketPrice } from '../services/pokemonApi'
-import { multiSearch, resolveCard, searchRiftboundBySet, searchLorcanaBySet, collectorNumberKey } from '../services/tcg/multiSearch'
+import { multiSearch, searchRiftboundBySet, searchLorcanaBySet, collectorNumberKey } from '../services/tcg/multiSearch'
+import { printingFields, printingKey } from '../utils/deckShare.js'
 
+const DRAFT = Symbol('shared deck')
 const STORAGE_KEY = 'rarebox_decks'
 export const hasDeckPrice = price => Number.isFinite(price) && price >= 0
 
@@ -33,7 +35,41 @@ function setDisplayName(set, fallback = '') {
 export const useDeckStore = defineStore('decks', () => {
   const decks = ref(loadFromStorage())
 
-  function persist() {
+  // A draft never enters the array serialized by persist() or backup.
+  const draft = ref(null)
+  const draftSaved = ref(false)
+  const findDeck = id => id === DRAFT ? draft.value : decks.value.find(d => d.id === id)
+
+  function openDraft(snapshot) {
+    draft.value = { ...snapshot, id: DRAFT }
+    draftSaved.value = false
+  }
+
+  function closeDraft() {
+    draft.value = null
+  }
+
+  function saveDraft() {
+    if (!draft.value || draftSaved.value || window.__rareboxImporting) return false
+    try {
+      // Re-read before appending. A second tab could have saved since this link opened.
+      const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+      if (!Array.isArray(existing)) return false
+      const copy = { ...draft.value, id: generateId(), createdAt: new Date().toISOString(),
+        cards: draft.value.cards.map(card => ({ ...card })) }
+      const next = [...existing, copy]
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+      decks.value = next
+      draftSaved.value = true
+      return true
+    } catch { return false }
+  }
+
+  function persist(id) {
+    if (id === DRAFT) {
+      draftSaved.value = false
+      return
+    }
     if (typeof window !== 'undefined' && window.__rareboxImporting) return
     saveToStorage(decks.value)
   }
@@ -54,10 +90,10 @@ export const useDeckStore = defineStore('decks', () => {
   }
 
   function updateDeck(id, updates) {
-    const idx = decks.value.findIndex(d => d.id === id)
-    if (idx === -1) return
-    decks.value[idx] = { ...decks.value[idx], ...updates }
-    persist()
+    const deck = findDeck(id)
+    if (!deck) return
+    Object.assign(deck, updates)
+    persist(id)
   }
 
   function deleteDeck(id) {
@@ -68,79 +104,58 @@ export const useDeckStore = defineStore('decks', () => {
   // ── Card operations ───────────────────────────────────────────────────
 
   function addCardToDeck(deckId, card, quantity = 1) {
-    const deck = decks.value.find(d => d.id === deckId)
-    if (!deck) return
-
-    const existing = deck.cards.find(c => c.cardId === card.id)
-    if (existing) {
-      existing.quantity += quantity
-    } else {
-      const rawSet = card.set
-      const setName = setDisplayName(rawSet)
-      const setCode = typeof rawSet === 'object' ? (rawSet?.id || '') : ''
-      // $0 is a real market price — never collapse with || null
-      const raw = card.price != null ? card.price : getMarketPrice(card)
-      const p = typeof raw === 'number' ? raw : raw?.price
-      const price = hasDeckPrice(p) ? p : null
-      const image = card.image || card.images?.small || ''
-      const game = card.game || deck.game || 'pokemon'
-
-      deck.cards.push({
-        cardId: card.id,
-        name: card.name,
-        setName,
-        setCode,
-        number: card.number || '',
-        quantity,
-        price,
-        image,
-        game,
-      })
-    }
-    persist()
+    const deck = findDeck(deckId)
+    if (!deck || (card.game && card.game !== deck.game)) return
+    const rawSet = card.set
+    const raw = deckId === DRAFT ? null : card.price ?? getMarketPrice(card)
+    const price = typeof raw === 'number' ? raw : raw?.price
+    return addCardRaw(deckId, {
+      cardId: card.id, name: card.name, quantity, price,
+      setName: setDisplayName(rawSet),
+      setCode: rawSet?.id || card.setId || card._raw?.set?.code || card._raw?.set?.set_id || card._raw?.set?.id || '',
+      number: card.number ?? '',
+      image: card.image || card.images?.small || '',
+      ...printingFields(card),
+    })
   }
 
   function addCardRaw(deckId, cardData) {
-    const deck = decks.value.find(d => d.id === deckId)
+    const deck = findDeck(deckId)
     if (!deck) return
-
-    const existing = deck.cards.find(c => c.cardId === cardData.cardId)
-    if (existing) {
-      existing.quantity += cardData.quantity || 1
-    } else {
-      deck.cards.push({
-        cardId: cardData.cardId,
-        name: cardData.name,
-        setName: cardData.setName || '',
-        setCode: cardData.setCode || '',
-        number: cardData.number || '',
-        quantity: cardData.quantity || 1,
-        price: hasDeckPrice(cardData.price) ? cardData.price : null,
-        ...(cardData.identityStatus === 'source-only' ? { identityStatus: 'source-only' } : {}),
-        image: cardData.image || '',
-        game: cardData.game || deck.game || 'pokemon',
-      })
+    const source = cardData.identityStatus === 'source-only'
+    const card = {
+      cardId: cardData.cardId,
+      name: cardData.name,
+      setName: cardData.setName || '',
+      setCode: cardData.setCode || '',
+      number: cardData.number ?? '',
+      quantity: cardData.quantity || 1,
+      price: !source && hasDeckPrice(cardData.price) ? cardData.price : null,
+      ...(source ? { identityStatus: 'source-only' } : {}),
+      image: cardData.image || '',
+      game: cardData.game || deck.game || 'pokemon',
+      ...printingFields(cardData),
     }
-    persist()
+    const key = printingKey(card)
+    const existing = deck.cards.find(c => printingKey(c) === key)
+    if (existing) existing.quantity += card.quantity
+    else deck.cards.push(card)
+    persist(deckId)
+    return existing || deck.cards.at(-1)
   }
 
-  function updateCardQuantity(deckId, cardId, quantity) {
-    const deck = decks.value.find(d => d.id === deckId)
+  function updateCardQuantity(deckId, row, quantity) {
+    const deck = findDeck(deckId)
     if (!deck) return
-    if (quantity <= 0) {
-      deck.cards = deck.cards.filter(c => c.cardId !== cardId)
-    } else {
-      const card = deck.cards.find(c => c.cardId === cardId)
-      if (card) card.quantity = quantity
-    }
-    persist()
+    const index = typeof row === 'object' ? deck.cards.indexOf(row) : deck.cards.findIndex(c => c.cardId === row)
+    if (index < 0) return
+    if (quantity <= 0) deck.cards.splice(index, 1)
+    else deck.cards[index].quantity = quantity
+    persist(deckId)
   }
 
-  function removeCardFromDeck(deckId, cardId) {
-    const deck = decks.value.find(d => d.id === deckId)
-    if (!deck) return
-    deck.cards = deck.cards.filter(c => c.cardId !== cardId)
-    persist()
+  function removeCardFromDeck(deckId, row) {
+    updateCardQuantity(deckId, row, 0)
   }
 
   // ── Stats ─────────────────────────────────────────────────────────────
@@ -160,10 +175,12 @@ export const useDeckStore = defineStore('decks', () => {
   })
 
   function getDeckStats(deckId) {
-    const deck = decks.value.find(d => d.id === deckId)
+    const deck = findDeck(deckId)
     if (!deck) return null
 
-    const ownedMap = ownership.value
+    const ownedMap = deckId === DRAFT ? Object.create(null) : ownership.value
+    let fullCostCents = 0
+    let pricedCards = 0
     let totalCostCents = 0
     let pricedNeededCards = 0
     let unmatchedCards = 0
@@ -183,6 +200,8 @@ export const useDeckStore = defineStore('decks', () => {
       neededCards += stillNeeded
       if (!unmatched && hasDeckPrice(card.price)) {
         // Market estimates are in USD. Sum in cents to avoid binary rounding drift.
+        fullCostCents += Math.round(card.price * 100) * needed
+        pricedCards += needed
         totalCostCents += Math.round(card.price * 100) * stillNeeded
         pricedNeededCards += stillNeeded
       }
@@ -190,6 +209,8 @@ export const useDeckStore = defineStore('decks', () => {
 
     return {
       totalCards,
+      fullCost: fullCostCents / 100,
+      pricedCards,
       ownedCards,
       neededCards,
       totalCost: totalCostCents / 100,
@@ -259,6 +280,7 @@ export const useDeckStore = defineStore('decks', () => {
 
   async function importMetaDeck(metaDeck) {
     const deck = createDeck(metaDeck.name, metaDeck.game || 'pokemon')
+    if (metaDeck.format) updateDeck(deck.id, { format: metaDeck.format })
     if (['core', 'example', 'event', 'unverified'].includes(metaDeck.listKind)) {
       updateDeck(deck.id, {
         listKind: metaDeck.listKind,
@@ -268,6 +290,7 @@ export const useDeckStore = defineStore('decks', () => {
     const promises = metaDeck.cards.map(async (card) => {
       if (card.cardId) {
         addCardRaw(deck.id, {
+          ...printingFields(card),
           cardId: card.cardId,
           name: card.name,
           setName: card.setName || '',
@@ -289,6 +312,7 @@ export const useDeckStore = defineStore('decks', () => {
 
       if (fullCard) {
         addCardRaw(deck.id, {
+          ...printingFields(fullCard),
           cardId: fullCard.id,
           name: card.name,
           setName: setDisplayName(fullCard.set, card.setName || ''),
@@ -311,6 +335,7 @@ export const useDeckStore = defineStore('decks', () => {
           fallbackId = `ygo-${card.number}`
         }
         addCardRaw(deck.id, {
+          ...printingFields(card),
           cardId: fallbackId,
           name: card.name,
           setName: card.setName || '',
@@ -328,22 +353,22 @@ export const useDeckStore = defineStore('decks', () => {
     return deck
   }
 
-  async function refreshDeckPrices(deckId) {
-    const deck = decks.value.find(d => d.id === deckId)
+  async function refreshDeckPrices(deckId, rows = null) {
+    const deck = findDeck(deckId)
     if (!deck) return
-    const promises = deck.cards.map(async (card) => {
-      if (card.identityStatus === 'source-only' || hasDeckPrice(card.price)) return
-      try {
-        const fullCard = await resolveCard(card.cardId, card.game)
-        if (hasDeckPrice(fullCard?.price)) card.price = fullCard.price
-      } catch {}
+    const { priceDeck } = await import('../services/deckPrices.js')
+    const cards = rows || deck.cards.filter(c => deckId === DRAFT || !hasDeckPrice(c.price))
+    await priceDeck(deck.game, cards, (card, result) => {
+      if (findDeck(deckId) !== deck) return false
+      if (!deck.cards.includes(card)) return
+      card.price = hasDeckPrice(result?.price) ? result.price : null
+      if (result?.image) card.image = result.image
     })
-    await Promise.allSettled(promises)
-    persist()
+    if (deckId !== DRAFT) persist()
   }
 
   return {
-    decks,
+    decks, draft, draftSaved, openDraft, closeDraft, saveDraft,
     createDeck,
     updateDeck,
     deleteDeck,
