@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { gzipSync, gunzipSync } from 'node:zlib'
+import { gzipSync, gunzipSync, deflateSync, inflateSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { DECK_GAMES, MAX_TOKEN, deckShareUrl, decodeDeck, printingKey } from '../../src/utils/deckShare.js'
 import { matchesPrinting } from '../../src/services/deckPrices.js'
@@ -23,6 +23,26 @@ assert.equal(original.cards.length, 25)
 assert.equal(original.cards.reduce((n, card) => n + card.quantity, 0), 60)
 assert.equal(original.cards.filter(c => c.identityStatus === 'source-only').length, 3)
 assert.equal(await urlFor(original), link)
+const wire = inflateSync(Buffer.from(token(link), 'base64url'))
+assert.equal(wire[0], 2)
+const compact = value => deflateSync(value).toString('base64url')
+for (const bad of [
+  [3, ...wire.slice(1)], [2, 6, ...wire.slice(2)], [2, 0, 5, ...wire.slice(3)],
+  [...wire, 0], wire.slice(0, -1), Buffer.alloc(100000),
+  // Version, game, kind, title, empty format, one record, then bad data.
+  ...[[0, 1, 123], [7], [8, 3], [8, 112], [127, 0], [128, 0], [255, 255, 255, 255, 255]]
+    .map(tail => [2, 0, 0, 1, 65, 0, 1, ...tail]),
+]) await assert.rejects(decodeDeck(compact(Buffer.from(bad))))
+
+// Sharing must preserve each exceptional row even when it shares an ID
+// with a common indexed printing. Include a large quantity and a repeated row.
+const first = original.cards[0]
+const mixed = { ...original, cards: [...original.cards, first, { ...first, _lang: 'ja' },
+  { ...first, priceVariant: 'reverseHolofoil', quantity: 999, tcgplayerId: '01234' },
+  { ...first, number: '0128', rarity: 'promo' }, { ...first, identityStatus: 'source-only' }] }
+const mixedToken = token(await urlFor(mixed))
+assert.equal(Buffer.from(mixedToken, 'base64url')[0], 0x78)
+assert.deepEqual(await decodeDeck(mixedToken), mixed)
 
 for (const game of Object.keys(DECK_GAMES)) {
   const card = { cardId: 'exact-1', name: 'Mew & みゅう', setName: 'Test', setCode: 'set',
@@ -95,4 +115,4 @@ for (const tokens of [[], ['"><script>'], [token(link), token(hostile)]]) {
   assert.ok(!html.includes(played.name))
 }
 assert.deepEqual(JSON.parse(read('vercel.json')).rewrites[0], { source: '/decks/share', destination: '/api/deck-share' })
-console.log(`PASS deck shares: six games, identity, hostile input, OG, ${link.length}-char played list and ${largeLink.length}-char Commander fixture`)
+console.log(`PASS deck shares: six games, identity, hostile input, OG, ${link.length}-char played list and ${largeLink.length}-char synthetic inline fallback`)

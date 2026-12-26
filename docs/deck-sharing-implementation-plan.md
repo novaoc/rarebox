@@ -32,7 +32,7 @@ Reuse the **portable payload and link-sharing approach** from vendors, not booth
 
 Use a versioned, compact, deterministic schema for a deck snapshot: version, exact game/format when available, deck title, and entries with canonical printing/product identity and integer quantity. Preserve source-only identities such as unresolved meta card names, set/collector number and language rather than silently dropping or substituting them. Preserve exact variant/finish/language if the existing deck system supports them; do not silently merge different printings. Include only the safe minimal display metadata needed for an unresolved or offline entry. Don't encode account/session IDs, collection ownership, inventory, internal local IDs, wallet details, cost basis, personal information, or private metadata. Encode a share only on explicit user action; make clear that anyone with the link can read it.
 
-A valid deck URL must be sufficient to reconstruct the deck independently, including after clearing local storage. Use existing compressed/base64url patterns, bounded compressed and decompressed length, validated schema/version and allowlisted games, card count/quantity/string limits, safe decoding and escaping, no executable HTML or untrusted external image URLs. Fail clearly on malformed/oversized/unsupported links; never mutate data on failed or partial decoding. Establish a tested URL length budget for real decks (including long custom/format-specific lists). If an optional existing shortener is appropriate for long URLs, keep the full canonical self-contained Rarebox link available and the offline path intact; disclose any third-party transmission and don't automatically send data to a third-party service. Do not introduce a central deck database, mandatory backend storage, authentication, tracking, or URL logging of deck contents.
+A valid deck URL must be sufficient to reconstruct the deck independently, including after clearing local storage. Use existing compressed/base64url patterns, bounded compressed and decompressed length, validated schema/version and allowlisted games, card count/quantity/string limits, safe decoding and escaping, no executable HTML or untrusted external image URLs. Fail clearly on malformed/oversized/unsupported links; never mutate data on failed or partial decoding. Establish a tested URL length budget for real decks (including long custom/format-specific lists). Share direct Rarebox URLs only. Do not send deck links to a shortener. Do not introduce a central deck database, mandatory backend storage, authentication, tracking, or URL logging of deck contents.
 
 Game support: use all TCGs already supported correctly by Deck Builder; trace the live registry and report any mismatch rather than invent support. Include lawful custom and competitive/meta decks, not only Pokémon. Display incomplete lists with clear limitations. Do not enforce official deck legality on a casual/custom deck unless the existing editor explicitly does so; format validation can be informative.
 
@@ -63,36 +63,57 @@ Read `AGENTS.md` and the engineering playbook first. This spec is the baseline f
 
 ### Portable links
 
-`https://rarebox.io/decks/share?d=<token>` carries the whole snapshot in one query parameter. The static route takes precedence over local deck IDs and fits the existing service worker navigation allowlist. A fragment would keep the deck off the HTTP request and prevent link previews. This feature therefore uses the booth gzip and base64url approach with a separate public payload. Booth fragments, QR frames, short links and encrypted pairing stay unchanged.
+`https://rarebox.io/decks/share?d=<token>` carries the deck in one query parameter. The static route takes precedence over local IDs and fits the service worker navigation allowlist. The query reaches the preview function before JavaScript. The app never sends the link to a shortener. Booth fragments, QR frames, existing Booth short links and encrypted pairing are unchanged.
 
-The version 1 wire representation is a UTF-8 JSON array.
+The encoder compares two representations and uses the smaller compressed payload. Both are unpadded base64url. Legacy links work without a dictionary. Any deck can use the legacy representation when a dictionary is unavailable, subject to the same URL limit.
+
+#### Version 1
+
+The original gzip payload contains a UTF-8 JSON array.
 
 ```text
 [1, game, title, format, listKind, rows]
 [quantity, cardId, name, setCode, number, setName, language, finish, rarity, productId, sourceOnly]
 ```
 
-The row retains the provider's printing ID, including variant suffixes. Language defaults to English. Empty trailing strings are omitted and a final `1` marks a source-only row. The decoder rejects unknown versions, games and invalid fields before exposing any rows. It preserves list order and the core, sample, event or unverified label. Only explicit sharing builds a URL. No deck ID, shelf data, prices, artwork URLs or source-account details are serialized.
+English is the default language. A final `1` marks a source-only row. Trailing empty values are omitted.
 
-The maximum token has 7,800 base64url characters or 5,850 compressed bytes. Decoding stops at 96 KiB of JSON. A deck can contain 1–250 rows, 1–999 copies per row and up to 2,000 total copies. These are transport limits. The editor does not check event legality. The Node 22 regression fixtures measured 811 characters for the published 60-card played list and 5,147 for a synthetic 100-printing Commander deck. Large links can exceed chat message limits. The share dialog warns above 2,000 characters. The full link remains available to copy or share, including offline.
+#### Version 2
 
-### Optional short links
+The zlib stream contains a version byte, game and list-kind bytes, length-prefixed UTF-8 title and format, and a row count. Numbers use unsigned base-128 varints. A zero row tag introduces a length-prefixed literal v1 row. Other tags combine a zigzag delta from the previous printing index with the quantity. Quantities of eight or more use an additional varint. A flags byte preserves the set label, presence of rarity and product ID, optional literal product ID and finish. The wire constants in `src/utils/deckBinary.js` are frozen.
 
-**Shorten for socials** uses the da.gd service from Booth’s directory feature only after an explicit click. The dialog explains that da.gd receives the entire public URL and opening a short link needs internet access. The request sends the existing URL unchanged as a single encoded parameter. Rarebox then asks da.gd to expand the code and requires an exact match with the original URL before displaying the short link. No second serialization, card filtering, or price snapshot is involved. A successful redirect opens the same deck, including quantities, printings and unmatched cards. Prices can refresh when the recipient opens it.
+A reference is eligible only when there is one matching printing in the selected game with the exact ID, name, set code, number and compatible rarity and product. Different labels and absent optional fields survive. Foreign-language rows, source-only entries, unsupported finishes and ambiguous or unknown identities stay literal. The decoder validates the reconstructed v1 schema before exposing any rows. Limits are 7,800 token characters, 96 KiB unpacked, 1–250 entries, 1–999 copies per entry and 2,000 copies in total. These are transport limits, independent of tournament legality.
 
-Closing the dialog or going offline cancels a pending request. Reconnecting never submits it. A failed or invalid response leaves the full link usable. Each new share starts with the full URL only. The short link depends on the provider and some chat clients may skip previews for redirects. Use the full Rarebox link for a direct preview.
+The six `public/deck-v2/*.gz` files are immutable, price-free public printing facts. They contain no decks, quantities, users or links. An index never refers to the position of a card in a changing API response. Its SHA-256 digest pins the decompressed bytes. The browser fetches only the selected game from the same origin and caches it for offline use. A cold device needs the application and the corresponding dictionary to read a v2 link. A missing or corrupted index produces a retry prompt. It cannot substitute another edition. Keep every published index available for old links. Publish a new wire version to change the table order or meaning.
 
-The browser smoke test intercepts da.gd, compares the destination to the full URL, follows a redirect in a clean profile, and checks the restored deck. It also verifies offline behavior, retry, and copying without sending any test deck to a third party.
+The index files total 5.17 MB compressed. The per-game transfer ranges from 24 KB for Riftbound to 3.95 MB for Magic. Pokémon costs 232 KB. The Vercel function reads the same packaged files locally. To reproduce the tables, use Node 22 and `node scripts/build-deck-dictionary.mjs <rarebox-data-git-clone>` with [Rarebox Data revision 50c7d44](https://github.com/novaoc/rarebox-data/tree/50c7d4424454a5af962be57c8ddf3576d6724499) and [Rarebox revision 71a0db2](https://github.com/novaoc/rarebox/tree/71a0db22e2f48a506082c57c79044c9863b3c3c5) available locally. This one-time generator is independent of deployment and the daily refresh.
+
+### URL benchmarks
+
+Run `node scripts/evals/deck-share-benchmark.mjs` on Node 22.23.4. Lengths include `https://rarebox.io/decks/share?d=`. Each case opens an independently specified v1 deck, verifies the v2 snapshot field by field, re-encodes it and checks the server preview. The stripped-ID estimate omits names and labels where possible, so it loses offline display and some set disambiguation. The inline binary experiment packs UUIDs and lengths but keeps printable names. The last column uses compressed binary references plus inline exceptions.
+
+| Game and public list | Rows / copies | v1 gzip JSON | Stripped IDs | Inline binary | v2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Pokémon · Dragapult ex](https://www.limitlesstcg.com/decks/list/30015) | 25 / 60 | 811 | 495 | 848 | 324 |
+| [Magic · First Flight](https://magic.wizards.com/en/news/announcements/starter-commander-decks-decklists-2022-10-20) | 78 / 100 | 4,128 | 2,837 | 3,768 | 237 |
+| [Lorcana · Amber / Amethyst](https://lorcanaplayer.com/product/the-first-chapter-amber-amethyst-starter-deck/) | 29 / 60 | 1,885 | 1,141 | 1,831 | 184 |
+| [One Piece · Iclaf’s Sabo](https://onepiecedecklists.com/decklists/sabo/48th-iclaf-op17-chinoizecup-97-monday.html) | 17 / 51 | 799 | 389 | 819 | 296 |
+| [Riftbound · Jinx](https://riftwatch.gg/sets/starter-decks/jinx-champion-deck/) | 24 / 56 | 948 | 563 | 975 | 171 |
+| [Yu-Gi-Oh! · Starter Deck Yugi](https://yugipedia.com/wiki/Starter_Deck%3A_Yugi) | 50 / 50 | 1,579 | 792 | 1,647 | 351 |
+
+The fixtures use [MTGJSON’s First Flight](https://mtgjson.com/api/v5/decks/FirstFlight_SCD.json) Scryfall IDs, Lorcast Chapter 1 IDs, the original Origins printings for Jinx including runes and battlefields, the listed One Piece numbers with base printings, and North American SDY numbers. Where a list specifies a card without an art or finish, the fixture fixes that choice explicitly. The Pokémon list keeps nine unmatched Energy copies. A separate 100-row synthetic deck made entirely of unknown cards still takes 5,147 characters. The dialog warns above 2,000 characters because some chats may truncate long links.
 
 ### Privacy and preview
 
 Anyone who receives the link can read the name and list. The browser, chat provider, preview crawler and first-party hosting infrastructure can see the URL and may retain it in history or access logs. Keep personal information out of deck titles. The application does not log the payload or store a server copy. A public snapshot has no central revocation mechanism.
 
-The first Vercel rewrite sends this path to `api/deck-share.js`. The function includes the built `dist/index.html` using [Vercel function configuration](https://vercel.com/docs/project-configuration/vercel-json#functions). It decodes locally and inserts escaped title, description, canonical URL, Open Graph and Twitter fields into that shell before serving it to every user agent. It uses a fixed 512×512 Rarebox icon. Malformed links get generic HTML and HTTP 400. Responses set `noindex`, `no-referrer` and `private, no-store`. Social networks can independently cache previews. No prices appear in preview metadata.
+The first Vercel rewrite sends this path to `api/deck-share.js`. The function includes the built `dist/index.html` and the v2 tables using [Vercel function configuration](https://vercel.com/docs/project-configuration/vercel-json#functions). It decodes locally and inserts escaped title, description, canonical URL, Open Graph and Twitter fields into that shell before serving it to every user agent. It uses a fixed 512×512 Rarebox icon. Malformed links get generic HTML and HTTP 400. Responses set `noindex`, `no-referrer` and `private, no-store`. Social networks can independently cache previews. No prices appear in preview metadata.
 
 ### First visit and quotes
 
 The public route defers collection startup and the cross-game background refresh. A valid snapshot opens an in-memory Pinia draft. Only `Save to My Decks` appends a fresh local ID. Editing and re-sharing leave the incoming URL unchanged. Normal home navigation restores the existing role routing and setup flow. The per-game loader uses the normal IndexedDB catalog cache without setting game preferences or the global setup flag. The service worker can serve its generic installed shell offline and the browser still decodes the same query.
+
+If the live English Pokémon manifest or a set request fails, the previous preloader could restart the whole download twice. The name-only fallback had no artwork. A shared visit can now display verified names and artwork references from the 20,776-card printing index while the normal catalog loads. If the live catalog fails, the editor reports the fallback and avoids the repeated full download. The snapshot never overwrites a current catalog or marks it fresh. Artwork still depends on its image host and falls back to a labeled sleeve on failure. Prices require separate fresh, exact quotes.
 
 The game allowlist matches all six active entries in `TCGS`. The existing loader has one representative Magic printing per oracle card and one initial Yu-Gi-Oh! set per passcode. A missing or different printing may need a separate provider lookup. Japanese Pokémon and One Piece use their game's additional catalogs. Unconfirmed releases, source-only entries, expired quotes and guide-only values remain unpriced. The subtotal counts every priced copy, including zero-dollar quotes, independently of shelf ownership. A saved local deck retains the separate estimate to finish it.
 

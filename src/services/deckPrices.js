@@ -1,5 +1,6 @@
 import { getCachedCardById, getGameCards } from './tcg/cardCache.js'
 import { attachExactEnPrices, getEnPriceAsset } from './tcg/enPrices.js'
+import { deckPokemonCard } from './deckPokemon.js'
 import { englishCardById } from './englishPokemonCatalog.js'
 import { extraCardById, isExtraCardId } from './enExtras.js'
 import { getJapaneseCatalogCard, getRefreshMarketPrice } from './pokemonApi.js'
@@ -52,11 +53,16 @@ async function pokemon(card, cached) {
   return { price, image: hit.image || hit.images?.small }
 }
 
-async function lookup(game, card, once) {
+async function lookup(game, card, once, shared) {
   const { cardId: id, priceVariant: finish } = card
   if (card.identityStatus === 'source-only' || card.game !== game || !id) return null
   let hit = getCachedCardById(game, id)
-  if (game === 'pokemon') return pokemon(card, hit)
+  if (game === 'pokemon') {
+    if (shared && !hit && card._lang === 'en' && !isExtraCardId(id)) {
+      hit = await deckPokemonCard(id).catch(() => null)
+    }
+    return pokemon(card, hit)
+  }
   if (game === 'mtg' || game === 'lorcana') {
     if (matchesPrinting(card, hit) && fresh(hit.cachedAt, 24) && (!finish || hit.priceVariant === finish)) return hit
     const valid = game === 'mtg' ? /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i : /^crd_[a-f\d]{32}$/i
@@ -64,7 +70,8 @@ async function lookup(game, card, once) {
     hit = await once(id, () => resolveCard(id, game))
     if (!hit?._raw) return null
     const raw = hit._raw
-    const verified = { ...hit, setId: hit.setId || raw.set?.code, _lang: raw.lang }
+    const verified = { ...hit, setId: hit.setId || raw.set?.code, _lang: raw.lang,
+      tcgplayerId: hit.tcgplayerId ?? raw.tcgplayer_id }
     if (!matchesPrinting(card, verified)) return null
     const quote = game === 'mtg' ? magicQuote(raw, finish) : lorcastQuote(raw, finish)
     return { image: hit.image, price: quote.price }
@@ -108,7 +115,7 @@ async function lookup(game, card, once) {
 
 // Bound detail reads, including repeated printings and missing matches. The
 // caller can stop a pass when a draft is superseded or a route changes.
-export async function priceDeck(game, cards, apply) {
+export async function priceDeck(game, cards, apply, shared = false) {
   const pending = new Map()
   let nextRequest = 0
   function once(key, load) {
@@ -125,7 +132,7 @@ export async function priceDeck(game, cards, apply) {
   const queue = [...cards].values()
   async function worker() {
     for (const card of queue) {
-      const result = await lookup(game, card, once).catch(() => null)
+      const result = await lookup(game, card, once, shared).catch(() => null)
       if (apply(card, result) === false) break
     }
   }

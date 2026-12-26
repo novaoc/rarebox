@@ -127,7 +127,7 @@
 
         <div v-else class="deck-cards-list">
           <div v-for="(card, index) in sortedCards" :key="index" class="deck-card-row">
-            <img v-if="card.image" :key="card.image" :src="card.image" alt="" class="deck-card-img" loading="lazy" @error="$event.target.style.display='none'" />
+            <img v-if="card.image" :key="card.image" :src="card.image" :alt="card.name" class="deck-card-img" loading="lazy" @error="onArtError" />
             <div v-else-if="shared" class="deck-card-img placeholder" aria-hidden="true"><RbIcon name="card" :size="22" /></div>
             <div class="deck-card-info">
               <div class="deck-card-name">{{ card.name }}</div>
@@ -183,6 +183,7 @@
 </template>
 
 <script setup>
+import { sleeveDataUri } from '../utils/offlineArt.js'
 import RbIcon from '../components/icons/RbIcon.vue'
 import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -199,6 +200,12 @@ const props = defineProps({ shared: Boolean, busy: Boolean })
 const saveError = ref(false)
 function saveCopy() {
   saveError.value = !deckStore.saveDraft()
+}
+
+function onArtError(event) {
+  const image = event.target
+  if (!props.shared) image.style.display = 'none'
+  else if (!image.src.startsWith('data:')) image.src = sleeveDataUri(image.alt)
 }
 
 function printingLabel(card) {

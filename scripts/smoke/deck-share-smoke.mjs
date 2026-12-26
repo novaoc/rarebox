@@ -12,8 +12,8 @@ const browser = await puppeteer.launch({ executablePath: process.env.PUPPETEER_E
   headless: true, args: ['--no-sandbox', '--disable-background-networking'] })
 const errors = []
 const requests = []
-const shortTargets = []
-const shortLink = 'https://da.gd/deck-smoke'
+let blockCatalog = false
+let corruptDictionary = false
 const roles = ['rarebox_workspace_v1', 'rarebox_tcg_prefs', 'rarebox_card_db_ready', 'rarebox_decks', 'rarebox_booths']
 const stamp = new Date().toISOString()
 const pokes = played.cards.filter(card => !card.identityStatus)
@@ -49,20 +49,12 @@ async function fresh(width = 390) {
       requests.push(u.host + u.pathname)
       if (req.headers().referer?.includes('?d=')) errors.push('Leaked deck referrer')
     }
-    // Never publish a test snapshot. Simulate a malformed reply, a successful
-    // retry, and an actual HTTP redirect to the exact submitted destination.
-    if (u.host === 'da.gd' && u.pathname === '/shorten') {
-      shortTargets.push(u.searchParams.get('url'))
-      if (req.headers().referer) errors.push('Unexpected da.gd referrer')
-      return req.respond({ status: 200, contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' },
-        body: shortTargets.length === 1 ? 'https://da.gd/invalid?bad' : shortLink })
+    if (u.host === 'tinyurl.com' || u.host === 'da.gd') errors.push('External deck shortening')
+    if (corruptDictionary && u.pathname === '/deck-v2/pokemon.gz') return req.respond({ status: 200, body: 'wrong dictionary' })
+    if (blockCatalog && u.host === 'raw.githubusercontent.com') return req.abort()
+    if (blockCatalog && u.hostname === 'images.pokemontcg.io') {
+      return req.respond({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="14"/>' })
     }
-    if (u.host === 'da.gd' && u.pathname === '/coshorten/deck-smoke') {
-      const target = shortTargets.at(-1)
-      return req.respond({ status: 200, contentType: 'text/plain', headers: { 'Access-Control-Allow-Origin': '*' },
-        body: shortTargets.length === 2 ? target.slice(0, -1) : target })
-    }
-    if (u.href === shortLink) return req.respond({ status: 302, headers: { location: shortTargets.at(-1) } })
     if (u.origin === base && u.pathname === '/en-prices.json') {
       return json({ schema: 2, stamp: stale ? '2020-01-01' : stamp, prices, variants })
     }
@@ -112,9 +104,7 @@ const waitDeck = async page => {
   await page.waitForFunction(() => !document.querySelector('.load-state .spinner'))
   assert.equal(await page.$('.loader-overlay'), null)
 }
-const shareButton = '.deck-builder-actions > .btn-primary'
-const shorten = 'dialog[open] .shorten'
-async function share(page, selector = shareButton, testShortLink = false) {
+async function share(page, selector = '.deck-builder-actions > .btn-primary') {
   await page.click(selector)
   const field = 'dialog[open] input[aria-label="Full deck link"]'
   await page.waitForSelector(field, { visible: true })
@@ -128,26 +118,6 @@ async function share(page, selector = shareButton, testShortLink = false) {
   await page.click('dialog[open] .modal-footer .btn-primary')
   await page.waitForFunction(() => document.querySelector('dialog[open] .modal-footer .btn-primary')?.textContent === 'Copied!')
   assert.equal(await page.evaluate(() => window.copiedDeck), value)
-  if (testShortLink) {
-    assert.deepEqual(shortTargets, [])
-    assert.match(await page.$eval('dialog[open]', el => el.innerText), /da\.gd/)
-    // A malformed code or a valid code pointing to a truncated token must fail closed.
-    for (const count of [1, 2]) {
-      await page.click(shorten)
-      await page.waitForSelector('dialog[open] [role=alert]')
-      assert.equal(shortTargets.length, count)
-      assert.equal(await page.$eval(field, el => el.value), value)
-      assert.equal(await page.$('dialog[open] [aria-label="Short deck link"]'), null)
-    }
-    await page.click(shorten)
-    const shortField = 'dialog[open] [aria-label="Short deck link"]'
-    await page.waitForSelector(shortField)
-    assert.deepEqual(shortTargets, [value, value, value])
-    assert.equal(await page.$eval(shortField, el => el.value), shortLink)
-    await page.click('dialog[open] .link-block + .link-block .btn-primary')
-    assert.equal(await page.evaluate(() => window.copiedDeck), shortLink)
-    assert.equal(await page.$eval(field, el => el.value), value)
-  }
   await page.click('dialog[open] .modal-header button')
   return value
 }
@@ -205,6 +175,29 @@ try {
   }
   console.log('PASS custom and meta shares and two raw Discordbot responses with the built SPA')
 
+  // No GitHub catalog access on the first load, then a corrupt codebook.
+  // The shell must never quietly open or save a different printing.
+  const cold = await fresh()
+  blockCatalog = corruptDictionary = true
+  requests.length = 0
+  await go(cold, url)
+  await cold.waitForSelector('.shared-deck [role=alert] button')
+  assert.equal(await cold.$('.deck-card-row'), null)
+  assert.deepEqual(await data(cold), roles.map(() => null))
+  corruptDictionary = false
+  await cold.click('.shared-deck [role=alert] button')
+  await waitDeck(cold)
+  await cold.waitForFunction(() => document.querySelector('.deck-card-img')?.naturalWidth === 10)
+  assert.match(await cold.$eval('.load-state', e => e.innerText), /built-in Pokémon index/)
+  assert.match(await cold.$eval('.coverage', e => e.innerText), /51 of 60/)
+  assert.equal(await cold.$eval('.pill-num', e => e.innerText), '$58.75')
+  assert.equal(requests.filter(r => r.includes('raw.githubusercontent.com')).length, 1)
+  assert.ok(requests.filter(r => r.includes('/deck-v2/')).every(r => r.endsWith('/pokemon.gz')))
+  assert.deepEqual(await data(cold), roles.map(() => null))
+  await cold.browserContext().close()
+  blockCatalog = false
+  console.log('PASS dictionary integrity, retry and cold artwork and prices without the remote catalog')
+
   const page = await fresh()
   requests.length = 0
   const invalid = await go(page, base + '/decks/share?d=bad')
@@ -227,13 +220,7 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await waitDeck(page)
   assert.match(await page.$eval('.coverage', e => e.innerText), /51 of 60/)
-  await page.click(shareButton)
-  await page.waitForSelector(shorten + ':disabled')
-  assert.equal(await page.$eval('dialog[open] input', el => el.value), url)
   await page.setOfflineMode(false)
-  await page.waitForSelector(shorten + ':enabled')
-  await page.click('dialog[open] .modal-header button')
-  assert.deepEqual(shortTargets, [])
   await page.click('.edit-title')
   await page.$eval('.name-input', el => el.select())
   await page.keyboard.type('Revised deck')
@@ -244,9 +231,7 @@ try {
   await page.keyboard.press('Enter')
   await page.waitForSelector('.add-btn')
   await page.click('.add-btn')
-  const edited = await share(page, shareButton, true)
-  assert.equal(await share(page), edited)
-  assert.equal(shortTargets.length, 3)
+  const edited = await share(page)
   const copy = await decodeDeck(new URL(edited).searchParams.get('d'))
   assert.equal(copy.name, 'Revised deck')
   assert.equal(copy.cards.find(c => c.name === 'Dreepy').quantity, 5)
@@ -283,13 +268,8 @@ try {
 
   const other = await fresh(280)
   stale = true
-  await go(other, shortLink)
+  await go(other, edited)
   await waitDeck(other)
-  assert.equal(other.url(), edited)
-  assert.equal((await other.$$('.deck-card-row')).length, copy.cards.length)
-  assert.deepEqual(await decodeDeck(new URL(await share(other)).searchParams.get('d')), copy)
-  assert.equal(shortTargets.length, 3)
-  console.log('PASS opt-in shortening, offline, no auto-upload, invalid reply, retry, copy and lossless redirect')
   assert.match(await other.$eval('.edit-title', el => el.innerText), /Revised deck/)
   assert.equal(await other.$eval('.pill-num', e => e.innerText), '—')
   assert.equal(await other.evaluate(() => document.documentElement.scrollWidth), 280)

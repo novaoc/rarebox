@@ -1,6 +1,8 @@
 import { gzip, gunzip, bytesToBase64, base64ToBytes } from './qrTransfer.js'
+import { decodeCompact, encodeCompact } from './deckBinary.js'
+import { DictionaryUnavailable } from './deckDictionary.js'
 
-// Shared between the SPA and the stateless preview. No provider or storage imports.
+// The SPA and stateless preview use the same codec and immutable, price-free printing facts.
 export const DECK_GAMES = {
   pokemon: 'Pokémon TCG', mtg: 'Magic: The Gathering', lorcana: 'Disney Lorcana',
   'one-piece': 'One Piece', riftbound: 'Riftbound', yugioh: 'Yu-Gi-Oh!',
@@ -95,7 +97,11 @@ export async function deckShareUrl(deck, origin = window.location.origin) {
   unpack(data)
   const json = JSON.stringify(data)
   if (new TextEncoder().encode(json).length > MAX_JSON) throw new RangeError('Deck too large')
-  const token = tokenFor(await gzip(json))
+  const legacy = await gzip(json)
+  let packed
+  try { packed = await encodeCompact(data, MAX_JSON) }
+  catch (error) { if (!(error instanceof DictionaryUnavailable)) throw error }
+  const token = tokenFor(packed && packed.length < legacy.length ? packed : legacy)
   if (token.length > MAX_TOKEN) throw new RangeError('Deck too large')
   return origin + SHARE_PATH + '?d=' + token
 }
@@ -104,6 +110,11 @@ export async function decodeDeck(token) {
   check(typeof token === 'string' && token.length <= MAX_TOKEN && /^[\w-]+$/.test(token))
   const bytes = base64ToBytes(token.replaceAll('-', '+').replaceAll('_', '/'))
   check(tokenFor(bytes) === token)
+  if (bytes[0] === 0x78) {
+    const data = await decodeCompact(bytes, MAX_JSON)
+    check(new TextEncoder().encode(JSON.stringify(data)).length <= MAX_JSON)
+    return unpack(data)
+  }
   return unpack(JSON.parse(await gunzip(bytes, MAX_JSON)))
 }
 

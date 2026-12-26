@@ -21,8 +21,6 @@
  */
 import { gzip, gunzip } from './qrTransfer.js'
 import { loadWantlist } from './wantlist.js'
-import { dagdResolve } from './shortLink.js'
-export { dagdShorten, dagdResolve } from './shortLink.js'
 
 const BOOTHS_KEY = 'rarebox_booths'
 const SAVED_SHOPS_KEY = 'rarebox_saved_shops'
@@ -385,6 +383,28 @@ export async function directoryFromLocation(hashOrUrl) {
   const m = String(hashOrUrl).match(/[#&]d=([A-Za-z0-9_-]+)/)
   if (!m) return null
   return decodeDirectoryBytes(base64UrlToBytes(m[1]))
+}
+
+/** Shorten a URL with da.gd. Unlike TinyURL, da.gd also lets the browser
+ *  RESOLVE codes (CORS * on /coshorten), which is what makes compact
+ *  directories possible. Returns the short code (not the full URL). */
+export async function dagdShorten(url, signal) {
+  // half-dead venue Wi-Fi hangs fetches for minutes — fail fast instead
+  const timeout = AbortSignal.timeout(8000)
+  const resp = await fetch('https://da.gd/shorten?url=' + encodeURIComponent(url), {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout, referrerPolicy: 'no-referrer',
+  })
+  const text = (await resp.text()).trim()
+  if (!resp.ok || !text.startsWith('https://da.gd/')) throw new Error('shorten failed')
+  return text.slice('https://da.gd/'.length)
+}
+
+/** da.gd short code → destination URL (CORS-open, fragment preserved). */
+export async function dagdResolve(code) {
+  const resp = await fetch('https://da.gd/coshorten/' + encodeURIComponent(code), { signal: AbortSignal.timeout(8000) })
+  const text = (await resp.text()).trim()
+  if (!resp.ok || !/^https?:\/\//.test(text)) throw new Error('resolve failed')
+  return text
 }
 
 /** Directory entry ref → booth. Handles both da.gd codes and inline URLs. */

@@ -363,7 +363,7 @@ export const useDeckStore = defineStore('decks', () => {
       if (!deck.cards.includes(card)) return
       card.price = hasDeckPrice(result?.price) ? result.price : null
       if (result?.image) card.image = result.image
-    })
+    }, deckId === DRAFT)
     if (deckId !== DRAFT) persist()
   }
 

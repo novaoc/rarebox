@@ -4,7 +4,12 @@
       <router-link to="/" aria-label="Rarebox home"><img src="/favicon.svg" alt="" width="32" height="32" />Rarebox</router-link>
       <span>Deck Builder</span>
     </header>
-    <div v-if="invalid" class="card" role="alert">
+    <div v-if="missingDictionary" class="card" role="alert">
+      <h2>Card data unavailable</h2>
+      <p>This link needs its game’s printing index. Reconnect to download it and open the deck.</p>
+      <button class="btn btn-secondary" @click="openDeck">Retry</button>
+    </div>
+    <div v-else-if="invalid" class="card" role="alert">
       <h2>This deck link can’t be opened</h2>
       <p>It may be incomplete, too large or from a newer version of Rarebox. Ask the sender for a new link.</p>
     </div>
@@ -26,17 +31,22 @@ import DeckBuilderView from './DeckBuilderView.vue'
 import { useDeckStore } from '../stores/decks'
 import { DECK_GAMES, decodeDeck, deckPreview } from '../utils/deckShare.js'
 import { buildSearchIndex, hasGameCards, isGameCached } from '../services/tcg/cardCache.js'
+import { DictionaryUnavailable } from '../utils/deckDictionary.js'
+import { deckPokemonIndex } from '../services/deckPokemon.js'
 import { preloadGames } from '../services/tcg/cardPreloader.js'
 
 const route = useRoute()
 const store = useDeckStore()
 const invalid = ref(false)
+const missingDictionary = ref(false)
 const loading = ref(false)
 const failed = ref(false)
 const status = ref('')
 let active = true
 
-onMounted(async () => {
+onMounted(openDeck)
+async function openDeck() {
+  missingDictionary.value = false
   try {
     const snapshot = await decodeDeck(route.query.d)
     if (!active) return
@@ -47,12 +57,16 @@ onMounted(async () => {
       document.querySelector(`meta[property="og:${tag}"]`)?.setAttribute('content', value)
     }
     load()
-  } catch {
+  } catch (error) {
     if (!active) return
+    if (error instanceof DictionaryUnavailable) {
+      missingDictionary.value = true
+      return
+    }
     invalid.value = true
     document.title = 'Invalid deck link — Rarebox'
   }
-})
+}
 
 async function load() {
   if (loading.value) return
@@ -61,6 +75,7 @@ async function load() {
   const label = DECK_GAMES[game]
   loading.value = true
   failed.value = false
+  let usingSnapshot = false
   status.value = `Checking saved ${label} cards…`
   try {
     // Reuse the normal cache without recording setup or subscribing to games.
@@ -73,20 +88,27 @@ async function load() {
       failed.value = true
       return
     }
+    // One failed set used to restart the entire English download twice.
+    // The pinned catalog is already usable. Don't replay hundreds of requests.
+    const builtIn = game === 'pokemon' && await deckPokemonIndex().then(() => true, () => false)
+    if (!active) return
     const counts = await preloadGames([game], ({ phase, loaded, total }) => {
       status.value = `${label} · ${phase}${total ? ' ' + loaded + '/' + total : ''}`
-    })
+    }, { retries: builtIn ? 0 : 2 })
     if (!active) return
     status.value = 'Checking exact printing prices…'
     await prices
     if (active && (!early || (counts[game] && game !== 'pokemon'))) await store.refreshDeckPrices(deck.id)
-    failed.value ||= counts[game] === 0 || !isGameCached(game)
+    const incomplete = counts[game] === 0 || !isGameCached(game)
+    usingSnapshot = builtIn && incomplete
+    failed.value ||= incomplete && !usingSnapshot
   } catch {
     failed.value = true
   } finally {
     loading.value = false
     status.value = !navigator.onLine ? 'Offline. Only saved card data is available.' : failed.value
       ? `Couldn’t update ${label}. You can still edit this list. Missing prices are excluded.`
+      : usingSnapshot ? 'Using the built-in Pokémon index. The latest catalog is unavailable. Prices are checked separately.'
       : 'Editing a copy. Save it on this device or share a new link to keep changes.'
   }
 }
