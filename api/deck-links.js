@@ -65,7 +65,13 @@ export function createHandler(store, { origin = 'https://rarebox.io', clock = Da
         remaining = { reads, writes }
       }
       if (inflight > 4 || --remaining[post ? 'writes' : 'reads'] < 0) throw new LinkError(429)
-      if (!post && (!validCode(code) || searchParams.size !== (path ? 0 : 1))) throw new LinkError(400)
+      // Vercel can preserve the original pathname and append the rewrite
+      // parameter. Only accept that parameter when it matches the path.
+      const matchingRewrite = searchParams.size === 1 && searchParams.get('code') === code
+      const validQuery = path ? searchParams.size === 0 || matchingRewrite : searchParams.size === 1
+      if (!post && (!validCode(code) || !validQuery)) {
+        throw new LinkError(400)
+      }
       if (!links) throw new LinkError(503)
       if (post) return respond(200, { code: await links.create(await body(req, origin)) })
       const data = await links.lookup(code)

@@ -71,7 +71,7 @@ try {
   assert.deepEqual(await (await post(deck)).json(), { code })
   const path = '/d/' + code
   for (const [bad, status] of [['/d', 400], ['/d/', 400], ['/d/too-long-invalid', 400], ['/d/abcdefghij!z', 400],
-    [path + '?code=BBBBBBBBBBBB', 400], ['/api/deck-links?code=' + code + '&code=' + code, 400],
+    [path + '?code=BBBBBBBBBBBB', 400], [path + '?code=' + code + '&code=' + code, 400], ['/api/deck-links?code=' + code + '&code=' + code, 400],
     ['/d/AAAAAAAAAAAA', 404]]) {
     const response = await get(bad)
     assert.equal(response.status, status)
@@ -82,7 +82,7 @@ try {
   assert.equal((await get(path, 'HEAD')).status, 200)
   assert.equal(await (await get(path, 'HEAD')).text(), '')
   assert.deepEqual(await (await get('/api/deck-links?lookup=' + code)).json(), { token: deck.toString('base64url') })
-  for (const route of [path, '/api/deck-links?code=' + code]) {
+  for (const route of [path, path + '?code=' + code, '/api/deck-links?code=' + code]) {
     const res = await get(route)
     assert.equal(res.status, 200)
     assert.match(res.headers.get('cache-control'), /no-store/)
@@ -109,8 +109,10 @@ try {
   const outage = await get(path)
   assert.equal(outage.status, 503)
   assert.ok(!(await outage.text()).includes('private provider detail'))
-  assert.deepEqual(JSON.parse(readFileSync('vercel.json')).rewrites[1],
-    { source: '/d/:code*', destination: '/api/deck-links?code=:code*' })
+  assert.deepEqual(JSON.parse(readFileSync('vercel.json')).rewrites.slice(1, 3), [
+    { source: '/d/:code(.*)', destination: '/api/deck-links?code=:code' },
+    { source: '/d', destination: '/api/deck-links?code=invalid' },
+  ])
   console.log('PASS deck codes, collisions, immutable deduplication, validation, errors, rate limits, cache, Discord and disabled binding')
 } finally {
   server.close()
