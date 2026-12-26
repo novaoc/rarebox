@@ -123,7 +123,7 @@ async function searchSnapshot(req) {
 
 // Only public SPA routes may use the installed document. Never put
 // network HTML from a newer deployment into this build's shell cache.
-const appRoute = /^\/(?:show|search|market-indexes|sets(?:\/[\w-]+)?|(?:portfolio|shelf)\/[\w-]+|decks(?:\/[\w-]+)?|booth(?:\/[\w-]+(?:\/table)?)?|settings|trade(?:\/analyzer)?|terms|guide\/shelves|index\.html)?\/?$/
+const appRoute = /^\/(?:show|search|market-indexes|sets(?:\/[\w-]+)?|(?:portfolio|shelf)\/[\w-]+|d\/[\w-]{12}|decks(?:\/[\w-]+)?|booth(?:\/[\w-]+(?:\/table)?)?|settings|trade(?:\/analyzer)?|terms|guide\/shelves|index\.html)?\/?$/
 const transient = new Set([500, 502, 503, 504])
 
 async function navigationHandler(req) {

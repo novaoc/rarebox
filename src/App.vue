@@ -418,7 +418,7 @@ async function onLoaderReady() {
 }
 
 function startBackgroundPreload() {
-  if (route.name === 'SharedDeck') return
+  if (route.meta.sharedDeck) return
   const indicator = cardLoadIndicator.value
   const games = getTcgPrefs()
   if (!indicator || !games || games.length === 0) return
@@ -441,7 +441,7 @@ function retryStartup() {
 // a shelf and resume unrelated game downloads even for an invalid link.
 let started = false
 async function startWorkspace() {
-  if (started || route.name === 'SharedDeck') return
+  if (started || route.meta.sharedDeck) return
   started = true
   try {
     await store.init()

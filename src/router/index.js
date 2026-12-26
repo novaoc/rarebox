@@ -13,7 +13,8 @@ const routes = [
   { path: '/portfolio/:id', name: 'Portfolio', component: () => import('../views/PortfolioView.vue'), meta: { title: 'Shelf', description: 'View shelf items, value charts, gain/loss, and manage your collection.' } },
   { path: '/decks', name: 'Decks', component: () => import('../views/DeckListView.vue'), meta: { title: 'Decks', description: 'Build and track Pokémon TCG decks. Compare against your collection and see what you still need.' } },
   { path: '/decks/meta', name: 'MetaDecks', component: () => import('../views/MetaDecksView.vue'), meta: { title: 'Meta Decks', description: 'Browse popular competitive Pokémon TCG decks. Import with one click.' } },
-  { path: '/decks/share', name: 'SharedDeck', component: () => import('../views/SharedDeckView.vue'), meta: { bare: true, title: 'Shared Deck' } },
+  { path: '/decks/share', name: 'SharedDeck', component: () => import('../views/SharedDeckView.vue'), meta: { bare: true, sharedDeck: true, title: 'Shared Deck' } },
+  { path: '/d/:code(.*)?', name: 'ShortDeck', component: () => import('../views/SharedDeckView.vue'), meta: { bare: true, sharedDeck: true, title: 'Shared Deck' } },
   { path: '/decks/:id', name: 'DeckBuilder', component: () => import('../views/DeckBuilderView.vue'), meta: { title: 'Deck Builder', description: 'Build your deck, track card ownership, and calculate costs.' } },
   { path: '/booth', name: 'Booth', component: () => import('../views/BoothView.vue'), meta: { title: 'Card Booth', description: 'Set up your booth for a card show: list what you sell with your prices and share it as a QR or link — no servers, your data stays yours.' } },
   // static segment outranks :id in vue-router, but keep it first for clarity
@@ -93,14 +94,14 @@ router.beforeEach((to, from) => {
     if (role.value === 'vendor') return { name: 'Booth' }
     if (showToday.value) return { name: 'Show' }
   }
-  if (import.meta.env.DEV && from.path !== to.path && ![from.name, to.name].includes('SharedDeck')) {
+  if (import.meta.env.DEV && from.path !== to.path && !from.meta.sharedDeck && !to.meta.sharedDeck) {
     console.log(`[nav] ${from.path} → ${to.path}`)
   }
 })
 
 // Update document title and meta description on navigation
 router.afterEach((to, from) => {
-  if (to.name === 'SharedDeck') {
+  if (to.meta.sharedDeck) {
     // Also cover internal navigation and the offline service-worker shell.
     if (!document.querySelector('meta[name="referrer"]')) {
       const meta = document.createElement('meta')
@@ -110,7 +111,7 @@ router.afterEach((to, from) => {
     }
     return
   }
-  if (from.name === 'SharedDeck') {
+  if (from.meta.sharedDeck) {
     document.querySelector('meta[name="robots"]')?.remove()
     document.querySelector('meta[name="referrer"]')?.remove()
     document.querySelector('link[rel="canonical"]')?.setAttribute('href', 'https://rarebox.io/')

@@ -22,9 +22,8 @@
           and Riftbound. It allows you to track cards, sealed products, and graded slabs,
           monitor market values, set price alerts, build decks, browse sets, analyze
           trades, scan physical cards with your camera, import collections from other
-          apps, and view price history charts. The Service processes all data locally in
-          your browser — there are no user accounts, no server-side database of user
-          data, and no login.
+          apps, and view price history charts. You can use Rarebox without an
+          account. Your collection lives in your browser.
         </p>
       </section>
 
@@ -49,10 +48,8 @@
             (PriceCharting serves as the Riftbound fallback). Card price history is
             fetched as static JSON from Rarebox's own price-history dataset
             (TCGplayer market data archived daily via tcgcsv since Feb 2024, plus
-            tcgdex's frozen 2022-2024 Pokémon archive). The only
-            server-side code Rarebox runs is a single stateless function that renders
-            link-preview banner images for chat apps' crawlers — the app itself never
-            calls it, and it holds no user data.</li>
+            tcgdex's frozen 2022-2024 Pokémon archive). Rarebox also runs server functions to
+            generate social previews for chat apps.</li>
           <li><strong>Card scanning</strong> — the camera scanner and OCR run entirely
             on your device (Tesseract.js compiled to WebAssembly). Photos you capture
             are processed in your browser's memory and are never uploaded anywhere.
@@ -66,7 +63,8 @@
             jsonbin.io. We do not intermediate or store your data.</li>
           <li><strong>Deck building</strong> — decks and meta deck data are stored
             locally. Meta deck data is rebuilt daily by an automated job and served
-            as static files from the app's own host.</li>
+            as static files from the app's own host. A full deck link contains the
+            public deck snapshot described in the Privacy Policy below.</li>
         </ul>
       </section>
 
@@ -138,12 +136,10 @@
       <section>
         <h2>8. Local Storage &amp; Your Data</h2>
         <p>
-          All shelf data, deck data, settings, price snapshots, and preferences
-          are stored exclusively in your browser's IndexedDB. This data never leaves
-          your device unless you explicitly export it or configure cross-device sync.
-          IndexedDB is more resilient than localStorage and is not cleared by standard
-          page refreshes, but clearing your browser site data will permanently delete
-          all your Rarebox data. We cannot recover it. We recommend using the backup
+          Rarebox saves shelves, decks, settings, price snapshots and preferences
+          in browser storage. You can choose to export, share or sync data.
+          Your saved data survives normal page refreshes, but clearing your
+          browser site data will permanently delete your local Rarebox data. We cannot recover it. We recommend using the backup
           export feature in Settings regularly.
         </p>
       </section>
@@ -245,24 +241,22 @@
       <section>
         <h2>1. Overview</h2>
         <p>
-          Rarebox is a fully client-side application. It has no backend server, no
-          database, and no user accounts. All data processing happens locally in your
-          browser.
+          Rarebox keeps your collection on your device and requires no account.
+          Public links let you share selected information with other people.
         </p>
       </section>
 
       <section>
         <h2>2. Data We Collect</h2>
         <p>
-          <strong>We do not collect any data. None.</strong> Rarebox has no user
-          accounts, no login systems, no cookies, and no analytics of any kind —
-          we don't even count page views. The only server involved is static
-          hosting: price data that can't be fetched from a browser is pre-built
-          into static files by an automated daily job, not proxied through live
-          servers. (One stateless function renders link-preview images for chat
-          apps' crawlers; the app itself never calls it.) The app also works fully
-          offline, which is the strongest privacy statement a web app can make:
-          your collection doesn't need to talk to anyone.
+          Rarebox does not use analytics or track who opens a deck link.
+          When you share a deck, anyone with the link can read its title, format,
+          game and card list. Keep personal details out of the title. Opening
+          a full link or generating a chat preview sends the encoded snapshot
+          to Rarebox to render the page. Rarebox does not save the full link
+          in a deck database. Links may appear in browser history, hosting logs
+          and chat previews. Your shelves, ownership information and prices
+          are excluded from the snapshot.
         </p>
       </section>
 
@@ -280,9 +274,8 @@
             requests</li>
         </ul>
         <p>
-          This data never leaves your browser. You can export or delete it at any time
-          from the Settings page. Existing users are automatically migrated from
-          localStorage to IndexedDB.
+          You decide what to export, share or sync. Deleting your local data
+          does not remove copies of links you have already shared.
         </p>
       </section>
 

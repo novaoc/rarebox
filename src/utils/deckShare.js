@@ -93,6 +93,10 @@ function unpack(data) {
 const tokenFor = bytes => bytesToBase64(bytes).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 
 export async function deckShareUrl(deck, origin = window.location.origin) {
+  return origin + SHARE_PATH + '?d=' + tokenFor(await encodeDeckBytes(deck))
+}
+
+export async function encodeDeckBytes(deck, { requireDictionary = false } = {}) {
   const data = pack(deck)
   unpack(data)
   const json = JSON.stringify(data)
@@ -100,10 +104,10 @@ export async function deckShareUrl(deck, origin = window.location.origin) {
   const legacy = await gzip(json)
   let packed
   try { packed = await encodeCompact(data, MAX_JSON) }
-  catch (error) { if (!(error instanceof DictionaryUnavailable)) throw error }
-  const token = tokenFor(packed && packed.length < legacy.length ? packed : legacy)
-  if (token.length > MAX_TOKEN) throw new RangeError('Deck too large')
-  return origin + SHARE_PATH + '?d=' + token
+  catch (error) { if (requireDictionary || !(error instanceof DictionaryUnavailable)) throw error }
+  const bytes = packed && packed.length < legacy.length ? packed : legacy
+  if (bytes.length > MAX_TOKEN * 3 / 4) throw new RangeError('Deck too large')
+  return bytes
 }
 
 export async function decodeDeck(token) {

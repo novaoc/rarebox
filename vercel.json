@@ -4,6 +4,7 @@
   "framework": "vite",
   "rewrites": [
     { "source": "/decks/share", "destination": "/api/deck-share" },
+    { "source": "/d/:code*", "destination": "/api/deck-links?code=:code*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [
@@ -19,6 +20,7 @@
   ],
   "functions": {
     "api/deck-share.js": { "includeFiles": "{dist/index.html,public/deck-v2/*.gz}" },
+    "api/deck-links.js": { "includeFiles": "{dist/index.html,public/deck-v2/*.gz}" },
     "api/**/*.py": {
       "runtime": "@vercel/python@4.5.0",
       "maxDuration": 30
