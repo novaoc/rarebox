@@ -9,7 +9,7 @@
  * upc, marketPrice]; product images derive from the pid, so the index
  * carries none.
  */
-import { matchesSealedProduct, prepareSealedQuery, sealedFormatRank, sealedGroupRank } from '../utils/sealedSearchQuery.js'
+import { matchesSealedProduct, prepareSealedQuery, sealedFormatRank, sealedGroupRank, sealedIdentifier } from '../utils/sealedSearchQuery.js'
 import { sealedGroupAgrees, sealedGuideTime, sealedItemLanguage, sealedPackageAgrees } from '../utils/sealedValuation.js'
 
 import { createCatalogSearchClient } from '../lib/search-engine/client.js'
@@ -129,7 +129,6 @@ function legacySealedRank(intent, candidates) {
 }
 
 const scopeConflicts = q => /\b(?:jp|ja|jpn|japanese)\b/i.test(q) && /\b(?:en|eng|english)\b/i.test(q)
-const rawIdentifier = q => /^[\d -]{4,30}$/.test(q.trim())
 const singlePackage = q => /\b(?:one|single|individual|loose)\s+(?:booster\s+)?(?:box|display)\b/i.test(q)
 const showCaseSibling = (text, intent) => !singlePackage(text) &&
   (/\b(?:boxes|displays)\b/i.test(text) || /^origins booster (?:box|display)$/.test(intent.query))
@@ -145,6 +144,31 @@ const leadingScope = [
 ]
 const weakMagicLabel = /\bmagic\b(?!\s*:?\s+the\s+gathering)/i
 
+// A UPC and its zero-padded GTIN spelling are equivalent only when they
+// have a valid check digit. Retain exact raw identifiers for older records.
+function canonicalGtin(value) {
+  const digits = String(value || '').replace(/[ -]/g, '')
+  if (!/^(?:\d{8}|\d{12,14})$/.test(digits)) return null
+  let sum = 0
+  for (let i = digits.length - 2, weight = 3; i >= 0; i--, weight = 4 - weight) sum += Number(digits[i]) * weight
+  return (10 - sum % 10) % 10 === Number(digits.at(-1)) ? digits.padStart(14, '0') : null
+}
+
+// Discovery only: this is the ordinary Evolving Skies ETB, not the Costco
+// tin bundle or Pokémon Center edition. Steel City lists the printed UPC
+// under a random artwork design, while Gamesmen lists the Vaporeon box.
+// Both are eight-pack ETBs; do not resolve the art/from one SKU by barcode.
+// https://www.steelcitycollectibles.com/index.php/i/pokemon-sword-%26-shield-evolving-skies-elite-trainer-box
+// https://www.gamesmen.com.au/pokemon-tcg-sword-shield-evolving-skies-elite-trainer-box-vaporeon
+const esBarcode = canonicalGtin('820650808944')
+function barcodeCandidate(record, requested) {
+  const gtin = canonicalGtin(requested)
+  if (record.upc.replace(/[ -]/g, '') === requested || gtin && canonicalGtin(record.upc) === gtin) return true
+  return gtin === esBarcode && record.game === 'pokemon' && record.lang === 'en' &&
+    record.set === 'SWSH07: Evolving Skies' && ['242434', '242443'].includes(record.id) &&
+    /^Evolving Skies Elite Trainer Box \[/.test(record.name)
+}
+
 function uniqueCandidates(parts) {
   const all = parts.flatMap(normalizedSnapshot)
   const counts = new Map()
@@ -154,9 +178,17 @@ function uniqueCandidates(parts) {
   return all.filter(({ record }) => counts.get(record.id) === 1)
 }
 
-function workerQuery(query) {
+function workerQuery(query, candidates) {
   // These display names already route to the same game in the legacy
   // picker. Supply the canonical alias to the more general worker grammar.
+  // An exact starter-set code plus a generic display means a deck
+  // display, not a booster box. Only apply when that set is published
+  // under One Piece and no other package was explicitly requested.
+  const starter = /\bst-?(\d{1,2})\b/i.exec(query)
+  if (starter && /\bdisplays?\b/i.test(query) && !/\b(?:starter|deck|booster|collector|mini|half|box|pack|tin|bundle)\b/i.test(query) &&
+      candidates.some(({ record }) => record.game === 'one-piece' && record.setCodes.some(code => code.replace('-', '').toLowerCase() === 'st' + starter[1].padStart(2, '0')))) {
+    query = query.replace(/\bdisplays?\b/i, 'starter display')
+  }
   return query.replace(/\b(?:one|single|individual|loose)\s+((?:booster\s+)?(?:box|display))\b/gi, '$1')
     .replace(/\bmagic\b(?!\s*:?\s+the\s+gathering)/i, 'MTG')
     .replace(/\bworlds? signed\b/i, 'worlds signature')
@@ -195,11 +227,11 @@ export async function searchSealed(query, { games = SEALED_GAMES, limit = 24, th
   const candidates = uniqueCandidates(parts)
   // Exact barcode/ID lookup remains independent of title/format parsing.
   // Keep all distinct SKUs sharing a UPC unless language is explicit.
-  const exactIdentifier = rawIdentifier(intent.query) ? intent.query.replace(/[ -]/g, '') : null
+  const exactIdentifier = sealedIdentifier(text, allowedGames)
   if (exactIdentifier) {
     if (throwIfUnavailable && parts.length && parts.every(p => !p.snapshot.available)) throw new Error('sealed_catalog_unavailable')
     return candidates.filter(({ record }) => (!intent.language || record.lang === intent.language)
-      && (record.id === exactIdentifier || record.upc.replace(/[ -]/g, '') === exactIdentifier))
+      && (record.id === exactIdentifier || barcodeCandidate(record, exactIdentifier)))
       .slice(0, take).map(hydrateSealed)
   }
   const explicitScope = leadingScope.find(([, pattern]) => pattern.test(text))
@@ -251,7 +283,7 @@ export async function searchSealed(query, { games = SEALED_GAMES, limit = 24, th
   try {
     await retrieval.initialize(candidates.map(c => c.record), { key, revision })
     signal?.throwIfAborted()
-    const found = await retrieval.search(workerQuery(text),
+    const found = await retrieval.search(workerQuery(text, candidates),
       { type: 'sealed', limit: Math.min(MAX_WORKER_RESULTS, take) }, { key, signal })
     if (found.status === 'invalid' || found.intent?.issue) return []
     const positions = new Map()

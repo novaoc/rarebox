@@ -118,6 +118,10 @@ try {
 
   const cases = [
     ['Moonbreon', 'Cards', [['Umbreon VMAX', '#215']]],
+    ['Moonbreon ES #215', 'Cards', [['Umbreon VMAX', '#215']]],
+    ['Umbreon ES #215', 'Cards', [['Umbreon VMAX', '#215']]],
+    ['Umbreon VMAX 215 ES', 'Cards', [['Umbreon VMAX', '#215']]],
+    ['Moonbreon ES #214', 'Cards', []],
     ['Bubble Mew', 'Cards', [['Mew ex', '#232']]],
     ['BubbleMew', 'Cards', [['Mew ex', '#232']]],
     ['Mew ex', 'Cards', [['Mew ex', '#232'], ['Mew ex', '#151']]],
@@ -136,8 +140,20 @@ try {
     ['Riftbound Origins booster box', 'Sealed', [['Origins - Booster Display', '#635368'], ['Origins - Booster Display Case', '#635369']]],
     ['Terastal Fest ex #217', 'Cards', [['Umbreon ex', '#217 · JP']]],
     ['Teemo Origins #307*', 'Cards', [['Teemo - Swift Scout (Signature)', '#307*']]],
+    ['Teemo Origins #307', 'Cards', [['Teemo - Swift Scout (Overnumbered)', '#307'], ['Teemo - Swift Scout (Signature)', '#307*']]],
+    ['Teemo OGN-307*', 'Cards', [['Teemo - Swift Scout (Signature)', '#307*']]],
+    ['Jinx OGN-030a', 'Cards', [['Jinx - Demolitionist (Alternate Art)', '#030a']]],
+    ['Jinx OGN-030zz', 'Cards', []],
+    ['ST28 Yamato display', 'Sealed', [['Starter Deck 28: GREEN/YELLOW Yamato Display', '#627680']]],
+    ['Costco Evolving Skies ETB tin', 'Sealed', [['Costco Pokemon TCG 2-Pack: Evolving Skies Elite Trainer Box (Vaporeon, Espeon, Glaceon & Sylveon) + Galarian Slowbro V Tin', '#737995']]],
+    ['820650808944', 'Sealed', [['Evolving Skies Elite Trainer Box [Glaceon/Vaporeon/Sylveon/Espeon]', '#242443'], ['Evolving Skies Elite Trainer Box [Flareon/Jolteon/Umbreon/Leafeon]', '#242434']]],
+    ['8 20650 80894 4', 'Sealed', [['Evolving Skies Elite Trainer Box [Glaceon/Vaporeon/Sylveon/Espeon]', '#242443'], ['Evolving Skies Elite Trainer Box [Flareon/Jolteon/Umbreon/Leafeon]', '#242434']]],
     ['Gengar vmax JP', 'Cards', [['Gengar VMAX', '#002 · JP'], ['Gengar VMAX', '#020 · JP']]],
     ['Gengar VMAX sGG #020 JP', 'Cards', [['Gengar VMAX', '#020 · JP']]],
+    ['Gengar VMAX JP sGG 002/019', 'Cards', [['Gengar VMAX', '#002 · JP']]],
+    ['Gengar VMAX JP sGG 020/019', 'Cards', [['Gengar VMAX', '#020 · JP']]],
+    ['593913', 'Cards', [['Gengar VMAX', '#002 · JP']]],
+    ['593931', 'Cards', [['Gengar VMAX', '#020 · JP']]],
   ]
   const checkCases = async () => {
     for (const [query, kind, wanted] of cases) {

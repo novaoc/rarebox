@@ -71,13 +71,14 @@ function jpSetLabel(setId) {
  * zero-padding tolerance ("110" hits "110", "012" hits "12").
  * Returns booth-search-shaped results.
  */
-export async function searchJapanese(query, { limit = 24, setIds = null, number = null } = {}) {
+export async function searchJapanese(query, { limit = 24, setIds = null, number = null, sku = null } = {}) {
   const idx = await loadJapaneseIndex()
   const q = (query || '').trim()
   const wantSets = setIds ? new Set(setIds.map(s => String(s).toLowerCase())) : null
   const wantNum = number != null && number !== '' ? stripZeros(String(number)) : null
   const out = []
   for (const [setId, localId, name, price, pid] of idx) {
+    if (sku != null && String(pid) !== String(sku)) continue
     if (wantSets && !wantSets.has(setId.toLowerCase())) continue
     if (wantNum && stripZeros(String(localId)) !== wantNum) continue
     const reviewed = reviewedJpPromoAt(setId, localId)
@@ -109,4 +110,49 @@ export async function searchJapanese(query, { limit = 24, setIds = null, number 
     return (b.price || 0) - (a.price || 0) // pricier printings first — usually the wanted ones
   })
   return out.slice(0, limit)
+}
+
+
+// The sGG deck is absent from TCGdex. Its own TCGCSV group 85/23826
+// verifies 002/019 and 020/019; the last is a secret printing, not an
+// alternate denominator. Never infer a printed total from row count.
+const verifiedTotals = { sgg: 19 }
+const locale = /^(?:jp|ja|jpn|jap|japanese)$/i
+const otherLocale = /^(?:en|eng|english|es|esp|spanish|ko|kr|korean|zh|chinese|fr|french|de|german|it|italian)$/i
+const nameWords = value => String(value).normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []
+
+/** Exact local set/collector path. Unlike the cross-game set registry,
+ * the same shipped JP snapshot contains the set id, name, SKU and image.
+ * An unrecognized set or an ambiguous coordinate is not a verified hit. */
+export async function searchJapanesePrinting(query, { limit = 24, signal } = {}) {
+  const tokens = String(query || '').trim().split(/\s+/)
+  // Finish and rarity selectors require the exact quote-aware worker;
+  // do not mistake a finish for a token in the card's title.
+  if (/\b(?:holo(?:foil)?|non[ -]?foil|reverse|master[ -]?ball|poke[ -]?ball|foil|mirror|sar|sr|ar|ir|ur|ssr|sec|chr)\b/i.test(query)) return null
+  const numbered = tokens.map((token, at) => ({ at, match: /^#?(\d{1,3})(?:\/(\d{1,3}))?$/.exec(token) })).filter(x => x.match)
+  if (numbered.length !== 1 || !tokens.some(t => locale.test(t) || /^sgg$/i.test(t))) return null
+  const { at, match } = numbered[0]
+  // A number alone is a normal broad Japanese search. A set-code token
+  // (not a set's natural-language title) can be certified independently.
+  const index = await loadJapaneseIndex()
+  signal?.throwIfAborted()
+  const sets = new Map(index.map(row => [String(row[0]).toLowerCase(), row[0]]))
+  const codes = tokens.map((token, i) => ({ i, key: token.toLowerCase() }))
+    .filter(x => x.i !== at && !locale.test(x.key) && !otherLocale.test(x.key) && sets.has(x.key) && (x.key === 'sgg' || /\d/.test(x.key)))
+  if (codes.length !== 1) return null
+  const { i, key } = codes[0]
+  // Short card-name tokens also occur as JP codes. Require the code next
+  // to the collector number (or the known sGG deck) when its native code has a numeric component.
+  if (key !== 'sgg' && Math.abs(i - at) !== 1) return null
+  if (match[2] && !Object.hasOwn(verifiedTotals, key)) return null
+  const understood = ['Japanese only', `Set: ${jpSetLabel(sets.get(key))}`, 'No. ' + match[1]]
+  const empty = { cards: [], sealed: [], total: 0, unified: true, understood }
+  if (tokens.some(t => otherLocale.test(t)) || (match[2] && Number(match[2]) !== verifiedTotals[key])) return empty
+  const name = tokens.filter((t, j) => j !== at && j !== i && !locale.test(t)).join(' ')
+  const terms = nameWords(name)
+  const matches = await searchJapanese('', { limit: Math.max(limit, 96), setIds: [sets.get(key)], number: match[1] })
+  const cards = matches.filter(card => card.tcgplayerId && terms.every(word => nameWords(card.name).includes(word)))
+  // Same set-number can represent distinct TCGplayer products. Keep them
+  // separate, but don't claim a unique match or inherit a neighbor's quote.
+  return { ...empty, cards: cards.slice(0, limit), total: cards.length }
 }

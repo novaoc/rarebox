@@ -31,6 +31,11 @@ const ygoRows = [{
     { set_name: set, set_code: 'LOB-EN001', set_rarity: 'Starlight Rare', set_price: '4' },
   ],
 }]
+const armedDragon = { id: 980973, name: 'Armed Dragon LV3', card_sets: [
+  { set_name: 'Dark Revelation Volume 3', set_code: 'DR3-EN013', set_rarity: 'Common' },
+  { set_name: 'Dragunity Legion Structure Deck', set_code: 'SDDL-EN018', set_rarity: 'Common' },
+  { set_name: 'Maze of Muertos', set_code: 'MZMU-EN063', set_rarity: 'Secret Rare' },
+] }
 function respond(req) {
   const url = new URL(req.url())
   const json = data => req.respond({ status: 200, contentType: 'application/json',
@@ -39,6 +44,9 @@ function respond(req) {
     return json({ stamp: new Date().toISOString(), market: {
       'legend-of-blue-eyes-white-dragon|LOB-EN001|ultra-rare': 36,
       'legend-of-blue-eyes-white-dragon|LOB-EN001|starlight-rare': 0,
+      'dark-revelation-volume-3|DR3-EN013|common': 1.65,
+      'dragunity-legion-structure-deck|SDDL-EN018|common': .50,
+      'maze-of-muertos|MZMU-EN063|secret-rare': 2.50,
     } })
   }
   if (url.origin === base || url.protocol === 'data:') return req.continue()
@@ -72,7 +80,11 @@ function respond(req) {
       collector_number: '246', name: 'The One Ring', finishes: ['nonfoil', 'foil'], prices: { usd: '0.00', usd_foil: '99.99' } })
   }
   if (url.hostname === 'db.ygoprodeck.com') {
-    if (url.pathname.endsWith('/cardsets.php')) return json([{ set_name: set, set_code: 'LOB', num_of_cards: 126, tcg_date: '2002-03-08' }])
+    if (url.pathname.endsWith('/cardsets.php')) return json([{ set_name: set, set_code: 'LOB', num_of_cards: 126, tcg_date: '2002-03-08' },
+      { set_name: 'Dark Revelation Volume 3', set_code: 'DR3', num_of_cards: 250, tcg_date: '2007-11-14' }])
+    if (url.searchParams.get('cardset') === 'Dark Revelation Volume 3' || /^armed dragon lv3$/i.test(url.searchParams.get('fname') || '') || url.searchParams.get('id') === '980973') {
+      return json({ data: [armedDragon] })
+    }
     if (url.searchParams.get('cardset') === set || url.searchParams.get('fname') === 'blue-eyes white dragon') {
       return json({ data: ygoRows })
     }
@@ -93,13 +105,14 @@ try {
       page.on('request', respond)
       await page.goto(base + '/search', { waitUntil: 'domcontentloaded' })
       await page.waitForSelector('.search-input')
-      const check = async (query, expected) => {
+      const check = async (query, expected, kind = 'Cards') => {
         await page.type('.search-input', query)
         await page.keyboard.press('Enter')
         await page.waitForFunction(q => document.querySelector('.search-meta')?.textContent.includes(q),
           { timeout: 12000 }, query)
         const rows = await page.$$eval('.card-result', cards => cards.map(card => card.innerText))
-        assert.equal(await page.$eval('.type-button[aria-pressed=true]', el => el.textContent), 'Cards', query)
+        assert.equal(await page.$eval('.type-button[aria-pressed=true]', el => el.textContent), kind, query)
+        if (kind === 'Slabs') assert.equal(await page.$('.card-price'), null, 'No raw market price in slab results')
         assert.equal(rows.length, expected.length, query)
         for (const terms of expected) {
           assert.ok(rows.some(row => terms.every(term => row.includes(term))), query + ': ' + rows)
@@ -134,6 +147,11 @@ try {
       await check('BEWD LOB-EN001 Secret', [])
       await check('Blue-Eyes White Dragon LOB-EN001 Ultra Rare', [['#LOB-EN001', 'Ultra Rare', '$36.00']])
       await check('Blue-Eyes White Dragon LOB-EN001 Secret Rare', [])
+      await check('YGO 980973', [['#DR3-EN013', 'Common', '$1.65'], ['#SDDL-EN018', 'Common', '$0.50'], ['#MZMU-EN063', 'Secret Rare', '$2.50']])
+      await check('YGO Armed Dragon LV3 Common', [['#DR3-EN013', 'Common', '$1.65'], ['#SDDL-EN018', 'Common', '$0.50']])
+      await check('YGO Armed Dragon LV3 Secret Rare', [['#MZMU-EN063', 'Secret Rare', '$2.50']])
+      await check('YGO Armed Dragon LV3 DR3-EN013 Common', [['#DR3-EN013', 'Common', '$1.65']])
+      await check('YGO Armed Dragon LV3 DR3-EN999 Common', [])
       await check('BEWD', [['#ABC-100'], ['#LOB-001'], ['#LOB-EN001', '$36.00'], ['#LOB-EN001', '$0.00']])
       await check('Elsa Spirit of Winter Enchanted', [['Elsa', 'The First Chapter', '#207', 'Enchanted', 'foil', '$54.12']])
       await check('Elsa Spirit of Winter Enchanted foil', [['#207', 'Enchanted', 'foil', '$54.12']])
@@ -147,8 +165,19 @@ try {
       await check('Riftbound OGN-303', [['Overnumbered', '#303'], ['Signature', '#303']])
       await check('OGN-303*-298', [['Signature', '#303']])
       await check('Riftbound Ahri #303★', [['Signature', '#303']])
+      await check('One Piece EN Ice Age OP-02 OP02-117', [['Ice Age', 'OP02-117']])
+      await check('One Piece EN Ice Age OP-02 OP02-999', [])
+      // Every supported game's actual slab search enters the same identity
+      // pipeline, and must not show the raw guide or a neighboring edition.
+      await check('Moonbreon ES #215 PSA 10', [['Umbreon VMAX', '#215', 'Choose grade']], 'Slabs')
+      await check('Gengar VMAX JP sGG 020/019 PSA 10', [['Gengar VMAX', '#020 · JP', 'Choose grade']], 'Slabs')
+      await check('MTG The One Ring LTR #246 foil PSA 10', [['The One Ring', '#246', 'foil', 'Choose grade']], 'Slabs')
+      await check('YGO Armed Dragon LV3 DR3-EN013 Common PSA 10', [['Armed Dragon LV3', '#DR3-EN013', 'Common', 'Choose grade']], 'Slabs')
+      await check('One Piece EN Ice Age OP-02 OP02-117 PSA 10', [['Ice Age', 'OP02-117', 'Choose grade']], 'Slabs')
+      await check('Elsa Spirit of Winter Enchanted PSA 10', [['Elsa', '#207', 'Enchanted', 'Choose grade']], 'Slabs')
+      await check('Teemo Origins #307* PSA 10', [['Teemo - Swift Scout (Signature)', '#307*', 'Choose grade']], 'Slabs')
       assert.deepEqual(errors, [])
-      console.log('PASS ' + width + 'px Magic, Yu-Gi-Oh, Lorcana and Riftbound printing/edition queries, aliases, missing and zero quotes')
+      console.log('PASS ' + width + 'px all six TCG card/slab printing identities, aliases, missing and zero quotes')
     } finally { await page.close() }
   }
 } finally {

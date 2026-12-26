@@ -18,7 +18,7 @@ const Y = (q, label) => ({ q, label, game: 'yugioh' })
 
 export const NICKNAMES = {
   // ── Pokémon ──
-  'moonbreon': { ...N('umbreon vmax swsh7 215', 'Umbreon VMAX (Evolving Skies #215)'), printingId: 'swsh7-215' },
+  'moonbreon': { ...N('umbreon vmax swsh7 215', 'Umbreon VMAX (Evolving Skies #215)'), game: 'pokemon', printingId: 'swsh7-215' },
   'bubble mew': { ...N('mew ex sv4pt5 232', 'Mew ex (Paldean Fates #232)'), game: 'pokemon', printingId: 'sv4pt5-232' },
   'zard': N('charizard', 'Charizard'),
   'base zard': N('charizard base1 4', 'Charizard (Base Set #4)'),
@@ -75,7 +75,10 @@ export function resolveNickname(raw) {
   const alias = key.replace(/^(?:en|eng|english) | (?:en|eng|english)$/g, '')
   // The set label is redundant only for this exact nickname and printing.
   // A conflicting set, language or extra name still must not resolve it.
-  if (/^(?:(?:evolving skies|swsh7) moon\s*breon|moon\s*breon(?: (?:evolving skies|swsh7))?)$/.test(alias)) {
+  // ES is a collector shorthand here, not a global language alias. The
+  // exact nickname may carry its own (and only its own) set and number.
+  const moon = alias.replace(/(?:^| )#?0*215(?:\/203)?(?= |$)/g, ' ').trim().replace(/\s+/g, ' ')
+  if (/^(?:(?:evolving skies|swsh7|evs|es) moon\s*breon|moon\s*breon(?: (?:evolving skies|swsh7|evs|es))?)$/.test(moon)) {
     return NICKNAMES.moonbreon
   }
   if (/^(?:(?:paldean fates|paf|sv4pt5) bubble\s*mew|bubble\s*mew(?: (?:paldean fates|paf|sv4pt5))?)$/.test(alias)) {

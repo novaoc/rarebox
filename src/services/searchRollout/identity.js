@@ -129,11 +129,17 @@ export function scopedCatalog(query, providers) {
   if (can('riftbound') && (focused || !anotherGame.test(scope.text))) {
     const compounds = [...scope.text.matchAll(exactRiftCode)].map(hit => exactCode('riftbound', hit[1]))
     const code = oneCode(compounds)
-    if (code) return { game: 'riftbound', code }
+    if (code) {
+      // A starred / lettered short printing code is a strict identity,
+      // even when the denomination suffix is omitted.
+      const shortRiftVariant = new RegExp('(?:^|[\\s(])' + escape(code) +
+        '-\\d{1,4}(?:[a-z]{1,2}\\*?|\\*)(?=\\s|$|[,;)])', 'i').test(scope.text)
+      return { game: 'riftbound', code, shortRiftVariant }
+    }
     if (compounds.length) return null
     const strong = focused === 'riftbound' || !focused && riftSpecial.test(scope.text)
-    const phrase = findSetPhrase('riftbound', scope.text, code => strong || code === 'SFD')
-    if (phrase) return { game: 'riftbound', ...phrase }
+    const phrase = findSetPhrase('riftbound', scope.text, code => strong || code === 'SFD' || (code === 'OGN' && numbered.test(scope.text)))
+    if (phrase) return { game: 'riftbound', ...phrase, speculativeName: !strong && phrase.code === 'OGN' }
     const candidates = [...scope.text.matchAll(riftNamedCode)]
       .map(hit => exactCode('riftbound', hit[1]))
       .filter(code => strong || code === 'OGN' || code === 'SFD')
@@ -237,6 +243,12 @@ export async function searchExactPublicCards(query, { providers, pageSize = 30, 
     if (out.blocked) return unresolvedPokemonIdentity(out.blocked)
     const intent = out.intent
     if (!intent || intent.issue || !out.results?.length || out.total > pageSize) return null
+    // Origins can also appear in names of other games. A speculative
+    // natural title + number requires literal name words, not typo rescue.
+    if (scope.speculativeName && (out.corrected?.length || !intent.terms?.length || out.results.some(row => {
+      const names = wordPieces(row.name).map(token => token.toLowerCase())
+      return !intent.terms.every(term => names.includes(term))
+    }))) return null
     // Preserve existing broad search coverage, source ranking and pagination.
     const exact = !!(intent.numbers?.length || intent.codes?.length || intent.fractions?.length || /\bmoon\s*breon\b/i.test(query))
     if (!exact) return null

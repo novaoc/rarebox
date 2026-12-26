@@ -31,6 +31,13 @@ try {
         ['T1 signature', ['T1 Worlds Champion Signature Edition Bundle'], null],
         ['Magic Spider Man collector booster box', ["Marvel's Spider-Man - Collector Booster Display"]],
         ['Yu-Gi-Oh! Quarter Century Stampede booster box', ['Quarter Century Stampede Booster Box']],
+        ['Lorcana The First Chapter booster box', ['Disney Lorcana: The First Chapter Booster Box']],
+        ['Lorcana The First Chapter booster box case', ['Disney Lorcana: The First Chapter Booster Box Case'], 'sealed', ['Disney Lorcana: The First Chapter Booster Box']],
+        ['ST28 Yamato display', ['Starter Deck 28: GREEN/YELLOW Yamato Display'], null, ['Starter Deck 28: GREEN/YELLOW Yamato']],
+        ['One Piece OP10 Royal Blood booster box case', ['Royal Blood Booster Box Case'], 'sealed', ['Royal Blood Booster Box']],
+        ['Costco Evolving Skies ETB tin', ['Costco Pokemon TCG 2-Pack: Evolving Skies Elite Trainer Box (Vaporeon, Espeon, Glaceon & Sylveon) + Galarian Slowbro V Tin'], 'sealed', ['Evolving Skies Elite Trainer Box [Glaceon/Vaporeon/Sylveon/Espeon]']],
+        ['820650808944', ['Evolving Skies Elite Trainer Box [Glaceon/Vaporeon/Sylveon/Espeon]', 'Evolving Skies Elite Trainer Box [Flareon/Jolteon/Umbreon/Leafeon]'], null],
+        ['8 20650 80894 4', ['Evolving Skies Elite Trainer Box [Glaceon/Vaporeon/Sylveon/Espeon]', 'Evolving Skies Elite Trainer Box [Flareon/Jolteon/Umbreon/Leafeon]'], null],
       ]
       for (const [query, expected, kind = 'sealed', excluded = []] of cases) {
         await page.goto(base + '/search' + (kind ? '?add=' + kind : ''), { waitUntil: 'domcontentloaded' })

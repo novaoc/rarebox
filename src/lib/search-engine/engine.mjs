@@ -144,6 +144,12 @@ function identifiers(record) {
   if (id) exact.push(id)
   const printed = printedCodeKey(record.printedCode)
   if (printed) exact.push(printed)
+  const riftVariant = gameKey(record.game) === 'riftbound' &&
+    /^([a-z][a-z0-9]{1,8})-(\d{1,4}(?:[a-z]{1,2}\*?|\*))-\d{1,4}$/.exec(printed)
+  if (riftVariant && setCodes.includes(riftVariant[1])) {
+    exact.push(riftVariant[1] + '-' + riftVariant[2])
+    exact.push(riftVariant[1] + '-' + numberKey(riftVariant[2]))
+  }
   if (record.sku != null) exact.push(String(record.sku).toLowerCase().trim())
   if (record.tcgplayerId != null) exact.push(String(record.tcgplayerId).toLowerCase().trim())
   for (const gtin of [record.upc, record.ean, record.gtin, record.barcode, ...array(record.upcs), ...array(record.barcodes)]) {
@@ -286,6 +292,7 @@ export function parseQuery(raw, options = {}, catalog) {
   // Product format is separate from the product name: a sealed case may
   // contain displays, bundles or displays of deck units; never coalesce them.
   let format = '', innerFormat = '', edition = ''
+  const etbTin = (hasPhrase(text, 'elite trainer box') || hasPhrase(text, 'etb')) && hasPhrase(text, 'tin')
   const deckDisplay = hasPhrase(text, 'deck') && hasPhrase(text, 'display')
   const miniDisplay = hasPhrase(text, 'mini') && (hasPhrase(text, 'box') || hasPhrase(text, 'display'))
   const mentionsCase = text === 'case' || text.endsWith(' case') || hasPhrase(text, 'case of') ||
@@ -307,6 +314,14 @@ export function parseQuery(raw, options = {}, catalog) {
   }
   if (format) {
     type ||= 'sealed'
+    // Two explicit package nouns describe a bundle, not a single ETB
+    // or single tin. A conjunction is not part of its publisher title.
+    if (etbTin) {
+      if (format === 'case') innerFormat = 'etb-tin'
+      else format = 'etb-tin'
+      text = stripPhrase(stripPhrase(text, 'and'), 'bundle')
+      text = stripPhrase(stripPhrase(text, 'etb'), 'tin')
+    }
     // Names can intervene between package words, e.g. Champion Deck
     // (Viktor) Display. Keep the package structural on both sides.
     if (deckDisplay) {
@@ -428,6 +443,7 @@ function recordFormats(record, title, type) {
   else if (hasPhrase(title, 'deck') && hasPhrase(title, 'display')) contained = ['deck-display']
   else if (contained.includes('deck')) contained = ['deck']
   else if (hasPhrase(title, 'bundle') && hasPhrase(title, 'display')) contained = ['bundle-display']
+  else if (contained.includes('etb') && contained.includes('tin')) contained = ['etb-tin']
   else if (contained.includes('tin')) contained = ['tin']
   else if (contained.includes('mini-display')) contained = ['mini-display']
   else if (contained.includes('half-display')) contained = ['half-display']

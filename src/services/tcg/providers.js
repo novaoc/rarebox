@@ -696,6 +696,19 @@ export async function quoteYgoMarkets(rows) {
   })
 }
 
+// A Yu-Gi-Oh passcode is not a TCGplayer SKU or a collector number.
+// Only use this explicit game lane, and verify the returned card ID before
+// producing the separate set/rarity rows and their own exact quotes.
+export async function findYgoPasscode(input, { signal } = {}) {
+  if (!/^\d{5,8}$/.test(String(input)) || Number(input) === 0) return []
+  const id = String(Number(input))
+  const data = await cached('yugioh:passcode:' + id, 600_000, requestSignal =>
+    getJson(YGO_API + '/cardinfo.php?id=' + id, { signal: requestSignal }), { signal }).catch(() => null)
+  signal?.throwIfAborted()
+  const rows = yugiohPrintings((data?.data || []).filter(card => String(card.id) === id))
+  return quoteYgoMarkets(rows)
+}
+
 export async function findYgoSetPrintings(setName) {
   const rows = await cached('yugioh:printings:' + setName, 600_000, async signal => {
     const data = await getJson(YGO_API + '/cardinfo.php?cardset=' + encodeURIComponent(setName), { signal })
