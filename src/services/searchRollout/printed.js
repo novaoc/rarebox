@@ -416,10 +416,22 @@ export function createPrintedAdapter({
     return pending
   }
 
-  return { loadPrintedIdentities, loadPrintedSet }
+  async function loadRiftSku(sku) {
+    const asset = await readAsset()
+    if (!asset || !PRODUCT_ID.test(String(sku))) return []
+    // Read the complete pinned identity asset once. This is not a fuzzy
+    // provider search or a numeric collector-number query.
+    const owningSets = Object.keys(asset.sets || {}).filter(id =>
+      savedRiftSet(asset, id)?.some(row => String(row.tcgplayer_id) === String(sku)))
+    if (owningSets.length !== 1) return []
+    const catalog = await loadPrintedSet('riftbound', owningSets[0])
+    const rows = [...catalog.payloads.values()].filter(row => row.tcgplayerId === String(sku))
+    return rows.length === 1 ? rows : []
+  }
+  return { loadPrintedIdentities, loadPrintedSet, loadRiftSku }
 }
 
-export const { loadPrintedIdentities, loadPrintedSet } = createPrintedAdapter()
+export const { loadPrintedIdentities, loadPrintedSet, loadRiftSku } = createPrintedAdapter()
 
 
 // Exact titles in the bundled names index identify candidate sets; only a

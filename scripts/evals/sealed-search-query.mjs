@@ -93,6 +93,7 @@ try {
     ['Riftbound Origins single booster box', '635368'],
     ['One Piece OP10 royalty blood booster box case', '586673'],
     ['MTG Final Fantasy JP Basic Booster Display', '673083'],
+    ['ST28 Yamato display', '627680'],
     ['One Piece ST28 Yamato starter display', '627680'],
     ['One Piece ST-28 Yamato starter displays', '627680'],
     ['One Piece ST09 Yamato starter display case', '502980'],
@@ -120,6 +121,28 @@ try {
   assert.deepEqual(ids(await searchSealed(ambiguousLiteral, { games: ['mtg'] })), [])
   assert.deepEqual(ids(await searchSealed('MTG ' + ambiguousLiteral)), [])
   assert.deepEqual(ids(await searchSealed('MTG EN ' + mtgJapaneseTitle)), [])
+  const bundleQueries = ['Costco Evolving Skies ETB tin', 'Evolving Skies Elite Trainer Box and Tin Bundle']
+  const catalogBundles = JSON.parse(await readFile(new URL('../../public/sealed-index/pokemon.json', import.meta.url))).rows
+    .filter(row => /Costco.*Evolving Skies Elite Trainer Box.*Tin/i.test(row[1]))
+  assert.ok(catalogBundles.length >= 12)
+  for (const query of bundleQueries) {
+    const items = await searchSealed(query, { limit: Infinity })
+    assert.deepEqual(ids(items).sort(), catalogBundles.map(row => String(row[0])).sort(), query)
+    assert.ok(items.every(item => item.set === 'Miscellaneous Cards & Products'))
+    assert.ok(!items.some(item => ['242434', '242443'].includes(item.id)))
+  }
+  // SKU 610741 no longer exists in TCGCSV's current catalogue. Do not
+  // alias any of its twelve separately identified modern entries to it.
+  assert.ok((await searchSealed('610741')).every(item => item.id === '610741'))
+  assert.deepEqual(ids(await searchSealed('737995')), ['737995'])
+  for (const query of ['820650808944', '8 20650 80894 4', '0820650808944']) {
+    const items = await searchSealed(query)
+    assert.deepEqual(ids(items).sort(), ['242434', '242443'])
+    assert.ok(items.every(item => item.set === 'SWSH07: Evolving Skies'))
+  }
+  assert.deepEqual(await searchSealed('820650808945'), [])
+  assert.deepEqual(await searchSealed('MTG 820650808944'), [])
+  assert.deepEqual(await searchSealed('JP 820650808944'), [])
   assert.ok(transferred >= 86, 'the browser protocol must be exercised')
   const [japanese] = await searchSealed('MTG Final Fantasy JP Basic Booster Display')
   assert.equal(japanese.upc, '195166301167')

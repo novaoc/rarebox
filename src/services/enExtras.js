@@ -51,13 +51,14 @@ function setLabel(sets, sid) {
 }
 
 /** Search extras by name — booth-search-shaped flat results, like jpSearch. */
-export async function searchEnExtras(query, { limit = 10, number = null } = {}) {
+export async function searchEnExtras(query, { limit = 10, number = null, sku = null } = {}) {
   const { sets, cards } = await load()
   const q = (query || '').trim()
-  if (!q && !number) return []
+  if (!q && !number && sku == null) return []
   const wantNum = number != null && number !== '' ? normEnNumber(String(number)) : null
   const out = []
   for (const [sid, num, name, price, pid] of cards) {
+    if (sku != null && String(pid) !== String(sku)) continue
     if (wantNum && normEnNumber(String(num)) !== wantNum) continue
     if (q && !tokenMatch(q, name)) continue
     out.push({
@@ -66,6 +67,8 @@ export async function searchEnExtras(query, { limit = 10, number = null } = {}) 
       number: String(num),
       set: setLabel(sets, sid),
       image: productImage(pid),
+      tcgplayerId: pid == null ? null : String(pid),
+      setId: sid,
       price: price ?? null, // $0 is a real price
       game: 'pokemon',
     })

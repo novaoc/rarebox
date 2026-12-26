@@ -20,19 +20,20 @@
 
 import { multiSearch } from '../services/tcg/multiSearch'
 import { searchSealed } from '../services/sealedIndex'
-import { explicitlySealedSearch } from './sealedSearchQuery.js'
+import { explicitlySealedSearch, sealedIdentifier } from './sealedSearchQuery.js'
 import { titleKey, buildCardTitles } from '../services/cardTitles.js'
-import { searchJapanese, indexedJapaneseSets, loadJapaneseIndex } from '../services/jpSearch'
+import { searchJapanese, indexedJapaneseSets, loadJapaneseIndex, searchJapanesePrinting } from '../services/jpSearch'
 import { printedKey, printedSets } from '../services/tcg/printedCatalog.js'
 import { searchEnExtras } from '../services/enExtras'
 import { getSets as getPokemonSets, getJapaneseSets, JP_EN_NAMES, getMarketPrice } from '../services/pokemonApi'
 import { searchEnglishCatalog, indexedEnglishSets, hasIndexedEnglishPrinting } from '../services/englishPokemonCatalog.js'
 import { getProvider } from '../services/tcg/providers'
 import { findNamedOpPrintings, opIntent, searchOpPrintings } from '../services/tcg/onePieceSearch.js'
-import { findMagicPrinting, findYgoSetPrintings } from '../services/tcg/providers.js'
+import { findMagicPrinting, findYgoSetPrintings, findYgoPasscode } from '../services/tcg/providers.js'
 import { scopeCardQuery, swshPromoNumber, splitPrintingCode, isMagicCollectorNumber, exactYgoRaritySuffix } from '../services/tcg/printingSearch.js'
 import { tokenMatch } from './search.js'
 import { rankProviderCards } from '../services/searchRollout/rank.js'
+import { resolveNickname as resolveNicknameEarly } from './nicknames.js'
 
 const LANG_JA = /^(jp|jpn|jap|japanese)$/i
 const LANG_EN = /^(en|eng|english)$/i
@@ -84,6 +85,7 @@ async function buildCodeIndex() {
         addCode(index, s.id, e)
       }
       if (s.ptcgoCode) addCode(index, s.ptcgoCode, e)
+      if (lang === 'en' && s.id === 'swsh7') addCode(index, 'EVS', e)
       e.total = Math.max(e.total, s.total || s.printedTotal || 0)
       const label = (lang === 'ja' && JP_EN_NAMES[s.id]) || s.name
       if (!label || label === s.id || label === e.name) continue
@@ -673,9 +675,76 @@ const _memo = new Map()
 const MEMO_TTL = 5 * 60_000
 const MEMO_MAX = 40
 
+// An uppercase ES plus a collector number and Pokémon name is a shorthand
+// request for Evolving Skies. The language term Spanish/ESP stays distinct;
+// do not add ES to the cross-game code index or turn an explicit JP request
+// into English. Native setId and collector number constrain the lookup.
+async function evolvingSkiesShortQuery(query, providers, signal) {
+  const scope = scopeCardQuery(query)
+  if (scope.game && scope.game !== 'pokemon' || providers?.length && !providers.includes('pokemon')) return null
+  const tokens = scope.text.split(/\s+/)
+  if (!tokens.includes('ES') || tokens.filter(t => t === 'ES').length !== 1 ||
+      tokens.some(t => /^(?:jp|ja|jpn|japanese|spanish|esp|ko|korean|zh|chinese|fr|french|de|german|it|italian)$/i.test(t))) return null
+  const numbered = tokens.filter(t => /^#?\d{1,3}$/.test(t))
+  if (numbered.length !== 1) return null
+  const name = tokens.filter(t => t !== 'ES' && t !== numbered[0] && !/^(?:pokemon|pokémon|pkmn|en|eng|english)$/i.test(t)).join(' ')
+  if (!name || /\d/.test(name)) return null
+  const number = numbered[0].replace(/^#/, '')
+  const raw = await searchPokemonInSets(name, ['swsh7'], 24, number, signal).catch(() => [])
+  const terms = String(name).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []
+  const cards = raw.filter(card => card.setId === 'swsh7' && stripZeros(String(card.number || '')) === stripZeros(number) &&
+    terms.every(word => String(card.name).toLowerCase().match(/[\p{L}\p{N}]+/gu)?.includes(word)))
+  // Do not scope an arbitrary non-Pokémon title by guessing what ES means.
+  if (!cards.length) return null
+  return { cards, sealed: [], total: cards.length, unified: true, understood: ['Set: Evolving Skies (swsh7)', 'No. ' + number] }
+}
+
+async function exactPublishedSku(query, { providers, pageSize, signal }) {
+  const scope = scopeCardQuery(query)
+  const ygoScope = scope.game === 'yugioh' || (!scope.game && providers?.length === 1 && providers[0] === 'yugioh')
+  const passcode = /^\d{5,8}$/.exec(scope.text.trim())
+  if (ygoScope && passcode && (!providers?.length || providers.includes('yugioh'))) {
+    const matches = await findYgoPasscode(passcode[0], { signal })
+    return { cards: matches.slice(0, pageSize), sealed: [], total: matches.length, unified: true,
+      understood: ['Yu-Gi-Oh! passcode: ' + passcode[0]] }
+  }
+  const match = /^(?:(JP|EN)\s+)?(?:tcgplayer\s*(?:id|sku)?[:#\s]+|sku[:#\s]+)?([1-9]\d{4,6})(?:\s+(JP|EN))?$/i.exec(scope.text.trim())
+  if (!match) return null
+  const sku = match[2], lang = (match[1] || match[3])?.toLowerCase()
+  if ((match[1] && match[3] && match[1].toLowerCase() !== match[3].toLowerCase()) ||
+      scope.game && providers?.length && !providers.includes(scope.game)) return { cards: [], sealed: [], total: 0, unified: true, understood: [] }
+  const allowed = game => (!scope.game || scope.game === game) && (!providers?.length || providers.includes(game))
+  const jobs = []
+  if (allowed('pokemon')) {
+    if (lang !== 'en') jobs.push(searchJapanese('', { sku, limit: pageSize }))
+    if (lang !== 'jp') jobs.push(searchEnExtras('', { sku, limit: pageSize }))
+  }
+  if (allowed('riftbound') && lang !== 'jp') jobs.push(import('../services/searchRollout/printed.js').then(({ loadRiftSku }) => loadRiftSku(sku)))
+  const related = searchSealed([sku, lang].filter(Boolean).join(' '), { signal, games: scope.game ? [scope.game] : providers || undefined }).catch(() => [])
+  const [cards, sealed] = await Promise.all([Promise.allSettled(jobs).then(rows => rows.flatMap(job => job.status === 'fulfilled' ? job.value : [])
+    .filter(card => String(card.tcgplayerId) === sku)), related])
+  signal?.throwIfAborted()
+  return { cards: cards.slice(0, pageSize), sealed, total: cards.length, unified: true, understood: ['Product ID: ' + sku] }
+}
+
 export async function smartSearch(q, options = {}) {
   const { pageSize = 24, providers = null, sealedOnly = null, signal } = options
   if (sealedOnly ?? explicitlySealedSearch(q)) return legacySearch(q, options)
+  const sku = await exactPublishedSku(q, { providers, pageSize, signal })
+  if (sku) return sku
+  if (!providers?.length || providers.includes('pokemon')) {
+    // Literal Japanese set/number lookup must not depend on all-game
+    // registry readiness (sGG is absent from the live tcgdex set list).
+    const scope = scopeCardQuery(q)
+    if (!scope.game || scope.game === 'pokemon') {
+      const direct = await searchJapanesePrinting(scope.text, { limit: pageSize, signal })
+      if (direct) return direct
+      if (!resolveNicknameEarly(scope.text)) {
+        const es = await evolvingSkiesShortQuery(q, providers, signal)
+        if (es) return es
+      }
+    }
+  }
   const promo = swshPromoNumber(q)
   if (promo) {
     const { findSwshPromo } = await import('../services/searchRollout/pokemon.js')
@@ -686,7 +755,9 @@ export async function smartSearch(q, options = {}) {
   }
   const engine = await import('../services/searchRollout/identity.js').catch(() => null)
   const scope = engine?.scopedCatalog(q, providers)
-  if (!scope || (typeof Worker !== 'function' && !scope.jpPromo)) return legacySearch(q, options)
+  const noRiftVariant = () => ({ cards: [], sealed: [], total: 0, unified: true, understood: [] })
+  if (!scope) return legacySearch(q, options)
+  if (typeof Worker !== 'function' && !scope.jpPromo) return scope.shortRiftVariant ? noRiftVariant() : legacySearch(q, options)
   // Give a warm local lookup first chance; on cold connections start the
   // existing source path in parallel rather than adding two serial waits.
   let fallback
@@ -707,6 +778,10 @@ export async function smartSearch(q, options = {}) {
   if (exact) {
     speculative.abort()
     return exact
+  }
+  if (scope.shortRiftVariant) {
+    speculative.abort()
+    return noRiftVariant()
   }
   const previous = await start()
   if (!scope.strictPokemonId) return previous
@@ -731,7 +806,7 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
   const sealedOptions = { signal, games: providers?.length ? providers : undefined, limit: sealedLimit }
   if (sealedIntent) {
     const direct = await searchSealed(q, { ...sealedOptions, throwIfUnavailable: true, signal })
-    if (direct.length) return { cards: [], sealed: direct, total: direct.length, understood: [] }
+    if (direct.length || sealedIdentifier(q, sealedOptions.games)) return { cards: [], sealed: direct, total: direct.length, understood: [] }
   }
   // Numbered card searches can start their related-product lookup while
   // the code index waits for slow set metadata. Keep the same scope and
@@ -822,6 +897,23 @@ async function legacySearch(q, { pageSize = 24, sealedLimit = 12, providers = nu
     if (cards && parsed.rarity) cards = cards.filter(card => matchesRarity(card, parsed.rarity))
     if (cards) return { cards: cards.slice(0, pageSize), sealed: [], total: cards.length,
       understood: [...parsed.understood, 'Rarity: Enchanted'], unified: true }
+  }
+
+  // A YGO rarity suffix with a natural card title is a printing filter,
+  // not a literal part of the provider's fname parameter. The exact set and
+  // number path below already verifies the rarity against set printings.
+  if (ygoScoped && !parsed.sets.length && !parsed.number && !parsed.printingCode) {
+    const rarity = /^(.+?)\s+(common|rare|super rare|ultra rare|secret rare|ultimate rare|ghost rare|starlight rare|quarter century secret rare|platinum secret rare|collector['’]s rare)$/i.exec(scope.text)
+    if (rarity) {
+      const [, title, label] = rarity
+      const rows = await multiSearch(title, { page: 1, pageSize: 500, providers: ['yugioh'], signal })
+      // Keep a title that genuinely ends in a rarity word intact. Otherwise
+      // the exact provider rarity is never softened to a different finish.
+      const literal = rows.cards.filter(card => norm(card.name) === norm(scope.text))
+      const matches = literal.length ? literal : rows.cards.filter(card => norm(card.rarity) === norm(label) && tokenMatch(title, card.name))
+      return { cards: matches.slice(0, pageSize), sealed: [], total: matches.length, unified: true,
+        understood: literal.length ? parsed.understood : [...parsed.understood, 'Rarity: ' + label] }
+    }
   }
 
   // One Piece set and variant filters need the full catalogue, before

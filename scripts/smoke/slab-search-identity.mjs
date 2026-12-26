@@ -64,7 +64,13 @@ async function exercise(width) {
     return page.$$eval('.card-result', rows => rows.map(row => row.innerText))
   }
   async function openQuotedDetail(guide, row) {
-    await (row || await page.$('.card-result')).click()
+    const target = row || await page.$('.card-result')
+    await target.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await page.waitForFunction(el => {
+      const r = el.getBoundingClientRect()
+      return !el.closest('[inert]') && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    }, {}, target)
+    await target.click()
     await page.waitForFunction(price => document.querySelector('.detail-price')?.textContent === '$' + price.toFixed(2), {}, guide.psa10)
     assert.ok(requests.includes(guide.id || guide.path), guide.path)
   }
