@@ -8,7 +8,7 @@ const evals = [
   'scripts/evals/meta-deck-import.mjs',
   'scripts/evals/deck-share.mjs',
   'scripts/evals/deck-share-benchmark.mjs',
-  'scripts/evals/deck-links.mjs',
+  'scripts/evals/deck-templates.mjs',
   'scripts/evals/camera-lifecycle.mjs',
   ['python3', 'scripts/test_build_en_prices.py'],
   ['python3', 'scripts/test_build_name_index.py'],

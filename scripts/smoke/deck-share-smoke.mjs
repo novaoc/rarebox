@@ -3,18 +3,15 @@
 import assert from 'node:assert/strict'
 import puppeteer from 'puppeteer-core'
 import { preview } from 'vite'
-import { deckShareUrl, decodeDeck } from '../../src/utils/deckShare.js'
+import { deckShareUrl, decodeDeck, decodeTemplate } from '../../src/utils/deckShare.js'
 import played from '../../src/data/pokemonPlayedDeck.json' with { type: 'json' }
 
-process.env.RAREBOX_LOCAL_DECK_LINKS = '1'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const base = new URL(server.resolvedUrls.local[0]).origin
 const browser = await puppeteer.launch({ executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
   headless: true, args: ['--no-sandbox', '--disable-background-networking'] })
 const errors = []
 const requests = []
-let uploads = 0
-let failCreate = false
 let blockCatalog = false
 let corruptDictionary = false
 const roles = ['rarebox_workspace_v1', 'rarebox_tcg_prefs', 'rarebox_card_db_ready', 'rarebox_decks', 'rarebox_booths']
@@ -50,14 +47,9 @@ async function fresh(width = 390) {
       headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(value) })
     if (['xhr', 'fetch'].includes(req.resourceType())) {
       requests.push(u.host + u.pathname)
-      if (req.method() === 'POST' && u.pathname === '/api/deck-links') {
-        uploads++
-        assert.equal(u.origin, base)
-        assert.ok(!req.headers().referer)
-        if (failCreate) return req.respond({ status: 503, body: '{}' })
-      }
       if (req.headers().referer?.includes('?d=') || req.headers().referer?.includes('/d/')) errors.push('Leaked deck referrer')
     }
+    if (u.pathname === '/api/deck-links' || (u.origin === base && req.method() === 'POST')) errors.push('Unexpected deck upload')
     if (u.host === 'tinyurl.com' || u.host === 'da.gd') errors.push('External deck shortening')
     if (corruptDictionary && u.pathname === '/deck-v2/pokemon.gz') return req.respond({ status: 200, body: 'wrong dictionary' })
     if (blockCatalog && u.host === 'raw.githubusercontent.com') return req.abort()
@@ -113,30 +105,16 @@ const waitDeck = async page => {
   await page.waitForFunction(() => !document.querySelector('.load-state .spinner'))
   assert.equal(await page.$('.loader-overlay'), null)
 }
-async function share(page, selector = '.deck-builder-actions > .btn-primary', mode = 'full') {
+async function share(page, selector = '.deck-builder-actions > .btn-primary', full = false) {
   await page.click(selector)
-  const field = 'dialog[open] input[aria-label="Full deck link"]'
+  const field = 'dialog[open] input'
   await page.waitForSelector(field, { visible: true })
-  let value = await page.$eval(field, el => el.value)
-  if (mode !== 'full') {
-    const create = 'dialog[open] .modal-body button'
-    await page.waitForSelector(create, { visible: true })
-    await page.click(create)
-    if (mode === 'fail') {
-      await page.waitForSelector('dialog[open] [role=alert]')
-      assert.equal(await page.$eval(field, el => el.value), value)
-    } else {
-      const short = 'dialog[open] input[aria-label="Short deck link"]'
-      await page.waitForSelector(short, { visible: true })
-      const result = await page.$eval(short, el => el.value)
-      assert.equal(new URL(result).origin, base)
-      assert.match(result.slice(base.length), /^\/d\/[\w-]{12}$/)
-      if (mode === 'switch') {
-        await page.click(create)
-        assert.equal(await page.$eval(field, el => el.value), value)
-      } else value = result
-    }
+  if (full) {
+    assert.equal(await page.$eval(field, el => el.ariaLabel), 'Short deck link')
+    await page.click('dialog[open] .modal-body button')
+    await page.waitForSelector('dialog[open] input[aria-label="Full deck link"]')
   }
+  const value = await page.$eval(field, el => el.value)
   // Exercise the copy button without overwriting the developer's system clipboard.
   await page.evaluate(() => {
     window.copiedDeck = null
@@ -167,16 +145,11 @@ try {
   const source = await fresh(1280)
   await go(source, base + '/decks/meta')
   await source.waitForSelector('.meta-card')
-  const url = await share(source, '.meta-card-actions > button:nth-child(3)')
+  const meta = '.meta-card-actions > button:nth-child(3)'
+  const short = await share(source, meta)
+  assert.equal(short, base + '/d/a1')
+  const url = await share(source, meta, true)
   assert.deepEqual(url, await deckShareUrl(played, base))
-  assert.equal(uploads, 0)
-  const metaButton = '.meta-card-actions > button:nth-child(3)'
-  failCreate = true
-  assert.equal(await share(source, metaButton, 'fail'), url)
-  failCreate = false
-  const short = await share(source, metaButton, 'short')
-  assert.equal(await share(source, metaButton, 'switch'), url)
-  assert.equal(uploads, 3)
   assert.equal((await data(source))[3], null)
   // Exercise the other Share button from a custom local deck.
   await go(source, base + '/decks')
@@ -198,7 +171,7 @@ try {
   assert.equal(custom.cards[0].price, null)
   await source.browserContext().close()
   const magicUrl = await deckShareUrl(mtg, base)
-  for (const [href, title, summary] of [[url, played.name, '60 cards'], [short, played.name, '60 cards'], [magicUrl, 'Lotus &lt;&amp;&gt; &quot;foil&quot;', '2 cards']]) {
+  for (const [href, title, summary] of [[short, played.name, '60 cards'], [url, played.name, '60 cards'], [magicUrl, 'Lotus &lt;&amp;&gt; &quot;foil&quot;', '2 cards']]) {
     const response = await fetch(href, { redirect: 'error', headers: { 'User-Agent': 'Discordbot/2.0' } })
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('referrer-policy'), 'no-referrer')
@@ -241,22 +214,20 @@ try {
 
   const bad = await fresh()
   requests.length = 0
-  const invalid = await go(bad, base + '/decks/share?d=bad')
-  assert.equal(invalid.status(), 400)
-  await bad.waitForSelector('.shared-deck [role=alert]')
-  assert.deepEqual(await data(bad), roles.map(() => null))
+  for (const path of ['/decks/share?d=bad', '/d/', '/d/z1', '/d/a1A']) {
+    const invalid = await go(bad, base + path)
+    assert.equal(invalid.status(), 400)
+    await bad.waitForSelector('.shared-deck [role=alert]')
+    assert.deepEqual(await data(bad), roles.map(() => null))
+  }
   assert.deepEqual(requests.filter(r => r.endsWith('.json') || r.includes('githubusercontent')), [])
-  const missing = await go(bad, base + '/d/AAAAAAAAAAAA')
-  assert.equal(missing.status(), 404)
-  await bad.waitForSelector('.shared-deck [role=alert]')
-  assert.match(await bad.$eval('.shared-deck [role=alert]', el => el.innerText), /not found/)
-  assert.deepEqual(await data(bad), roles.map(() => null))
   await bad.browserContext().close()
   const page = await fresh()
+  let downloads = 0
+  page.on('request', req => { if (req.url().includes('/catalog/pokemon/sets/')) downloads++ })
   requests.length = 0
   await go(page, short)
   await waitDeck(page)
-  assert.ok(!requests.some(r => r.includes('/api/deck-links')), 'SSR hydration should use a single read')
   assert.equal((await page.$$('.deck-card-row')).length, 25)
   assert.match(await page.$eval('.coverage', e => e.innerText), /51 of 60/)
   assert.equal(await page.$eval('.pill-num', e => e.innerText), '$58.75')
@@ -270,21 +241,31 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await waitDeck(page)
   assert.match(await page.$eval('.coverage', e => e.innerText), /51 of 60/)
-  assert.equal(await share(page), url)
-  assert.equal(uploads, 3)
+  assert.equal(await share(page), short)
   await page.setOfflineMode(false)
+  await page.click('[aria-label="Increase Dreepy"]')
+  const delta = await share(page)
+  assert.ok(delta.startsWith(short) && delta !== short && new URL(delta).pathname.length <= 15)
+  const revised = await decodeTemplate(new URL(delta).pathname.slice(3))
+  assert.equal(revised.cards[0].quantity, 5)
+  const unfurl = await fetch(delta, { headers: { 'User-Agent': 'Discordbot/2.0' } })
+  assert.ok((await unfurl.text()).includes('61 cards'))
+  const reader = await fresh()
+  await go(reader, delta)
+  await waitDeck(reader)
+  assert.match(await reader.$eval('.coverage', el => el.innerText), /52 of 61/)
+  assert.equal(await share(reader), delta)
+  assert.deepEqual(await data(reader), roles.map(() => null))
+  await reader.browserContext().close()
   await page.click('.edit-title')
   await page.$eval('.name-input', el => el.select())
   await page.keyboard.type('Revised deck')
   await page.keyboard.press('Enter')
-  await page.click('[aria-label="Increase Dreepy"]')
   await page.click('[aria-label="Remove Drakloak"]')
   await page.type('.search-input', 'Drakloak')
   await page.keyboard.press('Enter')
   await page.waitForSelector('.add-btn')
   await page.click('.add-btn')
-  const revised = await share(page, undefined, 'short')
-  assert.notEqual(revised, short)
   const edited = await share(page)
   const copy = await decodeDeck(new URL(edited).searchParams.get('d'))
   assert.equal(copy.name, 'Revised deck')
@@ -302,8 +283,7 @@ try {
   await checkNoShelf(page)
   // The dashboard itself requests the release calendar (sets.json). Only
   // individual set files count as re-downloading the Pokémon card catalog.
-  const downloads = () => requests.filter(r => r.includes('/catalog/pokemon/sets/')).length
-  assert.equal(downloads(), sets.length)
+  assert.equal(downloads, sets.length)
   await page.click('.shared-deck header a')
   await page.waitForSelector('button[data-role=collector]')
   await page.goBack()
@@ -315,14 +295,14 @@ try {
   await page.click('.loader-start')
   await page.waitForFunction(() => localStorage.getItem('rarebox_card_db_ready') === '1')
   assert.deepEqual(JSON.parse((await data(page))[1]), ['pokemon', 'mtg'])
-  assert.equal(downloads(), sets.length)
+  assert.equal(downloads, sets.length)
   assert.ok(requests.some(r => r.includes('scryfall.com/bulk-data')))
   await page.browserContext().close()
   console.log('PASS cold editor, one-game cache, offline reload, edit/save/share, history and normal setup')
 
   const other = await fresh(280)
   stale = true
-  await go(other, revised)
+  await go(other, edited)
   await waitDeck(other)
   assert.match(await other.$eval('.edit-title', el => el.innerText), /Revised deck/)
   assert.equal(await other.$eval('.pill-num', e => e.innerText), '—')
@@ -331,14 +311,6 @@ try {
   await other.browserContext().close()
   console.log('PASS new snapshot in a clean 280px profile and expired price exclusion')
 
-  async function createCode(href) {
-    const response = await fetch(base + '/api/deck-links', { method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream', origin: base },
-      body: Buffer.from(new URL(href).searchParams.get('d'), 'base64url') })
-    assert.equal(response.status, 200)
-    return base + '/d/' + (await response.json()).code
-  }
-  const shortMagic = await createCode(magicUrl)
   for (const role of ['vendor', 'collector']) {
     const returning = await fresh(1280)
     await go(returning, base + '/favicon.svg')
@@ -349,7 +321,7 @@ try {
     const before = await data(returning)
     requests.length = 0
     unavailable = role === 'vendor'
-    await go(returning, role === 'vendor' ? magicUrl : shortMagic)
+    await go(returning, magicUrl)
     await waitDeck(returning)
     if (unavailable) {
       assert.equal(await returning.$eval('.pill-num', el => el.innerText), '—')
@@ -368,7 +340,7 @@ try {
     const device = await fresh()
     const shared = await deckShareUrl({ name: game, game, cards: [{ ...single, quantity: 3 }] }, base)
     requests.length = 0
-    await go(device, await createCode(shared))
+    await go(device, shared)
     await waitDeck(device)
     assert.equal(await device.$eval('.pill-num', el => el.innerText), '$7.50', game)
     assert.equal(await share(device), shared)

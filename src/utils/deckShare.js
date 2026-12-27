@@ -1,5 +1,6 @@
 import { gzip, gunzip, bytesToBase64, base64ToBytes } from './qrTransfer.js'
 import { decodeCompact, encodeCompact } from './deckBinary.js'
+import { templateCode, templateData } from './deckTemplates.js'
 import { DictionaryUnavailable } from './deckDictionary.js'
 
 // The SPA and stateless preview use the same codec and immutable, price-free printing facts.
@@ -93,21 +94,39 @@ function unpack(data) {
 const tokenFor = bytes => bytesToBase64(bytes).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 
 export async function deckShareUrl(deck, origin = window.location.origin) {
-  return origin + SHARE_PATH + '?d=' + tokenFor(await encodeDeckBytes(deck))
+  return (await portableUrl(pack(deck), origin)).full
 }
 
-export async function encodeDeckBytes(deck, { requireDictionary = false } = {}) {
-  const data = pack(deck)
+async function portableUrl(data, origin) {
   unpack(data)
   const json = JSON.stringify(data)
   if (new TextEncoder().encode(json).length > MAX_JSON) throw new RangeError('Deck too large')
   const legacy = await gzip(json)
   let packed
   try { packed = await encodeCompact(data, MAX_JSON) }
-  catch (error) { if (requireDictionary || !(error instanceof DictionaryUnavailable)) throw error }
-  const bytes = packed && packed.length < legacy.length ? packed : legacy
-  if (bytes.length > MAX_TOKEN * 3 / 4) throw new RangeError('Deck too large')
-  return bytes
+  catch (error) { if (!(error instanceof DictionaryUnavailable)) throw error }
+  const token = tokenFor(packed && packed.length < legacy.length ? packed : legacy)
+  if (token.length > MAX_TOKEN) throw new RangeError('Deck too large')
+  return { full: origin + SHARE_PATH + '?d=' + token, indexed: !!packed }
+}
+
+export async function deckShareLinks(deck, origin = window.location.origin) {
+  const data = pack(deck)
+  const { full, indexed } = await portableUrl(data, origin)
+  let code
+  // Skip the optional optimization if the printing table was unavailable.
+  if (indexed) {
+    try { code = await templateCode(data, MAX_JSON) }
+    catch { /* The validated portable link remains available. */ }
+  }
+  const short = code && origin + '/d/' + code
+  return { full, short: short && short.length < full.length ? short : '' }
+}
+
+export async function decodeTemplate(code) {
+  const data = await templateData(code, MAX_JSON)
+  check(new TextEncoder().encode(JSON.stringify(data)).length <= MAX_JSON)
+  return unpack(data)
 }
 
 export async function decodeDeck(token) {

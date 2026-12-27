@@ -35,13 +35,32 @@ function reference(game, row, options) {
   return { index, flags }
 }
 
-export async function encodeCompact([, game, name, format, kind, rows], limit) {
+export async function printingReferences(game, rows) {
   const wanted = new Map(rows.filter(r => !r[10] && !r[6]).map(r => [r[1], []]))
   if (!wanted.size) return null
   const table = await deckDictionary(game)
   table.forEach((entry, index) => wanted.get(entry[0])?.push({ entry, index }))
-  const records = rows.map(row => reference(game, row, wanted.get(row[1])))
-  if (!records.some(Boolean)) return null
+  return rows.map(row => reference(game, row, wanted.get(row[1])))
+}
+
+// The template delta and the v2 decoder must resolve flags identically.
+export function printingRow(game, entry, qty, flags, string) {
+  const finish = finishes[(flags >>> 4) & 7]
+  check(finish != null && (flags & 136) !== 136)
+  check(entry && (!(flags & 4) || entry[5]) && (!(flags & 8) || entry[6]))
+  const [id, title, code, number, label, rarity, product] = entry
+  const mode = flags & 3
+  if (mode === 3) check(game === 'pokemon' && Object.hasOwn(pokemonLabels, code))
+  const setName = mode === 0 ? label : mode === 1 ? '' : mode === 2 ? string() : pokemonLabels[code]
+  const sku = flags & 128 ? string() : flags & 8 ? product : ''
+  const row = [qty, id, title, code, number, setName, '', finish, flags & 4 ? rarity : '', sku]
+  while (row.length > 3 && row.at(-1) === '') row.pop()
+  return row
+}
+
+export async function encodeCompact([, game, name, format, kind, rows], limit) {
+  const records = await printingReferences(game, rows)
+  if (!records?.some(Boolean)) return null
   const out = [2, games.indexOf(game), kinds.indexOf(kind)]
   function uint(n) {
     while (n >= 128) {
@@ -137,19 +156,8 @@ export async function decodeCompact(bytes, limit) {
     index += (delta >>> 1) ^ -(delta & 1)
     const qty = (tag & 7) === 7 ? uint() : (tag & 7) + 1
     const flags = byte()
-    const finish = finishes[(flags >>> 4) & 7]
-    check(finish != null && (flags & 136) !== 136)
     table ??= await deckDictionary(game)
-    const entry = table[index]
-    check(entry && (!(flags & 4) || entry[5]) && (!(flags & 8) || entry[6]))
-    const [id, title, code, number, label, rarity, product] = entry
-    const mode = flags & 3
-    if (mode === 3) check(game === 'pokemon' && Object.hasOwn(pokemonLabels, code))
-    const setName = mode === 0 ? label : mode === 1 ? '' : mode === 2 ? string() : pokemonLabels[code]
-    const sku = flags & 128 ? string() : flags & 8 ? product : ''
-    const row = [qty, id, title, code, number, setName, '', finish, flags & 4 ? rarity : '', sku]
-    while (row.length > 3 && row.at(-1) === '') row.pop()
-    rows.push(row)
+    rows.push(printingRow(game, table[index], qty, flags, string))
   }
   check(at === data.length && table)
   return [1, game, name, format, kind, rows]

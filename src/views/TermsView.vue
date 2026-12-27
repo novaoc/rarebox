@@ -63,8 +63,8 @@
             jsonbin.io. We do not intermediate or store your data.</li>
           <li><strong>Deck building</strong> — decks and meta deck data are stored
             locally. Meta deck data is rebuilt daily by an automated job and served
-            as static files from the app's own host. A full deck link contains the
-            public deck snapshot described in the Privacy Policy below.</li>
+            as static files from the app's own host. Deck links share the snapshot
+            described in the Privacy Policy below.</li>
         </ul>
       </section>
 
@@ -252,9 +252,10 @@
           Rarebox does not use analytics or track who opens a deck link.
           When you share a deck, anyone with the link can read its title, format,
           game and card list. Keep personal details out of the title. Opening
-          a full link or generating a chat preview sends the encoded snapshot
-          to Rarebox to render the page. Rarebox does not save the full link
-          in a deck database. Links may appear in browser history, hosting logs
+          a link or generating a chat preview sends the URL to Rarebox.
+          Short links identify a published list and include any edits.
+          Full links encode the entire snapshot. Rarebox renders both without
+          saving a server copy. Links may appear in browser history, hosting logs
           and chat previews. Your shelves, ownership information and prices
           are excluded from the snapshot.
         </p>

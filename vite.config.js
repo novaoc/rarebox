@@ -1,8 +1,6 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import deckShare from './api/deck-share.js'
-import unavailable, { createHandler } from './api/deck-links.js'
-import { memoryDeckStore } from './server/memoryDeckStore.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -48,19 +46,9 @@ export default defineConfig({
   plugins: [vue(), rareboxServiceWorker(), {
     name: 'rarebox-deck-preview',
     configurePreviewServer(server) {
-      const local = process.env.RAREBOX_LOCAL_DECK_LINKS === '1'
-      let handler
       server.middlewares.use((req, res, next) => {
         const path = req.url.split('?')[0]
-        if (path === '/api/deck-links' || path === '/d' || path.startsWith('/d/')) {
-          const origin = 'http://127.0.0.1:' + req.socket.localPort
-          if (local && req.socket.remoteAddress === '127.0.0.1' && 'http://' + req.headers.host === origin) {
-            handler ??= createHandler(memoryDeckStore(), { origin })
-            return handler(req, res).catch(next)
-          }
-          return unavailable(req, res).catch(next)
-        }
-        if (req.url.split('?')[0] !== '/decks/share') return next()
+        if (path !== '/decks/share' && path !== '/d' && !path.startsWith('/d/')) return next()
         deckShare(req, res).catch(next)
       })
     },

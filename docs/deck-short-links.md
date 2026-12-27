@@ -1,70 +1,67 @@
-# Optional first-party deck links
+# Stateless deck links
 
-## Status and local review
+Rarebox can shorten a deck that matches a published list, including many small edits. The share dialog chooses the shorter URL and offers **Use full link** whenever a template fits. Other decks get the smaller of the [portable v1/v2 encodings](deck-sharing-implementation-plan.md#portable-links). Sharing computes both locally. No upload, link database, new backend, new hosting, account, analytics, tracking or external shortener is involved.
 
-Public builds still offer [portable v1/v2 links](deck-sharing-implementation-plan.md#portable-links). This draft has **no durable binding**. The repository contains Vercel functions and static assets. No existing authorized object store was available to test. The deployed handler reports creation disabled and returns 503 for a valid, unresolved code. It never hands out an instance-local link. No new account, plan, bucket, tracking service or production deployment is required to review the prototype.
+## What a link means
 
-After `npm run build`, run the preview on loopback from the repository root.
-
-```sh
-RAREBOX_LOCAL_DECK_LINKS=1 npm run preview -- --host 127.0.0.1
-```
-
-In PowerShell use `$env:RAREBOX_LOCAL_DECK_LINKS='1'` followed by `npm run preview -- --host 127.0.0.1`. Open the printed 127.0.0.1 address. In Deck Builder or a resolved meta deck choose **Share deck**, then **Create short link**. Open it in another profile on that machine. **Use full link** returns to the portable version. The local store expires when Vite stops. Restart without the flag to test the default path.
-
-## Contract
-
-- The share dialog first encodes the portable link locally. Only a deliberate click uploads the compressed bytes. Requests omit credentials and referrers and reject redirects. Offline, disabled, timed out, full or throttled stores leave the full link available. No retry on reconnect. No changes to Booth URLs, QR, remote displays, onboarding or saved decks.
-- `POST /api/deck-links` accepts a same-origin `application/octet-stream` request. Check both declared and streamed sizes up to 5,850 bytes. Reject request content encodings. Decode v1 or v2 with the same 96 KiB ceiling, game allowlist, field and quantity checks, 250 rows and 2,000 copies. Reject URL payloads and URL-like labels. Re-encode only the public schema on the server, choosing the smaller valid representation. A required printing table failure stops creation. Bounded literal rows still support unpriced source entries. This validates structure and identity fields, not tournament legality or the existence of every custom label.
-- Keys are the first 12 base64url characters of SHA-256 over `rarebox/deck/1/<attempt>/` followed by canonical compressed bytes. The path is 15 characters, including `/d/`. At one million unique decks, the probability of any initial collision is approximately 1.06 × 10⁻¹⁰. The store must create atomically or return existing bytes. Compare all bytes before reusing a code. Try attempts 0–7 deterministically, then fail closed. No overwrites or mutable destination. Order, quantities, language, set, finish, rarity and source status matter. Re-encoding differences across future compressor versions may yield another valid code. Existing snapshots stay readable.
-- `GET /d/<code>` and HEAD validate the code, check the stored bytes against its address and decode before rendering. Browsers and crawlers receive the same escaped deck title, count, description, fixed icon and short canonical URL. No lookup redirects. The browser reads the token embedded in that HTML once, loads just the selected game and edits a private draft. Internal navigation or retry can request `GET /api/deck-links?lookup=<code>`. One session-storage slot keeps the latest public snapshot in that tab for a warmed offline reload. A cold short visit requires connectivity. The portable version remains independent of the link store.
-- Successful reads are cached in process for five minutes, up to 64 entries. No negative cache. HTML and JSON use `private, no-store`. HTML also uses `noindex` and `no-referrer`. Invalid input returns 400, missing snapshots 404, unsupported methods 405, oversized bodies 413, wrong media 415, throttling 429 and unavailable storage 503. No exception details or caller-supplied destinations are returned.
-- The local adapter caps stored bytes at 1 MiB and records at 1,000. It never evicts an assigned code to accept another deck. The handler admits four concurrent operations, 30 writes and 240 lookups per minute per process. Limits are aggregate. No account, IP key, visit counter, ownership, local deck ID, price or image URL is stored with a snapshot. The code is public and deterministic. A title can identify its author. Avoid names and personal details. Chat clients, browsers and infrastructure may retain the link.
+- `/d/a1` opens the published 60-card Dragapult ex event list. `/d/a7` opens its separately published 39-card core. Neither link means “whatever is ranked first today”.
+- `a` selects immutable release A. The next character names a specific public v2 snapshot in [deckTemplatesA.json](../src/data/deckTemplatesA.json). The remaining path, if present, encodes ordered edits. The ID alone resolves through static data shipped in the app. No per-user mapping exists. Anyone with a link can read it.
+- The existing `api/deck-share.js` function handles GET and HEAD. It returns the same built shell, escaped deck title, count, description, canonical URL and Rarebox icon to browsers and preview crawlers. No redirect or second lookup. The application reads the same URL and opens a private draft. Invalid paths return HTTP 400. HTML uses `private, no-store`, `noindex` and `no-referrer`. A browser, chat service or hosting provider may retain the URL. Keep personal details out of names.
+- The only game index required for a cold short visit is the matching, checksum-pinned v2 printing dictionary. A warmed installation can open a short link offline using the normal cached shell and dictionary. The deck is reconstructed from the URL each time. Saving and editing do not change a published list. Opening the home page still runs normal setup. Booth, vendor codes and QR transports have independent formats.
 
 ## Measurements
 
-Run `node scripts/evals/deck-share-benchmark.mjs --transfer` after building on Node 22.23.4. These lengths include `https://rarebox.io`. The short column models the production hostname with a locally tested code. No public short URL was minted.
+Run `node scripts/evals/deck-share-benchmark.mjs` and `node scripts/evals/deck-templates.mjs` on Node 22.23.4. See the [original public lists, choices of printing and older encoding comparisons](deck-sharing-implementation-plan.md#implementation-notes). Full lengths include `https://rarebox.io` (18 characters). Each exact link is **23 characters total, 5 after the domain**. In the edited columns, the first number is the ordinary portable URL length and the second is the selected URL length. Parentheses give the selected path length, including the initial slash.
 
-| Public fixture | Copies | v1 | v2 | Short | Stored bytes |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Pokémon Dragapult ex | 60 | 811 | 324 | 33 | 218 |
-| Magic Commander | 100 | 4,128 | 237 | 33 | 153 |
-| Lorcana | 60 | 1,885 | 184 | 33 | 113 |
-| One Piece | 51 | 799 | 296 | 33 | 197 |
-| Riftbound | 56 | 948 | 171 | 33 | 103 |
-| Yu-Gi-Oh! | 50 | 1,579 | 351 | 33 | 238 |
+| Public list | Copies | v1 | v2 | Exact path | One replacement | Two replacements | One copy moved to a new printing |
+| --- | ---: | ---: | ---: | --- | --- | --- | --- |
+| Dragapult ex, Las Vegas | 60 | 811 | 324 | `/d/a1` | 327 → 28 (10) | 325 → 31 (13) | 329 → 30 (12) |
+| First Flight, Commander | 100 | 4,128 | 237 | `/d/a2` | 237 → 28 (10) | 243 → 33 (15) | 237 → 31 (13) |
+| Amber / Amethyst | 60 | 1,885 | 184 | `/d/a3` | 184 → 27 (9) | 183 → 30 (12) | 191 → 30 (12) |
+| Iclaf’s Sabo, OP17 | 51 | 799 | 296 | `/d/a4` | 295 → 27 (9) | 291 → 30 (12) | 300 → 30 (12) |
+| Jinx, Champion Deck | 56 | 948 | 171 | `/d/a5` | 169 → 27 (9) | 169 → 30 (12) | 169 → 30 (12) |
+| Starter Deck Yugi | 50 | 1,579 | 351 | `/d/a6` | 351 → 28 (10) | 352 → 32 (14) | 352 → 31 (13) |
 
-The benchmark compares all restored fields and both input versions. `node scripts/evals/deck-links.mjs` exercises concurrent creates, forced collisions, validation, quotas, cache expiry, missing keys, disabled storage and escaped crawler HTML. `node scripts/smoke/deck-share-smoke.mjs` uses the built preview, isolated Chromium profiles and controlled provider responses.
+The two event decks are Dragapult and Sabo. First Flight includes the commander. Each replacement uses a specific unused printing in the second row’s set, retaining the replaced row’s quantity. The last case drops one copy and appends a new singleton. The tests exercise transport integrity, without assessing tournament legality. All 18 edited examples fit the 15-character goal. These selected cases cannot predict the share of real users’ decks that will match.
 
-## Proposed binding, pending approval
+Nine Pokémon cores come from the [previously published static list](https://github.com/novaoc/rarebox/blob/71a0db22e2f48a506082c57c79044c9863b3c3c5/public/meta-decks/pokemon.json). Each also shrinks to 23 characters. They retain their **core only** label and actual count.
 
-Use **one private Cloudflare R2 Standard bucket** behind the existing Vercel code. The data model needs only one immutable object per code. No public object access, listing API, redirect service, separate database or user table. A same-platform [Vercel Blob store](https://vercel.com/docs/vercel-blob/usage-and-pricing) would simplify provisioning, but Hobby includes only 2,000 advanced and 10,000 simple operations per month. Reconsider that option if the team already pays for eligible capacity.
+| Code | Name | Copies | Portable length |
+| --- | --- | ---: | ---: |
+| a7 | Dragapult ex | 39 | 141 |
+| a8 | Gardevoir ex | 42 | 179 |
+| a9 | Charizard ex | 17 | 123 |
+| aa | Lugia Archeops | 28 | 135 |
+| ab | Gholdengo ex | 31 | 133 |
+| ac | Lost Zone Box | 25 | 128 |
+| ad | Arceus VSTAR | 25 | 124 |
+| ae | Raging Bolt ex | 24 | 135 |
+| af | Mew Genesect Fusion Strike | 37 | 159 |
 
-1. Confirm plan, shared quotas, retention and abuse removal policy with the maintainer. Approve a private bucket, narrowly scoped server-only credentials and separate preview resources. Keep default creation disabled until then. Do not reuse retired IDs or expose bucket URLs.
-2. Implement the adapter with a bounded GET and [atomic conditional PutObject](https://developers.cloudflare.com/r2/api/s3/api/) using `If-None-Match: *`. On 412, fetch and compare the existing bytes. Use short timeouts and fail closed on uncertain results. Retry the same snapshot safely. Keep credentials and request bodies out of logs. Verify infrastructure logging and retention controls.
-3. Before binding, enforce global request and byte limits across all replicas. The prototype's per-process counters cannot enforce a shared quota. Require a shared atomic reservation against approved record, retained-byte and monthly operation budgets, or a single admission service with equivalent guarantees. Reserve before writes, release unused reservations on confirmed duplicates, and stop creates on quota or limiter failure. Keep reads available within budget. Allow headroom for retries, bot traffic and other apps. Price any additional limiter before approval.
-4. Exercise concurrent writes from different instances, restarts, redaction, missing/corrupt objects and limit exhaustion in an authorized preview. Enable the UI for the approved origin, replace the local-only notice with public retention terms, and avoid the local capability probe by using deployment configuration. Check a real short link in Discord and native mobile sharing before release. Keep a switch to stop writes without disabling existing reads.
+### Limits and counterexamples
 
-## Cost model in USD
+| Change | Portable | Selected total | After domain |
+| --- | ---: | ---: | ---: |
+| Dreepy quantity from 4 to 3 | 324 | 27 | 9 |
+| Exchange first two Dragapult rows | 324 | 29 | 11 |
+| Reverse holo finish | 324 | 31 | 13 |
+| Japanese language marker | 368 | 87 | 69 |
+| Unresolved source-only printing | 365 | 99 | 81 |
+| Unknown custom row | 353 | 56 | 38 |
+| Same Yu-Gi-Oh! passcode, changed number and rarity | 405 | 170 | 152 |
+| Long literal | 364 | 364 | 346 |
+| Custom title | 293 | 293 | 275 |
+| 100 synthetic unknown Commander printings | 5,147 | 5,147 | 5,129 |
 
-Assume N distinct new decks, each the measured 218 bytes, retained for all 30 days, and N uncached visits in that month. One successful conditional PUT per new deck, one GET per visit. HTML hydration saves a second GET. Each additional bot fetch or cold retry is another visit. A duplicate may add a conditional request and read but adds no stored bytes. Decimal GB throughout.
+Reversing every row exceeds the edit budget on all six lists. In table order the portable totals remain 324, 227, 183, 296, 171 and 351 characters (paths and queries of 306, 209, 165, 278, 153 and 333). A 15-character path has room for only 12 URL-safe characters after `/d/`, at most 72 bits. Arbitrary card identities and titles cannot all fit. The UI warns above 2,000 characters. A 7,800-character portable token caps the production URL at 7,833. The oversized high-entropy fixture fails explicitly instead of truncating.
 
-| New decks + visits | Stored GB-month | PUTs | GETs | R2 outbound GB | Storage | Writes | Reads | Egress |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1,000 + 1,000 | 0.000218 | 1,000 | 1,000 | 0.000218 | $0 | $0 | $0 | $0 |
-| 100,000 + 100,000 | 0.0218 | 100,000 | 100,000 | 0.0218 | $0 | $0 | $0 | $0 |
-| 1,000,000 + 1,000,000 | 0.218 | 1,000,000 | 1,000,000 | 0.218 | $0 | $0 | $0 | $0 |
+### Transfer and performance
 
-These figures assume the [R2 Standard monthly allowances](https://developers.cloudflare.com/r2/pricing/) are unused elsewhere. They include 10 GB-month, 1M Class A operations, 10M Class B operations and free egress. Beyond those allowances, round up to whole billing units at $4.50/M writes, $0.36/M reads and $0.0185/GB-month for new subscriptions from January 1, 2027. Earlier subscribers pay $0.015/GB-month until March 15, 2027. At 1M new objects the write allowance has no margin. Even 1M maximum-sized objects hold 5.85 GB of payload. Storage accumulates across months. Two such maximum-sized cohorts retained for an entire month total 11.7 GB-month, or $0.037 after the allowance at the new rate.
+The compact release JSON is 2,894 bytes, 2,043 bytes gzipped, bundled in the existing deck code. No extra HTTP request. The local Vite deck chunk grew from 6.26 to 9.80 kB gzipped including the codec. Only the selected template is expanded. The existing compressed printing files cost 232,073 bytes for Pokémon, 3,948,866 for Magic, 119,066 for Lorcana, 55,548 for One Piece, 24,141 for Riftbound and 793,220 for Yu-Gi-Oh! on a cold load. They are the same assets used by portable v2. Magic has the largest first-visit cost. Prices, images and live catalogs remain separate. No new paid resources are required. Existing hosting still serves the application and dynamic preview HTML.
 
-### Existing hosting is separate
+## Wire format and maintenance
 
-The measured Dragapult creation body is 218 bytes and the returned JSON is 23 bytes. The built short HTML is 5,949 bytes uncompressed. One POST and one page GET therefore exchange 6,190 body bytes before HTTP compression and overhead. These are illustrative body-only subtotals, using the [Vercel transfer rates](https://vercel.com/docs/manage-cdn-usage) of $0.06/GB origin and $0.15/GB for metered data transfer, and [function invocation rates](https://vercel.com/docs/functions/usage-and-pricing) of $0.60/M before credits. Do not add the metered data column when Flat Rate CDN covers it.
-
-| N create + visit pairs | Body GB | Origin at $0.06 | Metered data at $0.15 | Invocations | Invocation charge on Pro |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 1,000 | 0.00619 | $0.0003714 | $0.0009285 | 2,000 | $0.0012 |
-| 100,000 | 0.619 | $0.03714 | $0.09285 | 200,000 | $0.12 |
-| 1,000,000 | 6.19 | $0.3714 | $0.9285 | 2,000,000 | $1.20 |
-
-[Hobby allowances](https://vercel.com/pricing) include 1M function invocations, 1M CDN requests, 100 GB data transfer and 10 GB origin transfer per month across usage. The first two body-only scenarios fit those numbers on an otherwise idle account. The 1M pairs scenario exceeds both request allowances even before static assets. Pro CPU starts at $0.128 per active hour and memory at $0.0106 per GB-hour. Actual bills also depend on region, plan, credits, headers, compression, retries, CPU, memory, limiter and unrelated traffic. Opening the editor can fetch existing app assets, game dictionaries, price feeds and images. For example, 1M cold Pokémon index downloads alone would add 232.073 GB for the current 232,073-byte dictionary. This cost already applies to portable v2 links. A crawler fetching HTML alone does not download that index.
+1. Pack and validate the public fields with the existing portable codec. Require the same game, title, format and list kind. Compare complete ordered rows including quantity, provider ID, name, set code, number, label, language, finish, rarity, product and source status. An unchanged list needs no delta.
+2. Align ordered rows with one-row lookahead. Reference positions in the original template. A three-bit value gives the number of edits minus one. Each edit stores its position using the width of the original row count plus an end position. A two-bit opcode selects quantity (zero deletes), replace with inherited quantity, insert a singleton or an extended row. The common replacement uses the minimum bits to address the game’s frozen v2 dictionary and fixed printing flags. Extended rows can copy a template row, give an exact printing with explicit flags and quantity, or carry a bounded UTF-8 literal. A passcode or collector number alone never selects a variant.
+3. Pack into URL-safe six-bit characters, padding the final character with zero bits. The decoder rejects malformed, overlapping, out-of-range, truncated and trailing records. Apply the normal game, field, row, copy and size limits after expansion. This is a public encoding with no claim of authenticity. Before sharing, reapply the edits and compare the full ordered result. Limit to eight edits, 110 bytes per literal and 160 suffix characters. Fall back if identity cannot be preserved, the portable form is shorter or the printing dictionary is unavailable.
+4. Never replace a published template, its flag meanings, or an existing printing dictionary. The regression suite pins the release digest and original public fixtures. Add new reviewed releases under a fresh version with independent fixtures and retain old decoders. Never ingest private decks or use ranks from a daily refresh. For browser coverage run `npm run build` followed by `node scripts/smoke/deck-share-smoke.mjs` with `PUPPETEER_EXECUTABLE_PATH` set.

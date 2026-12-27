@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { decodeDeck, deckPreview, SHARE_PATH } from '../src/utils/deckShare.js'
+import { decodeDeck, decodeTemplate, deckPreview, SHARE_PATH } from '../src/utils/deckShare.js'
 
 const escapeHtml = value => value.replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -7,16 +7,14 @@ const escapeHtml = value => value.replace(/[&<>"']/g, char => ({
 
 // Render the same built shell to browsers and unfurl bots. Keep Vite's hashed
 // assets, theme bootstrap, CSP and fixed first-party image. Never fetch a URL.
-export async function renderDeckPage(shell, tokens, { code, errorStatus, snapshot } = {}) {
+export async function renderDeckPage(shell, tokens, code) {
   let title = 'Invalid deck link — Rarebox'
   let description = 'Ask the sender for a new Rarebox deck link.'
   let canonical = 'https://rarebox.io' + SHARE_PATH
-  let status = errorStatus || 400
-  if (errorStatus === 404) title = 'Deck link not found — Rarebox'
-  if (errorStatus >= 500 || errorStatus === 429) title = 'Deck link unavailable — Rarebox'
+  let status = 400
   try {
-    if (tokens.length === 1 && (!code || /^[\w-]{12}$/.test(code))) {
-      const preview = deckPreview(snapshot ?? await decodeDeck(tokens[0]))
+    if (code ? tokens.length === 0 : tokens.length === 1) {
+      const preview = deckPreview(code ? await decodeTemplate(code) : await decodeDeck(tokens[0]))
       title = preview.title
       description = preview.description
       canonical = code ? 'https://rarebox.io/d/' + code : canonical + '?d=' + tokens[0]
@@ -40,29 +38,34 @@ export async function renderDeckPage(shell, tokens, { code, errorStatus, snapsho
     .replace(/<link rel="canonical" href="[^"]*"/, () => `<link rel="canonical" href="${canonical}"`)
     .replace(/(<meta (?:name|property)="([^"]+)" content=")[^"]*"/g,
       (tag, prefix, key) => Object.hasOwn(values, key) ? prefix + escapeHtml(values[key]) + '"' : tag)
-  // One lookup per cold navigation. Only a validated base64url token goes in the shell.
-  if (code || errorStatus) {
-    const marker = status === 200
-      ? `<meta name="rarebox-deck" data-code="${code}" content="${escapeHtml(tokens[0])}" />`
-      : `<meta name="rarebox-deck" data-error="${status}" />`
-    return { html: html.replace('</head>', () => marker + '</head>'), status }
-  }
   return { html, status }
 }
 
-export default async function handler(req, res) {
-  const tokens = new URL(req.url, 'https://rarebox.io').searchParams.getAll('d')
-  const shell = await readFile('dist/index.html', 'utf8')
-  const { html, status } = await renderDeckPage(shell, tokens)
-  sendDeckPage(res, html, status, req.method)
+export function renderShareRequest(shell, url) {
+  const { pathname, searchParams } = new URL(url, 'https://rarebox.io')
+  // Vercel may preserve the original path and append its captured parameter.
+  const path = pathname === '/d' || pathname.startsWith('/d/')
+  const rewritten = pathname === '/api/deck-share' && searchParams.has('code')
+  if (path || rewritten) {
+    const code = path ? pathname.slice(3) : searchParams.get('code')
+    const matching = searchParams.size === 1 && searchParams.get('code') === code
+    return renderDeckPage(shell, [], matching || !searchParams.size ? code : null)
+  }
+  return renderDeckPage(shell, searchParams.getAll('d'))
 }
 
-export function sendDeckPage(res, html, status, method) {
+export default async function handler(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' })
+    return res.end()
+  }
+  const shell = await readFile('dist/index.html', 'utf8')
+  const { html, status } = await renderShareRequest(shell, req.url)
   res.writeHead(status, {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'private, no-store',
     'X-Robots-Tag': 'noindex, nofollow',
     'Referrer-Policy': 'no-referrer',
   })
-  res.end(method === 'HEAD' ? undefined : html)
+  res.end(req.method === 'HEAD' ? undefined : html)
 }

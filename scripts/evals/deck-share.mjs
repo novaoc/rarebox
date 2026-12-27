@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gzipSync, gunzipSync, deflateSync, inflateSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
-import { DECK_GAMES, MAX_TOKEN, deckShareUrl, decodeDeck, printingKey } from '../../src/utils/deckShare.js'
+import { DECK_GAMES, MAX_TOKEN, deckShareUrl, deckShareLinks, decodeDeck, printingKey } from '../../src/utils/deckShare.js'
 import { matchesPrinting } from '../../src/services/deckPrices.js'
 import { TCGS } from '../../src/services/tcg/providers.js'
 import { renderDeckPage } from '../../api/deck-share.js'
@@ -95,6 +95,7 @@ const long = { name: 'Commander', game: 'mtg', format: 'Commander', cards: Array
 }) }
 const largeLink = await urlFor(long)
 assert.ok(largeLink.length < 8192)
+assert.deepEqual(await deckShareLinks(long, origin), { full: largeLink, short: '' })
 assert.equal((await decodeDeck(token(largeLink))).cards.length, 100)
 await assert.rejects(urlFor({ ...long, cards: long.cards.map(c => ({ ...c, name: c.cardId.repeat(5) + c.name.slice(0, 15),
   setName: createHash('sha512').update(c.name).digest('hex') })) }), RangeError)

@@ -9,11 +9,6 @@
       <p>This link needs its game’s printing index. Reconnect to download it and open the deck.</p>
       <button class="btn btn-secondary" @click="openDeck">Retry</button>
     </div>
-    <div v-else-if="unavailable" class="card" role="alert">
-      <h2>{{ unavailable === '404' ? 'Deck link not found' : 'Short link unavailable' }}</h2>
-      <p>Check the link or ask the sender for the full deck link.</p>
-      <button v-if="unavailable !== '404'" class="btn btn-secondary" @click="openDeck">Retry</button>
-    </div>
     <div v-else-if="invalid" class="card" role="alert">
       <h2>This deck link can’t be opened</h2>
       <p>It may be incomplete, too large or from a newer version of Rarebox. Ask the sender for a new link.</p>
@@ -34,9 +29,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import DeckBuilderView from './DeckBuilderView.vue'
 import { useDeckStore } from '../stores/decks'
-import { DECK_GAMES, decodeDeck, deckPreview } from '../utils/deckShare.js'
+import { DECK_GAMES, decodeDeck, decodeTemplate, deckPreview } from '../utils/deckShare.js'
 import { buildSearchIndex, hasGameCards, isGameCached } from '../services/tcg/cardCache.js'
-import { ShortLinkUnavailable, shortToken } from '../utils/shortDeck.js'
 import { DictionaryUnavailable } from '../utils/deckDictionary.js'
 import { deckPokemonIndex } from '../services/deckPokemon.js'
 import { preloadGames } from '../services/tcg/cardPreloader.js'
@@ -44,7 +38,6 @@ import { preloadGames } from '../services/tcg/cardPreloader.js'
 const route = useRoute()
 const store = useDeckStore()
 const invalid = ref(false)
-const unavailable = ref('')
 const missingDictionary = ref(false)
 const loading = ref(false)
 const failed = ref(false)
@@ -55,9 +48,10 @@ onMounted(openDeck)
 async function openDeck() {
   missingDictionary.value = false
   try {
-    unavailable.value = ''
-    const token = route.name === 'ShortDeck' ? await shortToken(route.params.code) : route.query.d
-    const snapshot = await decodeDeck(token)
+    const short = route.name === 'ShortDeck'
+    if (short && Object.keys(route.query).length &&
+      !(Object.keys(route.query).length === 1 && route.query.code === route.params.code)) throw new Error('Unexpected query')
+    const snapshot = short ? await decodeTemplate(route.params.code) : await decodeDeck(route.query.d)
     if (!active) return
     store.openDraft(snapshot)
     const { title, description } = deckPreview(snapshot)
@@ -70,10 +64,6 @@ async function openDeck() {
     if (!active) return
     if (error instanceof DictionaryUnavailable) {
       missingDictionary.value = true
-      return
-    }
-    if (error instanceof ShortLinkUnavailable) {
-      unavailable.value = error.message || '503'
       return
     }
     invalid.value = true
