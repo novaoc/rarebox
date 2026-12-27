@@ -90,13 +90,13 @@ for (const [label, deck, compact] of [
 // A release is independent of a mutable list, including changes to a decoded copy.
 original.cards[0].quantity = 42
 assert.equal((await decodeTemplate('a1')).cards[0].quantity, 4)
-for (const path of ['/d/a1', '/d/a1?code=a1', '/api/deck-share?code=a1']) {
+for (const path of ['/d/a1', '/d/a1?code=a1', '/d/a1?code=a2', '/d/a1?code=a1&code=a2', '/d/a1?d=other', '/api/deck-share?code=a1']) {
   const page = await renderShareRequest(shell, path)
   assert.equal(page.status, 200)
   assert.ok(page.html.includes('https://rarebox.io/d/a1"'))
 }
-for (const path of ['/d', '/d/', '/d/a', '/d/z1', '/d/a1/', '/d/a1?code=a2', '/d/a1?code=a1&code=a1',
-  '/d/a1?d=other', '/d/a1%22', '/d/a1<script>', '/d/a1' + 'a'.repeat(161), '/d/a1A', '/d/a1AAAAA',
+for (const path of ['/d', '/d/', '/d/a', '/d/z1', '/d/a1/', '/api/deck-share?code=a1&code=a2',
+  '/d/no-such-id?code=a1', '/d/a1%22', '/d/a1<script>', '/d/a1' + 'a'.repeat(161), '/d/a1A', '/d/a1AAAAA',
   '/d/a1AAAB', '/d/a1____', '/d/a1_____-', '/d/a1000000']) {
   const page = await renderShareRequest(shell, path)
   assert.equal(page.status, 400, path)

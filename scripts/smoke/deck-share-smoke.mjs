@@ -251,7 +251,7 @@ try {
   const unfurl = await fetch(delta, { headers: { 'User-Agent': 'Discordbot/2.0' } })
   assert.ok((await unfurl.text()).includes('61 cards'))
   const reader = await fresh()
-  await go(reader, delta)
+  await go(reader, delta + '?code=a2')
   await waitDeck(reader)
   assert.match(await reader.$eval('.coverage', el => el.innerText), /52 of 61/)
   assert.equal(await share(reader), delta)

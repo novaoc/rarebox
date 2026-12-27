@@ -43,13 +43,12 @@ export async function renderDeckPage(shell, tokens, code) {
 
 export function renderShareRequest(shell, url) {
   const { pathname, searchParams } = new URL(url, 'https://rarebox.io')
-  // Vercel may preserve the original path and append its captured parameter.
-  const path = pathname === '/d' || pathname.startsWith('/d/')
-  const rewritten = pathname === '/api/deck-share' && searchParams.has('code')
-  if (path || rewritten) {
-    const code = path ? pathname.slice(3) : searchParams.get('code')
-    const matching = searchParams.size === 1 && searchParams.get('code') === code
-    return renderDeckPage(shell, [], matching || !searchParams.size ? code : null)
+  // Vercel can preserve the path or pass it as a rewrite parameter. On a
+  // short path the URL itself is authoritative, regardless of query strings.
+  if (pathname === '/d' || pathname.startsWith('/d/')) return renderDeckPage(shell, [], pathname.slice(3))
+  if (pathname === '/api/deck-share' && searchParams.has('code')) {
+    const codes = searchParams.getAll('code')
+    return renderDeckPage(shell, [], codes.length === 1 ? codes[0] : null)
   }
   return renderDeckPage(shell, searchParams.getAll('d'))
 }

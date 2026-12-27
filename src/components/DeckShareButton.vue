@@ -9,6 +9,7 @@
       <p>Anyone with this link can read the deck name and card list. Keep personal details out of the name. Previews and visits send the link to Rarebox. Your shelves and prices stay private.</p>
       <p v-if="error" role="alert">{{ error }}</p>
       <template v-if="url">
+        <strong v-if="useShort">Short deck link{{ shortPath.length <= 15 ? ' · ' + shortPath : '' }}</strong>
         <input ref="link" class="input" :aria-label="useShort ? 'Short deck link' : 'Full deck link'" :value="url" readonly @click="$event.target.select()" />
         <p class="text-muted">{{ url.length }} characters · {{ url.length > 2000 ? 'Some chats may truncate this link. Check the full link before sending.' : 'Edits won’t change this snapshot.' }}</p>
         <button v-if="short" class="btn btn-secondary" @click="toggle">
@@ -34,6 +35,7 @@ const link = ref(null)
 const full = ref('')
 const short = ref('')
 const useShort = ref(false)
+const shortPath = computed(() => short.value && new URL(short.value).pathname)
 const url = computed(() => useShort.value ? short.value : full.value)
 const copied = ref(false)
 const error = ref('')

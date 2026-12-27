@@ -49,8 +49,6 @@ async function openDeck() {
   missingDictionary.value = false
   try {
     const short = route.name === 'ShortDeck'
-    if (short && Object.keys(route.query).length &&
-      !(Object.keys(route.query).length === 1 && route.query.code === route.params.code)) throw new Error('Unexpected query')
     const snapshot = short ? await decodeTemplate(route.params.code) : await decodeDeck(route.query.d)
     if (!active) return
     store.openDraft(snapshot)
