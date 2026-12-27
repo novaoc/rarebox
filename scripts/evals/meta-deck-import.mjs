@@ -131,4 +131,35 @@ assert.equal(riftbound?.id, 'r-2', 'Riftbound set lookup honors the source numbe
 const lorcana = await searchLorcanaBySet('Elsa — Snow Queen', '1', '41')
 assert.equal(lorcana?.id, 'l-41', 'Lorcana set lookup honors the source number')
 
+// Exercise the live Pinia actions, including deliberately colliding provider IDs.
+setActivePinia(createPinia())
+const shared = useDeckStore()
+const prior = stored.get('rarebox_decks')
+shared.openDraft({ name: 'Shared', game: 'pokemon', cards: [] })
+const draftId = shared.draft.id
+const first = { ...exact, priceVariant: 'normal', _lang: 'en' }
+for (const card of [first, first, { ...first, _lang: 'ja' }, { ...first, priceVariant: 'holofoil' }]) {
+  shared.addCardToDeck(draftId, card)
+}
+shared.updateCardQuantity(draftId, shared.draft.cards[1], 3)
+assert.deepEqual(shared.draft.cards.map(c => c.quantity), [2, 3, 1])
+shared.removeCardFromDeck(draftId, shared.draft.cards[2])
+assert.deepEqual(shared.draft.cards.map(c => c.quantity), [2, 3])
+shared.updateDeck(draftId, { name: 'Renamed' })
+assert.equal(stored.get('rarebox_decks'), prior)
+globalThis.window = {}
+stored.set('rarebox_decks', 'unreadable')
+assert.equal(shared.saveDraft(), false)
+assert.equal(stored.get('rarebox_decks'), 'unreadable')
+stored.set('rarebox_decks', JSON.stringify([{ id: 'other-tab', cards: [] }]))
+assert.equal(shared.saveDraft(), true)
+assert.equal(shared.saveDraft(), false)
+shared.updateCardQuantity(draftId, shared.draft.cards[0], 4)
+assert.equal(shared.decks[0].id, 'other-tab')
+assert.equal(shared.decks[1].cards[0].quantity, 2)
+assert.equal(shared.decks[1].name, 'Renamed')
+shared.closeDraft()
+assert.equal(shared.draft, null)
+console.log('PASS draft isolation, exact row edits, storage errors and explicit save')
+
 console.log('PASS meta-deck imports preserve exact collector numbers, unmatched rows, and set labels')

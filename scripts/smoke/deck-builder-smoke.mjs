@@ -2,6 +2,7 @@
 // Uses checked-in published deck JSON, stocks a test shelf, and blocks all third-party requests.
 import assert from 'node:assert/strict'
 import puppeteer from 'puppeteer-core'
+import snapshot from '../../public/meta-decks/pokemon.json' with { type: 'json' }
 import { createServer } from 'vite'
 
 assert(process.env.PUPPETEER_EXECUTABLE_PATH, 'PUPPETEER_EXECUTABLE_PATH must point to Chrome')
@@ -34,10 +35,14 @@ try {
 
   await page.goto(base + 'decks/meta', { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.meta-card')
-  assert.match(await read('.meta-header'), /snapshot date unavailable/i)
+  const published = Date.parse(snapshot.generatedAt)
+  if (Number.isFinite(published) && published <= Date.now()) {
+    const date = await page.evaluate(t => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(t), published)
+    assert.ok((await read('.meta-header')).includes('Snapshot generated ' + date))
+  } else assert.match(await read('.meta-header'), /snapshot date unavailable/i)
   assert.match(await read('.meta-card'), /played list/i)
   assert.match(await read('.meta-card'), /60 cards/i)
-  assert.match(await read('.meta-card'), /Dec 3, 2026/i)
+  assert.match(await read('.meta-card'), /2026-12-03/)
   assert.equal(await page.$eval('.meta-card a[href*="/30015"]', el => el.href), 'https://www.limitlesstcg.com/decks/list/30015')
   await click('.meta-card-actions button')
   await visibleText('.deck-meta', '25 unique cards · 60 total')
@@ -62,7 +67,9 @@ try {
   await page.waitForSelector('.deck-stats-bar')
   assert.match(await read('.deck-meta'), /16 unique cards · 39 total/i)
   assert.match(await read('.deck-note'), /imported core cards only/i)
-  assert.match(await read('.cost'), /\$45\.23/)
+  const core = snapshot.decks.find(d => d.name === 'Dragapult ex')
+  const cents = core.cards.reduce((sum, c) => sum + Math.round(c.price * 100) * c.quantity, 0)
+  assert.ok((await read('.cost')).includes('$' + (cents / 100).toFixed(2)))
   const stock = await page.evaluate(() => JSON.parse(localStorage.getItem('rarebox_decks')).find(d=>d.listKind==='core').cards[0])
   assert(stock.quantity >= 2)
   await page.waitForFunction(() => document.querySelector('#app')?.__vue_app__?.config.globalProperties.$pinia._s.get('portfolio')?.initialized)

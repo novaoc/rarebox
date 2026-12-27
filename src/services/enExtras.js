@@ -25,7 +25,7 @@ async function load() {
       const res = await fetch('/en-extras.json', { signal: AbortSignal.timeout(10000) })
       if (!res.ok) throw new Error(`http_${res.status}`)
       const d = await res.json()
-      _data = { sets: d.sets || {}, cards: d.cards || [] }
+      _data = { sets: d.sets || {}, cards: d.cards || [], stamp: d.stamp }
     } catch {
       _data = null
       _loading = null // retry on the next call
@@ -85,19 +85,21 @@ export async function searchEnExtras(query, { limit = 10, number = null, sku = n
 }
 
 /** Rich-ish card for an x- id — getCard's extras branch (refresh + detail). */
-export async function extraCardById(cardId) {
-  const { sets, cards } = await load()
+export async function extraCardById(cardId, productId = '') {
+  const { sets, cards, stamp } = await load()
   const id = String(cardId || '')
   const at = id.lastIndexOf('-')
   if (at <= 0) return null
   const sid = id.slice(0, at)
   const num = id.slice(at + 1)
-  const row = cards.find(([s, n]) => s === sid && normEnNumber(String(n)) === num)
+  const row = cards.find(([s, n, , , pid]) => s === sid && normEnNumber(String(n)) === num && (!productId || String(pid) === productId))
   if (!row) return null
   const [, rawNum, name, price, pid] = row
   return {
     id,
     name,
+    tcgplayerId: pid == null ? '' : String(pid),
+    _priceStamp: stamp,
     number: String(rawNum),
     set: { id: sid, name: sets[sid]?.name || sid },
     images: { small: productImage(pid), large: productImage(pid, true) },

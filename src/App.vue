@@ -5,7 +5,7 @@
 -->
 <template>
   <!-- Design prototypes render without app chrome -->
-  <router-view v-if="$route.meta.bare && !storageUnavailable" />
+  <router-view v-if="$route.meta.bare && !storageUnavailable" :key="$route.fullPath" />
   <main v-else-if="storageUnavailable" class="storage-error" role="alert">
     <h1>Rarebox couldn’t open your collection</h1>
     <p>Check your browser’s storage permissions and available space, then try again. Don’t clear site data: your shelves are stored on this device.</p>
@@ -418,6 +418,7 @@ async function onLoaderReady() {
 }
 
 function startBackgroundPreload() {
+  if (route.meta.sharedDeck) return
   const indicator = cardLoadIndicator.value
   const games = getTcgPrefs()
   if (!indicator || !games || games.length === 0) return
@@ -436,7 +437,12 @@ function retryStartup() {
   window.location.reload()
 }
 
-onMounted(async () => {
+// A public deck may be the entire visit. Opening storage here would create
+// a shelf and resume unrelated game downloads even for an invalid link.
+let started = false
+async function startWorkspace() {
+  if (started || route.meta.sharedDeck) return
+  started = true
   try {
     await store.init()
   } catch (err) {
@@ -460,7 +466,9 @@ onMounted(async () => {
 
   // Background preload slow TCGs if not yet cached
   startBackgroundPreload()
-})
+}
+onMounted(startWorkspace)
+watch(() => route.name, startWorkspace, { flush: 'post' })
 
 // Catch any child component errors so the app doesn't silently break
 onErrorCaptured((err, instance, info) => {

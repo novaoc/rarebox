@@ -183,6 +183,7 @@ async function fetchMtg(onProgress) {
       name: c.name,
       set: c.set_name || '',
       setId: c.set,
+      _lang: c.lang,
       number: c.collector_number || '',
       image: img?.small || '',
       ...magicQuote(c),
@@ -222,6 +223,7 @@ async function fetchLorcana(onProgress) {
         name,
         set: set_name,
         setId: s.code,
+        _lang: c.lang,
         number: c.collector_number || c.number || '',
         image: c.image_uris?.digital?.small || c.image_uris?.small || c.image || '',
         ...lorcastQuote(c),
@@ -438,7 +440,7 @@ const ALL_GAMES = ['pokemon', 'mtg', 'lorcana', 'one-piece', 'yugioh', 'riftboun
  * All APIs are independent — no rate limit conflicts between different TCGs.
  * @param {string[]} games - Which TCGs to preload
  */
-export async function preloadGames(games, onProgress = () => {}, { force = false } = {}) {
+export async function preloadGames(games, onProgress = () => {}, { force = false, retries = 2 } = {}) {
   const counts = {}
 
   const tasks = games.map(async (game) => {
@@ -454,7 +456,7 @@ export async function preloadGames(games, onProgress = () => {}, { force = false
 
     try {
       onProgress({ game, phase: 'Starting…', loaded: 0, total: 0 })
-      counts[game] = await fetchWithRetry((p) => fetcher(p), 2, (prog) => {
+      counts[game] = await fetchWithRetry((p) => fetcher(p), retries, (prog) => {
         onProgress({ game, ...prog })
       })
       onProgress({ game, phase: 'Done', loaded: counts[game], total: counts[game] })

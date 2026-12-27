@@ -138,6 +138,7 @@ Pick Binder or Booth on first launch. Switch whenever you like without copying o
 ### Data & Privacy
 - Your collection, wantlist, deck lists, and booth records are stored in your browser. Rarebox doesn't require an account or use analytics or trackers.
 - Live prices, card details, and artwork can make requests to public providers. Card scanning processes photos on your device.
+- Anyone with a shared deck link can read its title and card list. Opening or previewing a link sends it to Rarebox. Keep personal details out of deck names. [Short deck links](docs/deck-short-links.md) use published lists and inline edits without storing anyone’s deck on a server.
 - You choose when to export, transfer, or share your data. See the [Privacy Policy](https://rarebox.io/terms).
 
 ### Feature Tour Videos
@@ -182,7 +183,7 @@ Pick Binder or Booth on first launch. Switch whenever you like without copying o
 - PriceCharting JSON API (sealed + graded prices for all TCGs; Riftbound singles fallback)
 - tcgcsv.com TCGplayer dumps (English/Japanese Pokémon and Riftbound guides, via daily CI — see below)
 - Pokellector CDN (Japanese set logos)
-- Vercel (static hosting; the only serverless function left is `/api/og` for social-embed images)
+- Vercel hosts the app and serves social previews, including deck-specific HTML and `/api/og` images.
 
 ## Multi-TCG Browse (architecture)
 

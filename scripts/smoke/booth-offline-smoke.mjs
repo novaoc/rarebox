@@ -170,7 +170,12 @@ try {
   await visible('::-p-text(Saved)')
   await page.setOfflineMode(true)
   await goto('/booth' + new URL(directoryUrl).hash)
-  await visible('.shop-actions')
+  // A hash-only navigation can leave the previous, already saved directory
+  // visible during the route transition. Wait for its replacement to be ready.
+  await page.waitForFunction(() => {
+    const actions = document.querySelectorAll('.shop-actions button:first-child')
+    return actions.length === 1 && !actions[0].disabled && document.body.innerText.includes('Large QR Test')
+  })
   await click('Add all to saved shops')
   await visible('::-p-text(Saved)')
   assert.deepEqual(shortRequests, ['/api-create.php', '/shorten', '/coshorten/test-qr'])
