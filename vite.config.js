@@ -19,6 +19,8 @@ function rareboxServiceWorker() {
       const precache = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/icons.svg']
       for (const file of Object.keys(bundle)) {
         if (file === 'index.html' || file.endsWith('.map')) continue
+        // Optional simulator assets use the existing cache-first path on first use.
+        if (/^assets\/(BattleSimulatorDialog|simulation\.worker)-/.test(file)) continue
         if (/\.(js|css|svg|woff2?)$/.test(file)) precache.push('/' + file)
       }
       const template = readFileSync(resolve(import.meta.dirname, 'scripts/sw-template.js'), 'utf8')

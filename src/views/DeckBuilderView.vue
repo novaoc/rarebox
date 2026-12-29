@@ -15,6 +15,13 @@
       </div>
       <div class="deck-builder-actions">
         <DeckShareButton :deck="deck" />
+        <button v-if="deck.game === 'pokemon'" data-battle class="btn btn-secondary btn-sm"
+          :disabled="busy || simulatorLoading" @click="openSimulator">
+          {{ simulatorLoading ? 'Opening simulator…' : 'Simulate vs Meta' }}
+        </button>
+        <span v-if="simulatorError" role="alert">Open the simulator online once to load it.</span>
+        <component :is="simulator" v-if="simulator && deck.game === 'pokemon'"
+          :deck="deck" :shared="shared" @close="simulator = null" />
         <button v-if="shared" class="btn btn-secondary save-draft" :disabled="deckStore.draftSaved" @click="saveCopy">
           {{ deckStore.draftSaved ? '✓ Saved to My Decks' : 'Save to My Decks' }}
         </button>
@@ -185,7 +192,7 @@
 <script setup>
 import { sleeveDataUri } from '../utils/offlineArt.js'
 import RbIcon from '../components/icons/RbIcon.vue'
-import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
+import { ref, computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { hasDeckPrice, useDeckStore } from '../stores/decks'
 import { smartSearch } from '../utils/searchIntel'
@@ -197,6 +204,38 @@ import { opIntent, searchOpPrintings } from '../services/tcg/onePieceSearch.js'
 import { DECK_GAMES } from '../utils/deckShare.js'
 
 const props = defineProps({ shared: Boolean, busy: Boolean })
+const simulator = shallowRef(null)
+const simulatorLoading = ref(false)
+const simulatorError = ref(false)
+async function openSimulator() {
+  if (simulatorLoading.value) return
+  simulatorLoading.value = true
+  simulatorError.value = false
+  const path = route.fullPath
+  try {
+    // Let a fresh service worker claim this page before loading optional assets.
+    const sw = navigator.serviceWorker
+    if (sw && !sw.controller) {
+      await new Promise(resolve => {
+        const done = () => {
+          clearTimeout(timer)
+          sw.removeEventListener('controllerchange', done)
+          resolve()
+        }
+        const timer = setTimeout(done, 5000)
+        sw.addEventListener('controllerchange', done)
+        if (sw.controller) done()
+      })
+    }
+    if (path !== route.fullPath) return
+    const module = await import('../components/BattleSimulatorDialog.vue')
+    if (path === route.fullPath) simulator.value = module.default
+  } catch {
+    simulatorError.value = true
+  } finally {
+    simulatorLoading.value = false
+  }
+}
 const saveError = ref(false)
 function saveCopy() {
   saveError.value = !deckStore.saveDraft()
@@ -219,6 +258,10 @@ const route = useRoute()
 const router = useRouter()
 const deckStore = useDeckStore()
 
+watch(() => route.fullPath, () => {
+  simulator.value = null
+  simulatorError.value = false
+})
 const deck = computed(() => props.shared ? deckStore.draft : deckStore.decks.find(d => d.id === route.params.id))
 const stats = computed(() => deck.value ? deckStore.getDeckStats(deck.value.id) : null)
 const finishEstimate = computed(() => {

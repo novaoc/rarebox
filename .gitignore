@@ -9,3 +9,11 @@ jpn.traineddata
 
 # synced from node_modules by scripts/sync-ocr-assets.mjs (pre-dev/pre-build)
 public/ocr/
+
+# Local simulator inputs never belong in source control
+*.rbpolicy
+*.onnx
+*.ckpt
+*.safetensors
+*.pt
+*.pth

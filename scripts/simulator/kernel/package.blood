@@ -1,0 +1,6 @@
+Package {
+    name: "kernel"
+    version: "0.1.0"
+    entry: "kernel.root"
+    ffi: Ffi { symbols: ["rb_create", "rb_step"] }
+}
