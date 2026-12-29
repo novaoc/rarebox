@@ -21,6 +21,21 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage()
 const cdp = await page.createCDPSession()
 await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: folder })
+// During the mobile route fade the fixed navigation may still cover the sheet.
+// Wait for a real hit target before sending a pointer event.
+async function clickVisible(selector) {
+  await page.waitForFunction(
+    (selector) => {
+      const el = document.querySelector(selector)
+      if (!el || el.disabled) return false
+      const r = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    },
+    {},
+    selector,
+  )
+  await page.click(selector)
+}
 const open = async () => {
   await page.waitForSelector('[data-battle]:enabled')
   await page.click('[data-battle]')
@@ -108,7 +123,7 @@ try {
   await page.click('.deck-header-actions button')
   await page.waitForSelector('.modal-body input')
   await page.type('.modal-body input', 'Example')
-  await page.click('.modal-footer .btn-primary')
+  await clickVisible('.modal-footer .btn-primary')
   await open()
   await page.waitForSelector('[data-gate-blocked]')
   assert.equal(await page.$('[data-run]'), null)
