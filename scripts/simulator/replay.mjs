@@ -19,7 +19,17 @@ expect(
     pair.every((id, i) => Object.hasOwn(slots, id) && inspect(decks[i]).id === id),
   'Invalid decks',
 )
-for (const [k, v] of Object.entries(contract)) expect(manifest[k] === v, 'Incompatible ' + k)
+// Version 1 used the same rules and decision indices with the original embedding layout.
+const replayContract =
+  manifest.packageVersion === 1
+    ? {
+        ...contract,
+        packageVersion: 1,
+        features: 'board18-options68/1',
+        vocabularySha256: '8647ae1036c95aa3dde242ce0fd1284e7c2e83dbd1ec7db2d0321ee1b2e868ed',
+      }
+    : contract
+for (const [k, v] of Object.entries(replayContract)) expect(manifest[k] === v, 'Incompatible ' + k)
 const wasm = await readFile(new URL('../../src/features/simulator/rules.wasm', import.meta.url))
 expect((await digest(wasm)) === contract.rulesSha256, 'Incorrect kernel')
 const start = kernel(wasm, { lists: slots, keys })

@@ -87,7 +87,7 @@ export function observe(s, cfg) {
     f = s[4],
     p = base(pi),
     a = base(f === 7 || f === 6 ? s[13] : pi)
-  const card = (x) => ({ id: cfg.ids[x] }),
+  const card = (x) => ({ id: x }),
     zone = (z) => Array.from(s.subarray(z + 1, z + 1 + s[z]), card)
   const players = [0, 1].map((y) => {
     const b = base(y),
@@ -95,13 +95,13 @@ export function observe(s, cfg) {
     const mon = (j) => {
       const u = unit(b, j)
       if (!s[u] || !turn) return null
-      const id = cfg.ids[s[u]],
+      const id = s[u],
         maxHp = cfg.db[id].hp
       return {
         id,
         maxHp,
         hp: Math.max(0, maxHp - s[u + 3]),
-        energies: range(s[u + 2]).map((i) => cfg.ids[s[u + 11 + i] & 255]),
+        energies: range(s[u + 2]).map((i) => s[u + 11 + i] & 255),
         tools: s[u + 10] ? [card(s[u + 10])] : [],
         preEvolution: s[u] === s[u + 8] ? [] : [s[u + 8], s[u + 9]].filter(Boolean).map(card),
         appearThisTurn: turn === 1 || s[u + 4] === turn || s[u + 5] === turn,
@@ -156,9 +156,9 @@ export function observe(s, cfg) {
       case 10:
         return { type, ...slot(x) }
       case 13:
-        return { type, attackId: cfg.db[cfg.ids[s[unit(p, 0)]]].attacks[x] }
+        return { type, attackId: cfg.db[s[unit(p, 0)]].attacks[x] }
       case 15:
-        return { type, cardId: cfg.ids[x] }
+        return { type, cardId: x }
       case 1:
       case 2:
       case 12:
@@ -208,7 +208,7 @@ export async function play(start, cfg, pair, seed, chooser, choose, audit = null
               ? 'attach'
               : actor === 22
                 ? 'stadium'
-                : cfg.db[cfg.ids[actor]]?.is_basic
+                : cfg.db[actor]?.is_basic
                   ? 'bench'
                   : 'trainer'
       m.step(ix)

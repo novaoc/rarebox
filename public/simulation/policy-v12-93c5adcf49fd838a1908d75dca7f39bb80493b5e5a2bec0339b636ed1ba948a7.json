@@ -1,0 +1,12 @@
+{
+  "packageVersion": 2,
+  "engine": "blood-vegas/1",
+  "rulesSha256": "69607136c0b2fce81a10c01f697410400685a153ea19653ce8db2f0a55a69574",
+  "registry": "vegas-20261203/1",
+  "features": "board18-options68/2",
+  "adapter": "greedy-guard/1",
+  "vocabularySha256": "eb3ade5658727a332f16c16c1eb8d8ff7053384a58b72d198825ef285f99d707",
+  "modelId": "v12",
+  "modelBytes": 4210149,
+  "modelSha256": "338ed752705af559168af591eac68fb68d907ec91e0604a436cc62c0da97ecce"
+}

@@ -1,20 +1,11 @@
-import * as ort from 'onnxruntime-web/wasm'
-import loaderUrl from '../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs?url'
-import runtimeUrl from '../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm?url'
-import rulesUrl from './rules.wasm?url'
+import * as ort from '../../../node_modules/onnxruntime-web/dist/ort.wasm.min.mjs'
+import { vocabulary } from './vocabulary.js'
+import pointer from './default-policy.json'
 import { kernel, play, expect, digest } from './engine.js'
-import { keys, slots } from './registry.js'
+import { slots } from './registry.js'
 import { encode, batch } from './features.js'
 import { greedy, selection, Guard } from './policy.js'
-import { checkGraph, contract, parsePackage } from './package.js'
-
-async function asset(path) {
-  const url = new URL(path, self.location.href)
-  expect(url.origin === self.location.origin, 'Invalid asset origin.')
-  const res = await fetch(url, { redirect: 'error', referrerPolicy: 'no-referrer' })
-  expect(res.ok, 'Open the simulator online once to load its runtime.')
-  return res.arrayBuffer()
-}
+import { checkGraph, contract, loadPolicy } from './package.js'
 
 async function game(start, cfg, session, pair, index, initial) {
   // Cross both seats with both chooser positions. The policy chooses who starts.
@@ -59,7 +50,7 @@ async function game(start, cfg, session, pair, index, initial) {
   return { ...result, seat, seed, scored, forced, redirects, inferenceMs, elapsedMs: performance.now() - t }
 }
 
-self.onmessage = async ({ data: { file, pair, initial, games } }) => {
+self.onmessage = async ({ data: { assets, pair, initial, games } }) => {
   let stage = 'Reading package'
   const t = performance.now()
   try {
@@ -73,21 +64,20 @@ self.onmessage = async ({ data: { file, pair, initial, games } }) => {
         initial <= 0xffffffff - 25,
       'Invalid matchup.',
     )
-    const { profile, weights, manifest } = await parsePackage(file)
-    expect(JSON.stringify(keys) === JSON.stringify(profile.keys), 'Incompatible slots.')
-    stage = 'Loading local runtime'
-    const [rules, runtime] = await Promise.all([asset(rulesUrl), asset(runtimeUrl)])
+    self.fetch = async () => {
+      throw Error('Network disabled during play.')
+    }
+    const { rules, runtime } = assets
+    const { manifest, weights } = await loadPolicy(pointer, vocabulary, (path) => {
+      if (path.endsWith('.json')) return assets.manifest
+      return assets.model
+    })
     expect((await digest(rules)) === contract.rulesSha256, 'Incompatible rules.')
     const loaded = performance.now()
-    const cfg = { ...profile, lists: slots }
+    const cfg = { ...vocabulary, lists: slots }
     const start = kernel(rules, cfg)
-    // All assets are already in memory. Package data cannot direct subsequent fetches.
-    self.fetch = async () => {
-      throw Error('External data disabled.')
-    }
     ort.env.wasm.numThreads = 1
     ort.env.wasm.proxy = false
-    ort.env.wasm.wasmPaths = { mjs: new URL(loaderUrl, self.location.href).href }
     ort.env.wasm.wasmBinary = runtime
     stage = 'Checking model graph'
     const session = await ort.InferenceSession.create(weights, { executionProviders: ['wasm'] })
@@ -113,7 +103,7 @@ self.onmessage = async ({ data: { file, pair, initial, games } }) => {
         e.message,
       )
         ? e.message
-        : 'Check the package and browser compatibility.'
+        : 'Check browser support and reload the page.'
     self.postMessage({ type: 'error', message: stage + ' failed. ' + reason })
   }
 }

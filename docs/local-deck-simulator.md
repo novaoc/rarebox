@@ -2,9 +2,9 @@
 
 Open a Pokémon deck, then choose **Simulate vs Meta** beside **Share deck**. This works in the builder, in a saved deck and in both kinds of shared draft. Try the bundled list at `/d/a1`. An empty saved deck also offers an explicit action to add all 60 cards of that list. It keeps the original source IDs of the nine Energy copies that lack catalog entries.
 
-Choose an opponent, open a trusted local `.rbpolicy` package and select 4, 20 or 100 games. There is no bundled model or model download. The app can open two files at a time. Use the model selector to switch, or **Remove** to release a file. If v12 is open, reopening the dialog defaults to it. File access is tab-local and ends on reload. The package is never written to a deck, share, backup, service worker cache or database.
+Choose a supported opponent. The dialog checks the saved simulation files on your device. On first use, **Download & continue** asks for about 15.55 MB before compression. **Not now** closes without downloading anything. You can cancel a transfer or retry it. When ready, choose 4, 20 or 100 games and press **Run**. No account, model selection or file upload is involved.
 
-First use needs the app's own static runtime assets, about 11 MB before compression. The normal Rarebox service worker caches them on demand. For offline use, finish a run online, reload a previously opened deck, and reopen the local file. Browser cache eviction can require another online load. Simulation adds no server, analytics, remote execution or API. Opening a source link is an explicit visit to Limitless.
+Visiting Rarebox or a deck loads no model, simulation worker or WASM for this feature. Opening the dialog loads a small interface and list data. The package is fetched only with consent. Cache Storage holds the verified files on this origin. Later visits recheck the lengths and SHA-256 hashes with the simulator open. A valid cache works offline without a model request. Missing, updated or damaged resources trigger a fresh prompt for the affected bytes only. If storage is unavailable, the current dialog can still play after downloading. The browser may clear offline files under storage pressure. Opening a source link is an explicit visit to Limitless.
 
 ## Coverage
 
@@ -22,28 +22,27 @@ Two additional player decks are supported. Each removes one POR-71 from 30015 an
 
 [Mega Rayquaza ex 32032](https://limitlesstcg.com/decks/list/32032) is available for inspection only. Its 16 uncovered printings include separate pairs of DLR-94 and DLR-95. The dialog identifies missing rules, unverified identities and unregistered count changes. Search results, partial cores, lookalikes and alternate languages do not grant compatibility. List recognition ignores row order and groups split rows for comparison only. The exact printing rows remain in the deck and export.
 
-## Local package contract
+## Versioned default policy
 
-Use only a package from a model provider you trust. Hashes detect corruption and incompatible profiles. They do not authenticate the provider or guarantee model quality. Only use a model and vocabulary you are authorized to run. The repository contains neither. Keep all inputs and outputs outside the checkout, including the public directory.
+The public deployment includes the authorized v12 inference export for these 29 printings and 18 attacks. The graph is a static resource. Its card lookup rows follow the engine’s one-based registry order, and attack rows follow the ordered move slots of those cards. Row zero is padding. The compact export retains the learned values of the corresponding rows. The app’s [feature and guard vocabulary](../src/features/simulator/vocabulary.js) describes those slots from the rules, including Energy channels and base damage features. No external engine, third-party card database, artwork, training data or checkpoint is needed. The application code license does not grant additional rights to the model or third-party marks.
 
-An authorized exporter with an existing matching profile can wrap a self-contained ONNX graph offline. Use Node from the app's supported range.
+[default-policy.json](../src/features/simulator/default-policy.json) pins the model ID and SHA-256 of the manifest under `public/simulation/`. The manifest pins the ONNX length and hash plus the separate engine hash, registry, feature schema, vocabulary and action adapter. The [contract](../src/features/simulator/package.js) specifies the 11 inputs and both outputs with dynamic batch B and option count M. A checksum verifies the reviewed bytes, not a model’s skill.
+
+The build emits the dedicated module worker, the rules WASM and the single-threaded ONNX Runtime Web CPU WASM into `/simulation/`. Their byte lengths, hashes and same-origin paths are compiled into the dialog. This directory is excluded from shell precaching. The installer reads actual response chunks, verifies all files before writing them, and starts a worker from verified bytes only. Inference requires no network calls. The cache is scoped to the simulation and stores no decks, decisions or replays.
+
+### Replacing the default
+
+1. Review redistribution rights for the new inference-only graph and confirm its embedding order, masks, input contract and guard. Keep source weights and export tools outside the app.
+2. For a compatible graph, stage the next release outside the checkout.
 
 ```sh
-node scripts/simulator/package.mjs v12 /local/profile.json /local/model.onnx /local/model.rbpolicy
-node scripts/simulator/package.mjs candidate /local/profile.json /local/next.onnx /local/next.rbpolicy
+node scripts/simulator/package.mjs candidate /local/deploy.onnx /local/new-release
 ```
 
-Open the two packages in the same dialog. A future policy version can change weights and model ID with no UI or engine changes when these contracts still hold.
+3. Replace the old policy pair under `public/simulation/` with the staged manifest and ONNX. Replace `src/features/simulator/default-policy.json` with the staged pointer. Update the exact filename exception in `.gitignore`. Never add a wildcard for model files.
+4. Run the checks below. Use a fresh and an upgraded browser cache. Verify that the new hash prompts for consent, old results replay, and full games on both seats complete before release.
 
-| Boundary | Required by this build |
-| --- | --- |
-| File | ASCII RBP1, little-endian uint32 header length, UTF-8 JSON header up to 64 KiB, then exactly one ONNX graph up to 32 MiB |
-| Identity | packageVersion 1, modelId, modelBytes, modelSha256 over the graph bytes |
-| Rules | engine blood-vegas/1, rulesSha256 over the compiled kernel, registry vegas-20261203/1 |
-| Policy | adapter greedy-guard/1, features board18-options68/1, vocabularySha256 over UTF-8 JSON.stringify(profile) |
-| Profile | Ordered keys in Blood slot order, aligned ids, db keyed by policy ID with ordered attacks and feature attributes, draw list for the guard. Preserve exporter field order and types. |
-
-The complete contract and tensor names, types and dimensions are in [package.js](../src/features/simulator/package.js). The graph must expose 11 inputs, dynamic batch B and option count M, float32 logits[B,M] and value[B]. The worker checks metadata before play and revalidates the package. The profile digest pins every card ID, attack ID, feature attribute and guard ID. No name matching or attack guessing is permitted. The following printing equivalences apply only inside this version of the policy adapter.
+A compatible v13, v15 or v17 can use this process without changing UI or rules code. New effects still require rules and registry support. Other graph shapes, features, vocabulary orders or guards require adapter review. The following printing equivalences are already reflected in the learned deployment rows. They do not change the deck.
 
 | Original print | Policy-equivalent print |
 | --- | --- |
@@ -67,10 +66,9 @@ node --test scripts/simulator/simulator.test.mjs
 node scripts/simulator/replay.mjs /local/replay.json
 export PUPPETEER_EXECUTABLE_PATH=/path/to/chromium
 node scripts/simulator/browser.mjs
-RB_POLICY=/local/model.rbpolicy RB_ALTERNATIVE=/local/next.rbpolicy node scripts/simulator/browser.mjs
 ```
 
-Without a package the browser test covers entry points and rejection paths. With a package it also plays and replays games, checks cancellation, stops the local preview and reloads offline. A second package exercises a live swap. There is no model fixture in CI.
+The browser check exercises consent, download cancellation, retries, supported and blocked decks, visibility, cached model repair, automatic inference, share links, batch cancellation and an offline reload with the preview listener stopped. Historical version 1 replays remain verifiable using the same rules kernel.
 
 The [independently authored rules source](../scripts/simulator/kernel/main.blood) uses one-based slots from [registry.js](../src/features/simulator/registry.js). State words 0–31 are global, 32–991 are two player records, 1000–1499 hold the legal menu and 1500 onward hold the chosen indices. Reproduce the checked-in WASM with Blood 0.0.24 and LLVM 19.1.7.
 

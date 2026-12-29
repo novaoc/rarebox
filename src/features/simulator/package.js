@@ -2,72 +2,61 @@ import { digest, expect } from './engine.js'
 
 // Changing a model does not change the engine. Each boundary is checked independently.
 export const contract = Object.freeze({
-  packageVersion: 1,
+  packageVersion: 2,
   engine: 'blood-vegas/1',
   rulesSha256: '69607136c0b2fce81a10c01f697410400685a153ea19653ce8db2f0a55a69574',
   registry: 'vegas-20261203/1',
-  features: 'board18-options68/1',
+  features: 'board18-options68/2',
   adapter: 'greedy-guard/1',
-  vocabularySha256: '8647ae1036c95aa3dde242ce0fd1284e7c2e83dbd1ec7db2d0321ee1b2e868ed',
+  vocabularySha256: 'eb3ade5658727a332f16c16c1eb8d8ff7053384a58b72d198825ef285f99d707',
 })
-const text = new TextEncoder()
-const maxHeader = 65536,
-  maxModel = 32 * 1024 * 1024
-const magic = 0x31504252 // RBP1
-const invalid = 'Choose a valid .rbpolicy file.'
-export async function parsePackage(file) {
-  expect(file.size > 8 && file.size <= maxModel + maxHeader + 8, invalid)
-  const prefix = new DataView(await file.slice(0, 8).arrayBuffer())
-  const size = prefix.getUint32(4, true)
+const sha256 = /^[a-f0-9]{64}$/
+const id = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/
+export function assetPath(modelId, hash, extension) {
   expect(
-    prefix.getUint32(0, true) === magic && size > 0 && size <= maxHeader && 8 + size < file.size,
-    invalid,
+    typeof modelId === 'string' &&
+      id.test(modelId) &&
+      typeof hash === 'string' &&
+      sha256.test(hash) &&
+      ['json', 'onnx'].includes(extension),
+    'Invalid policy asset.',
   )
-  let data
-  try {
-    data = JSON.parse(
-      new TextDecoder('utf-8', { fatal: true }).decode(await file.slice(8, 8 + size).arrayBuffer()),
-    )
-  } catch {
-    throw Error(invalid)
-  }
-  for (const [k, v] of Object.entries(contract)) expect(data?.[k] === v, 'Incompatible ' + k + '.')
-  const { modelId, modelSha256, modelBytes, profile } = data
-  expect(
-    typeof modelId === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,47}$/.test(modelId),
-    'Invalid model ID.',
-  )
-  expect(
-    Number.isInteger(modelBytes) && modelBytes <= maxModel && modelBytes === file.size - size - 8,
-    'Invalid model size.',
-  )
-  expect(Object.keys(data).length === Object.keys(contract).length + 4, invalid)
-  expect(typeof modelSha256 === 'string' && /^[0-9a-f]{64}$/.test(modelSha256), 'Invalid model hash.')
-  expect(
-    profile && (await digest(text.encode(JSON.stringify(profile)))) === contract.vocabularySha256,
-    'Incompatible card or attack vocabulary.',
-  )
-  const weights = new Uint8Array(await file.slice(size + 8).arrayBuffer())
-  expect((await digest(weights)) === modelSha256, 'Model checksum mismatch.')
-  return { manifest: { ...contract, modelId, modelSha256, modelBytes }, profile, weights }
+  return '/simulation/policy-' + modelId + '-' + hash + '.' + extension
 }
 
-export async function pack(modelId, profile, weights) {
-  const header = text.encode(
-    JSON.stringify({
-      ...contract,
-      modelId,
-      modelSha256: await digest(weights),
-      modelBytes: weights.byteLength,
-      profile,
-    }),
+export function validateManifest(data, expectedId) {
+  for (const [key, value] of Object.entries(contract))
+    expect(data?.[key] === value, 'Incompatible ' + key + '.')
+  expect(
+    data.modelId === expectedId && Object.keys(data).length === Object.keys(contract).length + 3,
+    'Invalid model manifest.',
   )
-  const prefix = new DataView(new ArrayBuffer(8))
-  prefix.setUint32(0, magic, true)
-  prefix.setUint32(4, header.length, true)
-  const file = new Blob([prefix, header, weights])
-  await parsePackage(file)
-  return file
+  expect(
+    Number.isInteger(data.modelBytes) && data.modelBytes > 0 && data.modelBytes <= 32 * 1024 * 1024,
+    'Invalid model size.',
+  )
+  return assetPath(data.modelId, data.modelSha256, 'onnx')
+}
+
+// Both the pointer and compatibility contract are pinned in the app build.
+// A manifest cannot direct the worker to arbitrary URLs or introduce code.
+export async function loadPolicy(pointer, vocabulary, read) {
+  const { modelId, manifestSha256 } = pointer
+  const path = assetPath(modelId, manifestSha256, 'json')
+  const bytes = await read(path)
+  expect(bytes.byteLength <= 4096 && (await digest(bytes)) === manifestSha256, 'Manifest checksum mismatch.')
+  const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  const modelPath = validateManifest(manifest, modelId)
+  expect(
+    (await digest(new TextEncoder().encode(JSON.stringify(vocabulary)))) === contract.vocabularySha256,
+    'Incompatible vocabulary.',
+  )
+  const graph = await read(modelPath)
+  expect(
+    graph.byteLength === manifest.modelBytes && (await digest(graph)) === manifest.modelSha256,
+    'Model checksum mismatch.',
+  )
+  return { manifest, weights: new Uint8Array(graph) }
 }
 
 // Both dynamic axes must actually be dynamic. Only batch=1 is used at runtime.

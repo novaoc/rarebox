@@ -1,4 +1,4 @@
-// Run after npm run build. An optional local package enables end-to-end games.
+// Run after npm run build. Starts with a clean browser and no installed simulator.
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -13,6 +13,10 @@ import played from '../../src/data/pokemonPlayedDeck.json' with { type: 'json' }
 const folder = await mkdtemp(join(tmpdir(), 'deck-smoke-'))
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, cors: false } })
 const base = new URL(server.resolvedUrls.local[0]).origin
+const downloads = []
+server.httpServer.prependListener('request', (req) => {
+  if (req.url.startsWith('/simulation/')) downloads.push(req.url)
+})
 const browser = await puppeteer.launch({
   executablePath: process.env.PUPPETEER_EXECUTABLE_PATH,
   headless: true,
@@ -38,24 +42,30 @@ async function clickVisible(selector) {
 }
 const open = async () => {
   await page.waitForSelector('[data-battle]:enabled')
-  await page.click('[data-battle]')
+  await page.$eval('[data-battle]', (el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await clickVisible('[data-battle]')
   await page.waitForSelector('.sim[open]')
   assert.ok(await page.$eval('.sim', (el) => el.scrollWidth <= el.clientWidth + 1))
 }
 const close = () => page.click('[aria-label="Close simulator"]')
 const errors = []
+let holdGraph = false,
+  held
 page.on('pageerror', (e) => errors.push(e.name))
 await page.setRequestInterception(true)
 page.on('request', (req) => {
+  if (holdGraph && req.url().endsWith('.onnx')) {
+    held = req
+    return
+  }
   if (req.method() !== 'GET') errors.push(req.method())
   if (req.url().startsWith(base + '/') || req.url().startsWith('data:') || req.url().startsWith('blob:'))
     return req.continue()
   return req.abort()
 })
-const file = process.env.RB_POLICY
-async function run(name, seed, path = file) {
+async function run(name, seed) {
   const before = await page.evaluate(() => localStorage.getItem('rarebox_decks'))
-  await (await page.$('.sim input[type=file]')).uploadFile(path)
+  assert.equal(await page.$('.sim input[type=file]'), null)
   await page.waitForSelector('[data-run]:enabled')
   await page.$eval(
     '[aria-label=Seed]',
@@ -133,17 +143,44 @@ try {
   for (const k of ['DLR-94', 'DLR-95', 'CRI-82']) assert.ok(gaps.includes(k))
   assert.equal(await page.$('[data-run]'), null)
   await page.select('[aria-label=Opponent]', '30163')
-  await page.waitForSelector('[data-run]:disabled')
-  if (file) {
-    const hash = await run('new', 424301)
-    if (process.env.RB_ALTERNATIVE)
-      assert.notEqual(await run('swap', 424302, process.env.RB_ALTERNATIVE), hash)
-  }
+  await page.waitForSelector('[data-download]')
+  await page.click('[data-decline]')
+  await page.waitForSelector('.sim', { hidden: true })
+  assert.deepEqual(downloads, [])
+  await open()
+  await page.waitForSelector('[data-download]')
+  assert.deepEqual(downloads, [])
+  // Stop a real transfer after the manifest but before the graph arrives.
+  holdGraph = true
+  await page.click('[data-download]')
+  await page.waitForFunction(() => document.querySelector('progress')?.value > 0)
+  await page.click('[data-stop-download]')
+  await page.waitForSelector('.sim [role=alert]')
+  holdGraph = false
+  await held?.abort().catch(() => {})
+  assert.equal(
+    await page.evaluate(async () => (await (await caches.open('rarebox-simulator-v1')).keys()).length),
+    0,
+  )
+  downloads.length = 0
+  await page.click('[data-download]')
+  await page.waitForSelector('[data-ready]')
+  assert.equal(downloads.length, 5)
+  const hash = await run('new', 424301)
+  assert.ok(
+    downloads.includes(
+      '/simulation/policy-' +
+        (await page.$eval('[data-ready]', (el) => el.textContent.split('·')[1].trim())) +
+        '-' +
+        hash +
+        '.onnx',
+    ),
+  )
   await close()
   await page.reload()
   await open()
-  await page.waitForSelector('[data-run]:disabled')
-  if (file) await run('saved', 424303)
+  await page.waitForSelector('[data-ready]')
+  await run('saved', 424303)
   await close()
   await page.click('[aria-label="Decrease Dreepy"]')
   await open()
@@ -153,12 +190,35 @@ try {
     await page.goto(link)
     await page.waitForSelector('.shared .deck-card-row')
     await open()
-    await page.waitForSelector('[data-run]:disabled')
-    if (file) await run('share', 424304 + i)
+    await page.waitForSelector('[data-ready]')
+    await run('share', 424304 + i)
     await close()
   }
-  if (file) {
+  assert.equal(downloads.length, 5, 'warm runs must not refetch bytes')
+  // A damaged current entry and an old-version entry must both require consent.
+  for (const change of ['corrupt', 'outdated']) {
+    const before = downloads.length
+    await page.evaluate(async (change) => {
+      const cache = await caches.open('rarebox-simulator-v1')
+      const graph = (await cache.keys()).find((r) => r.url.endsWith('.onnx'))
+      if (change === 'corrupt') await cache.put(graph, new Response('damaged'))
+      else {
+        await cache.put('/simulation/policy-previous.onnx', await cache.match(graph))
+        await cache.delete(graph)
+      }
+    }, change)
     await open()
+    await page.waitForSelector('[data-download]')
+    assert.equal(downloads.length, before)
+    await page.click('[data-download]')
+    await page.waitForSelector('[data-ready]')
+    assert.equal(downloads.length, before + 1)
+    assert.ok(downloads.at(-1).endsWith(hash + '.onnx'))
+    await close()
+  }
+  {
+    await open()
+    await page.waitForSelector('[data-ready]')
     await page.select('[aria-label=Games]', '100')
     await page.click('[data-run]')
     await page.waitForFunction(() => document.querySelector('[data-status]').textContent.includes('Playing'))
@@ -172,7 +232,7 @@ try {
     await run('offline', 424306)
   }
   assert.deepEqual(errors, [])
-  console.log('PASS deck simulator gates and share entry points', file ? 'with local model' : 'without model')
+  console.log('PASS opt-in, cached simulation, repair, shares, cancellation and offline replay')
 } finally {
   await browser.close()
   if (server.httpServer.listening) await server.close()

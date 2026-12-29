@@ -16,8 +16,7 @@ export function encode(obs, db) {
   if (!n || n > 1024 || ![0, 1].includes(pi) || them.hand != null) throw Error('unsupported observation')
   const card = (x) => {
     const v = id(x)
-    if (!Number.isInteger(v) || v < 0 || v >= 1600 || (v && !Object.hasOwn(db, v)))
-      throw Error('unknown card')
+    if (!Number.isInteger(v) || v < 0 || v >= db.length || (v && !db[v])) throw Error('unknown card')
     return v
   }
   const meta = (x) => db[card(x)] ?? {}
@@ -124,11 +123,14 @@ export function encode(obs, db) {
         ],
         o,
       )
-      for (const z of arr(u.energies))
-        if (Number.isInteger(z) && z >= 0 && z < 12) bf[o + 8 + z] += Math.fround(1 / 3)
+      for (const z of arr(u.energies)) {
+        const channel = meta(z).channel
+        if (!Number.isInteger(channel) || channel < 0 || channel >= 12) throw Error('Unknown energy channel')
+        bf[o + 8 + channel] += Math.fround(1 / 3)
+      }
       const cost = m.retreat ?? 0,
-        w = +(m.ptype > 0 && m.ptype === fm.weak),
-        res = +(m.ptype > 0 && m.ptype === fm.res)
+        w = +(!!m.ptype && m.ptype === fm.weak),
+        res = +(!!m.ptype && m.ptype === fm.res)
       const damage = (m.max_dmg ?? 0) * (1 + w) - 30 * res
       bf.set(
         [
@@ -144,7 +146,7 @@ export function encode(obs, db) {
           res,
           Math.min(Math.max(0, damage) / 300, 2),
           +(foe?.hp > 0 && damage >= foe.hp && e >= 1),
-          +(fm.ptype > 0 && fm.ptype === m.weak),
+          +(!!fm.ptype && fm.ptype === m.weak),
         ],
         o + 20,
       )
@@ -199,12 +201,7 @@ export function encode(obs, db) {
     }
     const m = meta(cid),
       atk = opt.attackId ?? 0
-    if (
-      !Number.isInteger(atk) ||
-      atk < 0 ||
-      atk >= 2000 ||
-      ((ot === 13 || atk !== 0) && !db[a?.id]?.attacks?.includes(atk))
-    )
+    if (!Number.isInteger(atk) || atk < 0 || ((ot === 13 || atk !== 0) && !db[a?.id]?.attacks?.includes(atk)))
       throw Error('unsupported attack')
     oids.set([cid, card(target), atk, card(target?.tools?.[0])].map(BigInt), 4 * i)
     of.set(

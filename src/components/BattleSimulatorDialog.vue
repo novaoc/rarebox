@@ -3,7 +3,7 @@
     <dialog ref="dialog" class="sim" aria-labelledby="sim-title" @cancel.prevent="close">
       <header>
         <div>
-          <small>POKÉMON · LOCAL BETA</small>
+          <small>POKÉMON · ON THIS DEVICE</small>
           <h2 id="sim-title">Simulate vs Meta</h2>
         </div>
         <button class="btn btn-secondary" aria-label="Close simulator" @click="close">×</button>
@@ -38,106 +38,165 @@
         </ul>
       </section>
       <section v-if="own.id && rival.id">
-        <h3>Local model</h3>
-        <p>
-          Choose an authorized, trusted .rbpolicy file. It stays in this tab until removed or reloaded. No
-          upload.
-        </p>
-        <div v-if="packages.length" class="row">
-          <select v-model="selected" class="input" aria-label="Local model" :disabled="busy">
-            <option v-for="p in packages" :key="p.modelSha256" :value="p.modelSha256">
-              {{ p.modelId }} · {{ p.modelSha256.slice(0, 12) }}
-            </option>
-          </select>
-          <button class="btn btn-ghost" :disabled="busy" @click="forget">Remove</button>
-        </div>
-        <input ref="fileInput" hidden type="file" accept=".rbpolicy" @change="load" />
-        <button
-          v-if="packages.length < 2"
-          class="btn btn-secondary"
-          :disabled="busy"
-          @click="fileInput.click()"
-        >
-          {{ packages.length ? 'Open another model' : 'Open local model' }}
-        </button>
-        <small v-else>Remove one model to open another.</small>
-        <p v-if="warning" role="alert">{{ warning }}</p>
-        <div class="row">
-          <label
-            >Games
-            <select v-model.number="games" class="input" aria-label="Games" :disabled="busy">
-              <option v-for="n in [4, 20, 100]" :key="n">{{ n }}</option>
-            </select>
-          </label>
-          <label
-            >Seed
-            <input
-              v-model.number="seed"
-              aria-label="Seed"
-              type="number"
-              min="1"
-              max="4294967270"
-              class="input"
-              :disabled="busy"
-            />
-          </label>
-        </div>
-        <small
-          >Both seats alternate who chooses the first player. Both decks use the same model. First run loads
-          about 11 MB of runtime files.</small
-        >
-        <button v-if="running" class="btn btn-danger" data-cancel @click="cancel">Cancel batch</button>
-        <button v-else class="btn btn-primary" data-run :disabled="!ready" @click="run">
-          Run {{ games }} games
-        </button>
-        <small v-if="model && (!Number.isInteger(seed) || seed < 1 || seed > 4294967270)" role="alert"
-          >Choose a whole seed from 1 to 4294967270.</small
-        >
-        <p aria-live="polite" data-status>{{ status }}</p>
-        <template v-if="report && (rows.length || !running)">
-          <div class="results">
-            <div v-for="(count, label) in totals" :key="label">
-              <strong>{{ count }}</strong
-              >{{ label }}
-            </div>
+        <p v-if="phase === 'checking'" role="status">Checking saved simulation files…</p>
+        <template v-else-if="phase === 'downloading'">
+          <h3 role="status">Downloading simulation model…</h3>
+          <progress aria-label="Simulation download" :max="total" :value="received"></progress>
+          <div class="transfer">
+            {{ received.toLocaleString() }} / {{ total.toLocaleString() }} bytes ·
+            {{ Math.floor((100 * received) / total) }}%
           </div>
-          <details v-if="rows.length">
-            <summary>Game log · your perspective</summary>
-            <p v-for="(g, i) in rows" :key="i">
-              {{ i + 1 }} · {{ outcome(g) }} · {{ g.reason.replaceAll('_', ' ') }}
-              <template v-if="g.decisions">
-                · {{ g.first === g.seat ? 'first' : 'second' }} · turn {{ g.turn }} ·
-                {{ g.decisions.length }} decisions</template
-              >
-            </p>
-          </details>
-          <button v-if="!running" class="btn btn-secondary" data-export @click="download">
-            Export replay JSON
+          <small>{{ received === total ? 'Verifying files…' : 'Keep this window open.' }}</small>
+          <button class="btn btn-secondary" data-stop-download @click="controller?.abort()">
+            Cancel download
           </button>
         </template>
+        <template v-else-if="phase !== 'ready'">
+          <h3>Download {{ pointer.modelId }} for offline play?</h3>
+          <p v-if="warning" role="alert">{{ warning }}</p>
+          <p v-if="plan?.changed">
+            The saved version has changed or some files are missing or damaged. Only the required files will
+            be downloaded.
+          </p>
+          <p>One-time download of {{ mb(total) }}. Your decks stay on this device.</p>
+          <small
+            >Model {{ mb(modelBytes) }} · Runtime {{ mb(total - modelBytes) }} ·
+            {{ total.toLocaleString() }} bytes</small
+          >
+          <small v-if="plan?.cache"
+            >Rarebox saves verified files in this browser. Updates or cleared storage may require another
+            download.</small
+          >
+          <small v-else
+            >Browser storage is unavailable. The download will last only while this window is open.</small
+          >
+          <button class="btn btn-primary" data-download @click="downloadAssets">
+            {{ phase === 'retry' ? 'Retry download' : 'Download &amp; continue' }}
+          </button>
+          <button class="btn btn-ghost" data-decline @click="close">Not now</button>
+        </template>
+        <template v-else>
+          <p data-ready role="status" class="ok">
+            Ready · {{ pointer.modelId }} · {{ persisted ? 'Available offline' : 'This session only' }}
+          </p>
+          <div class="row">
+            <label
+              >Games
+              <select v-model.number="games" class="input" aria-label="Games" :disabled="busy">
+                <option v-for="n in [4, 20, 100]" :key="n">{{ n }}</option>
+              </select>
+            </label>
+            <label
+              >Seed
+              <input
+                v-model.number="seed"
+                aria-label="Seed"
+                type="number"
+                min="1"
+                max="4294967270"
+                class="input"
+                :disabled="busy"
+              />
+            </label>
+          </div>
+          <small>Both decks use the same model and alternate who chooses the first player.</small>
+          <button v-if="running" class="btn btn-danger" data-cancel @click="cancel">Cancel batch</button>
+          <button v-else class="btn btn-primary" data-run :disabled="!ready" @click="run">
+            Run {{ games }} games
+          </button>
+          <small v-if="!Number.isInteger(seed) || seed < 1 || seed > 4294967270" role="alert"
+            >Choose a whole seed from 1 to 4294967270.</small
+          >
+          <p aria-live="polite" data-status>{{ status }}</p>
+          <template v-if="report && (rows.length || !running)">
+            <div class="results">
+              <div v-for="(count, label) in totals" :key="label">
+                <strong>{{ count }}</strong
+                >{{ label }}
+              </div>
+            </div>
+            <details v-if="rows.length">
+              <summary>Game log · your perspective</summary>
+              <p v-for="(g, i) in rows" :key="i">
+                {{ i + 1 }} · {{ outcome(g) }} · {{ g.reason.replaceAll('_', ' ') }}
+                <template v-if="g.decisions">
+                  · {{ g.first === g.seat ? 'first' : 'second' }} · turn {{ g.turn }} ·
+                  {{ g.decisions.length }} decisions</template
+                >
+              </p>
+            </details>
+            <button v-if="!running" class="btn btn-secondary" data-export @click="download">
+              Export replay JSON
+            </button>
+          </template>
+        </template>
       </section>
-      <p>Only exact registered decks can run. Results describe these games, not tournament odds.</p>
+      <small>Only exact registered decks can run. Results reflect these games only.</small>
     </dialog>
   </Teleport>
 </template>
 
-<script>
-// Retain only explicitly opened immutable files. Never persist them in the deck store.
-import { shallowRef } from 'vue'
-const packages = shallowRef([])
-</script>
-
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useDeckStore } from '../stores/decks.js'
 import { inspect, snapshot, score, outcome, opponents } from '../features/simulator/registry.js'
-import { parsePackage } from '../features/simulator/package.js'
+import { inspectInstallation, install } from '../features/simulator/installation.js'
+import pointer from '../features/simulator/default-policy.json'
+
+const assets = __SIMULATION_ASSETS__
+const phase = ref('checking'),
+  plan = shallowRef(),
+  persisted = ref(false)
+const received = ref(0),
+  warning = ref('')
+const mb = (n) => (!n ? '0 MB' : n < 100000 ? Math.ceil(n / 1000) + ' KB' : (n / 1e6).toFixed(2) + ' MB')
+const total = computed(() => plan.value?.missing.reduce((n, a) => n + a.bytes, 0) || 0)
+const modelBytes = computed(
+  () =>
+    plan.value?.missing
+      .filter((a) => a.key === 'model' || a.key === 'manifest')
+      .reduce((n, a) => n + a.bytes, 0) || 0,
+)
+let controller, files, workerUrl, manifest
+function enable(data, stored) {
+  files = data
+  persisted.value = stored
+  manifest = JSON.parse(new TextDecoder().decode(files.manifest))
+  workerUrl = URL.createObjectURL(new Blob([files.worker], { type: 'text/javascript' }))
+  phase.value = 'ready'
+}
+async function checkCache() {
+  const found = await inspectInstallation(assets)
+  if (disposed) return
+  plan.value = found
+  if (found.missing.length) phase.value = 'confirm'
+  else enable(found.files, true)
+}
+async function downloadAssets() {
+  if (!plan.value || !['confirm', 'retry'].includes(phase.value) || !own.value.id || !rival.value.id) return
+  phase.value = 'downloading'
+  received.value = 0
+  warning.value = ''
+  controller = new AbortController()
+  const signal = controller.signal
+  try {
+    const result = await install(assets, plan.value, signal, (n) => {
+      received.value += n
+    })
+    if (!disposed) enable(result.files, result.persisted)
+  } catch {
+    if (disposed) return
+    phase.value = 'retry'
+    warning.value = signal.aborted
+      ? 'Download cancelled.'
+      : 'Download or verification failed. Check your connection and retry.'
+  }
+}
 
 const props = defineProps({ deck: { type: Object, required: true }, shared: Boolean })
 const emit = defineEmits(['close'])
 const deckStore = useDeckStore()
-const dialog = ref(null),
-  fileInput = ref(null)
+const dialog = ref(null)
 const own = computed(() => inspect(props.deck))
 const opponent = ref(own.value.id === '30015' ? '30163' : '30015')
 const chosen = computed(() => opponents.find((o) => o.id === opponent.value))
@@ -150,24 +209,18 @@ function fillEmpty() {
   deckStore.updateDeck(props.deck.id, { cards })
   opponent.value = '30163'
 }
-const preferred = () => (packages.value.find((p) => p.modelId === 'v12') || packages.value[0])?.modelSha256
-const selected = ref(preferred()),
-  model = computed(() => packages.value.find((p) => p.modelSha256 === selected.value))
 const games = ref(4),
   seed = ref((crypto.getRandomValues(new Uint32Array(1))[0] % 4294967270) + 1)
-const loading = ref(false),
-  running = ref(false),
-  busy = computed(() => running.value || loading.value)
-const warning = ref(''),
-  status = ref(''),
+const running = ref(false)
+const busy = computed(() => running.value || phase.value === 'downloading')
+const status = ref(''),
   report = shallowRef(null),
   rows = shallowRef([])
 const totals = computed(() => score(rows.value))
 const ready = computed(
   () =>
     !busy.value &&
-    !warning.value &&
-    model.value &&
+    phase.value === 'ready' &&
     own.value.id &&
     rival.value.id &&
     Number.isInteger(seed.value) &&
@@ -183,7 +236,7 @@ function clear() {
   report.value = null
   status.value = ''
 }
-watch([selected, opponent, seed, games], clear)
+watch([opponent, seed, games], clear)
 watch(
   () => JSON.stringify(snapshot(props.deck)),
   () => {
@@ -191,38 +244,13 @@ watch(
     clear()
   },
 )
-watch(selected, () => {
-  warning.value = ''
-})
-function forget() {
-  packages.value = packages.value.filter((p) => p !== model.value)
-  selected.value = preferred()
-  warning.value = ''
-  clear()
-}
-async function load(event) {
-  const file = event.target.files[0]
-  event.target.value = ''
-  if (!file || busy.value || packages.value.length >= 2) return
-  clear()
-  warning.value = ''
-  loading.value = true
-  try {
-    const { manifest } = await parsePackage(file)
-    if (disposed) return
-    packages.value = [
-      ...packages.value.filter((p) => p.modelSha256 !== manifest.modelSha256),
-      { ...manifest, file },
-    ]
-    selected.value = manifest.modelSha256
-  } catch (e) {
-    warning.value = /^(Incompatible |Invalid |Choose a valid |Model checksum)/.test(e.message)
-      ? e.message
-      : 'Unable to read this package. Open a trusted local file.'
-  } finally {
-    loading.value = false
-  }
-}
+watch(
+  () => !!(own.value.id && rival.value.id),
+  (eligible) => {
+    if (eligible && !plan.value) checkCache()
+  },
+  { immediate: true },
+)
 function stop() {
   clearTimeout(timer)
   worker?.terminate()
@@ -254,7 +282,6 @@ function run() {
   if (!ready.value) return
   clear()
   const pair = [own.value.id, rival.value.id]
-  const { file, ...manifest } = model.value
   report.value = {
     version: 1,
     pair,
@@ -271,7 +298,7 @@ function run() {
     timer = setTimeout(() => fail('Worker timed out.'), 90000)
   }
   try {
-    const current = new Worker(new URL('../features/simulator/simulation.worker.js', import.meta.url), {
+    const current = new Worker(workerUrl, {
       type: 'module',
     })
     worker = current
@@ -283,7 +310,8 @@ function run() {
       timeout()
       if (data.type === 'error') return fail(data.message)
       if (data.type === 'ready') {
-        if (data.manifest.modelSha256 !== manifest.modelSha256) return fail('Reopen the model file.')
+        if (data.manifest.modelSha256 !== manifest.modelSha256)
+          return fail('Policy version mismatch. Reload Rarebox.')
         Object.assign(report.value, {
           loadMs: data.loadMs,
           initMs: data.initMs,
@@ -296,7 +324,13 @@ function run() {
       status.value = 'Playing · ' + rows.value.length + '/' + games.value
     }
     timeout()
-    current.postMessage({ file, pair, games: games.value, initial: seed.value })
+    const { model, manifest: header, rules, runtime } = files
+    current.postMessage({
+      assets: { model, manifest: header, rules, runtime },
+      pair,
+      games: games.value,
+      initial: seed.value,
+    })
   } catch {
     fail('Unable to start simulator.')
   }
@@ -311,6 +345,7 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }
 function close() {
+  controller?.abort()
   stop()
   dialog.value?.close()
   emit('close')
@@ -318,12 +353,27 @@ function close() {
 onMounted(() => dialog.value.showModal())
 onBeforeUnmount(() => {
   disposed = true
+  controller?.abort()
+  if (workerUrl) URL.revokeObjectURL(workerUrl)
   stop()
   dialog.value?.close()
 })
 </script>
 
 <style scoped>
+progress {
+  width: 100%;
+  height: 14px;
+  accent-color: var(--ink);
+}
+.transfer {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ok {
+  font-weight: 700;
+}
+
 .sim {
   margin: auto;
   color: var(--text-primary);

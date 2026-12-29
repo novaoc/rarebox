@@ -17,3 +17,6 @@ public/ocr/
 *.safetensors
 *.pt
 *.pth
+
+# Only the reviewed, compact inference graph is distributable.
+!public/simulation/policy-v12-338ed752705af559168af591eac68fb68d907ec91e0604a436cc62c0da97ecce.onnx

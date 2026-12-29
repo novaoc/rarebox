@@ -12,7 +12,15 @@ import {
   score,
 } from '../../src/features/simulator/registry.js'
 import { kernel, digest } from '../../src/features/simulator/engine.js'
-import { parsePackage, contract, checkGraph } from '../../src/features/simulator/package.js'
+import pointer from '../../src/features/simulator/default-policy.json' with { type: 'json' }
+import { vocabulary } from '../../src/features/simulator/vocabulary.js'
+import {
+  loadPolicy,
+  contract,
+  checkGraph,
+  assetPath,
+  validateManifest,
+} from '../../src/features/simulator/package.js'
 import { Guard, greedy } from '../../src/features/simulator/policy.js'
 
 test('pinned lists and both exact edits are complete and unique', async () => {
@@ -126,22 +134,34 @@ test('guard retries preserve original option indices and propagate errors', asyn
   assert.throws(() => greedy(obs.select, [0, NaN, 2]))
   assert.throws(() => greedy({ ...obs.select, maxCount: 2 }, [2, 1, 1]))
 })
-test('model package rejects stale contracts, malformed files and changed vocabulary', async () => {
-  await assert.rejects(parsePackage(new Blob(['model'])))
-  await assert.rejects(parsePackage({ size: 1e9 }))
-  assert.throws(() => checkGraph({ inputMetadata: [], outputMetadata: [] }))
-  const header = { ...contract, modelId: 'test', modelSha256: '0'.repeat(64), modelBytes: 1, profile: {} }
-  function file(row) {
-    const data = new TextEncoder().encode(JSON.stringify(row))
-    const prefix = new DataView(new ArrayBuffer(8))
-    prefix.setUint32(0, 0x31504252, true)
-    prefix.setUint32(4, data.length, true)
-    return new Blob([prefix, data, new Uint8Array(1)])
+test('the pinned inference graph and ordered embedding vocabulary match', async () => {
+  const get = (path) => readFile(new URL('../../public' + path, import.meta.url))
+  const { manifest, weights } = await loadPolicy(pointer, vocabulary, get)
+  assert.equal(manifest.modelId, pointer.modelId)
+  assert.equal(weights.byteLength, manifest.modelBytes)
+  assert.equal(vocabulary.db.length, 30)
+  assert.deepEqual(
+    vocabulary.db.flatMap((p) => p?.attacks ?? []),
+    Array.from({ length: 18 }, (_, i) => i + 1),
+  )
+  const renamed = { ...manifest, modelId: 'next' }
+  assert.equal(validateManifest(renamed, 'next'), assetPath('next', manifest.modelSha256, 'onnx'))
+  for (const key of Object.keys(contract)) {
+    assert.throws(() => validateManifest({ ...manifest, [key]: 'wrong' }, pointer.modelId), new RegExp(key))
   }
-  for (const k of Object.keys(contract))
-    await assert.rejects(parsePackage(file({ ...header, [k]: 'wrong' })), new RegExp(k))
-  await assert.rejects(parsePackage(file(header)), /vocabulary/)
-  await assert.rejects(parsePackage(file({ ...header, modelId: '../other' })), /model ID/)
+  assert.throws(() => validateManifest({ ...manifest, modelId: '../other' }, '../other'), /Invalid policy/)
+  assert.throws(() => checkGraph({ inputMetadata: [], outputMetadata: [] }))
+  await assert.rejects(loadPolicy(pointer, {}, get), /vocabulary/)
+  for (const suffix of ['.json', '.onnx']) {
+    await assert.rejects(
+      loadPolicy(pointer, vocabulary, async (path) => {
+        const bytes = await get(path)
+        if (path.endsWith(suffix)) bytes[0] ^= 1
+        return bytes
+      }),
+      /checksum mismatch/,
+    )
+  }
 })
 test('caps and errors never inflate true draws', () => {
   assert.deepEqual(

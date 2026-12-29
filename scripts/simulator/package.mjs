@@ -1,14 +1,24 @@
-// Local packaging only. Never place the input or output inside the app.
-import { readFile, writeFile, realpath } from 'node:fs/promises'
-import { resolve, dirname, basename, sep } from 'node:path'
-import { pack } from '../../src/features/simulator/package.js'
-const [id, vocab, graph, out] = process.argv.slice(2)
-if (!out?.endsWith('.rbpolicy'))
-  throw Error('Usage: node scripts/simulator/package.mjs ID PROFILE.json MODEL.onnx OUTPUT.rbpolicy')
+// Stage an independently audited deployment export outside the repository.
+// This tool does not convert checkpoints, import card databases or publish files.
+import { readFile, writeFile, realpath, mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { assetPath, contract, validateManifest } from '../../src/features/simulator/package.js'
+import { digest } from '../../src/features/simulator/engine.js'
+
+const [modelId, graph, output] = process.argv.slice(2)
+if (!output) throw Error('Usage: node scripts/simulator/package.mjs ID DEPLOYMENT.onnx NEW_DIRECTORY')
 const root = await realpath(resolve(import.meta.dirname, '../..'))
-const path = resolve(await realpath(dirname(out)), basename(out))
-for (const p of [await realpath(vocab), await realpath(graph), path]) {
-  if (p.startsWith(root + sep)) throw Error('Keep package files outside the app.')
-}
-const file = await pack(id, JSON.parse(await readFile(vocab, 'utf8')), await readFile(graph))
-await writeFile(path, new Uint8Array(await file.arrayBuffer()), { flag: 'wx', mode: 0o600 })
+const dest = resolve(output)
+if (dest.startsWith(root) || (await realpath(graph)).startsWith(root)) throw Error('Stage outside the app.')
+const bytes = await readFile(graph)
+const manifest = { ...contract, modelId, modelBytes: bytes.byteLength, modelSha256: await digest(bytes) }
+const graphPath = validateManifest(manifest, modelId)
+const header = JSON.stringify(manifest, null, 2) + '\n'
+const manifestSha256 = await digest(new TextEncoder().encode(header))
+await mkdir(dest)
+await mkdir(dest + '/simulation')
+await writeFile(dest + graphPath, bytes, { flag: 'wx' })
+await writeFile(dest + assetPath(modelId, manifestSha256, 'json'), header, { flag: 'wx' })
+await writeFile(dest + '/default-policy.json', JSON.stringify({ modelId, manifestSha256 }, null, 2) + '\n', {
+  flag: 'wx',
+})
