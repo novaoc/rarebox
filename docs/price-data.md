@@ -6,6 +6,8 @@
 | [Rarebox Data](https://github.com/novaoc/rarebox-data) | A downstream publication of some of the app's assets, plus independently sourced catalog data and prices. For English One Piece and Yu-Gi-Oh!, the `tcgplayer.json` mirror is distinct from the `latest.json` files sourced from OPTCGAPI and YGOPRODeck. | The mirror's fetch time is not the source observation time. An old retained mirror file does not make the file served by Rarebox old. |
 | [Rarebox Price History](https://github.com/novaoc/rarebox-price-history) | Separately ingests dated TCGCSV archives and publishes per-card, per-printing and per-finish observed points. The app's charts read those files, not the current price payload or downstream mirror. | A set file's update date is not a specific card's last observation. Quiet periods, heartbeats and missing data are not new prices. A chart observation is a historical market estimate, not a confirmed sale. |
 
+The optional [UK prices](harness/specs/uk-prices-whattrack.md) are separate from all of these: the browser asks WhatTrack with the collector's own key, shows the answer in pounds, and never writes it into a quote, a shelf value or the history.
+
 A current-price release is a generated commit on `main`, followed by a normal deploy. A green app build or a successful run of the data generators does not establish publication. Verify the served file's own source timestamp, schema, and exact key. During a concurrent push the refresh starts again from the latest commit on `main`, rather than rebasing or forcing stale generated JSON into production. A scheduled rerun can recover if all bounded attempts see contention.
 
 ## Direction

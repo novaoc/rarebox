@@ -132,6 +132,7 @@
               <strong>${{ (v.market ?? v.mid).toFixed(2) }}</strong>
             </div>
           </div>
+          <UkPrices v-if="detailKind === 'card'" :cardRef="selectedHistoryRef" :name="selectedCard.name" />
           <div class="panel-actions">
             <template v-if="role === 'vendor'">
               <select v-if="booths.length > 1" v-model="boothId" class="select" aria-label="Booth">
@@ -210,6 +211,7 @@ import { catalogSlab, isPokemonEditionVariant, parseSlabSearchQuery, pokemonSlab
 import { unifiedSearchEnabled } from '../services/searchRollout/rank.js'
 import { reviewedJpPromoAt } from '../services/tcg/jpReviewedPromos.js'
 import PriceChart from '../components/PriceChart.vue'
+import UkPrices from '../components/UkPrices.vue'
 import AddItemModal from '../components/AddItemModal.vue'
 
 const query = ref('')

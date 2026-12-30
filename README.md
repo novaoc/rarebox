@@ -181,6 +181,7 @@ Pick Binder or Booth on first launch. Switch whenever you like without copying o
 - YGOPRODeck API (Yu-Gi-Oh! sets/cards/prices)
 - riftcodex.com API (Riftbound sets/cards/images)
 - PriceCharting JSON API (sealed + graded prices for all TCGs; Riftbound singles fallback)
+- WhatTrack API (optional UK prices in pounds for raw Pokémon cards; off until you add your own free key in Settings)
 - tcgcsv.com TCGplayer dumps (English/Japanese Pokémon and Riftbound guides, via daily CI — see below)
 - Pokellector CDN (Japanese set logos)
 - Vercel hosts the app and serves social previews, including deck-specific HTML and `/api/og` images.

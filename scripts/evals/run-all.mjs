@@ -63,6 +63,7 @@ const evals = [
   'scripts/evals/en-extras.mjs',
   'scripts/evals/dataset-fallback.mjs',
   'scripts/evals/recorded-price-chart.mjs',
+  'scripts/evals/uk-prices.mjs',
   'scripts/evals/printing-routing.mjs',
   'scripts/evals/printing-search.mjs',
   'scripts/evals/english-pokemon-catalog.mjs',

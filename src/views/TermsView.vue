@@ -112,6 +112,8 @@
             from Riot Games' content CDN</li>
           <li><strong>PriceCharting</strong> — graded and sealed pricing; Riftbound
             fallback prices</li>
+          <li><strong>WhatTrack</strong> — optional UK prices in pounds, only if you
+            save your own API key in Settings</li>
           <li><strong>TCGplayer data via tcgcsv.com</strong> — daily market prices for
             Riftbound and Japanese Pokémon cards, fetched by Rarebox's automated build
             system (never by your browser) and shipped as static files</li>
@@ -300,6 +302,8 @@
           <li><strong>pokemontcg.io, tcgdex.net, Scryfall, YGOPRODeck, Lorcast,
             optcgapi.com, riftcodex.com (Riot CDN), PriceCharting, jsDelivr,
             Pokellector</strong> — card data, images, and pricing APIs/CDNs</li>
+          <li><strong>WhatTrack</strong> — only if you save your own API key in
+            Settings: the set, number, name and language of a Pokémon card you open</li>
           <li><strong>jsonbin.io</strong> — only if you configure sync</li>
           <li><strong>GitHub</strong> — source code hosting</li>
         </ul>

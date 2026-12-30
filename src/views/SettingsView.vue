@@ -91,7 +91,7 @@
     <!-- Price Data Sources -->
     <div class="settings-section card mb-4">
       <h3 class="settings-section-title">Price Data Sources</h3>
-      <p class="settings-desc">All price data is fetched directly in your browser — from each game's public API, or from price files Rarebox pre-builds daily and ships as static assets. No API keys or accounts required.</p>
+      <p class="settings-desc">All price data is fetched directly in your browser — from each game's public API, or from price files Rarebox pre-builds daily and ships as static assets. No API keys or accounts required; only the optional UK prices need a key.</p>
 
       <div class="settings-item">
         <div>
@@ -121,6 +121,27 @@
         </div>
         <span class="badge badge-success">Active</span>
       </div>
+      <form id="uk-prices" class="settings-item settings-item-col" @submit.prevent="saveUkKey">
+        <div class="settings-item-header">
+          <div>
+            <label for="uk-key" class="settings-item-label">UK Prices (optional)</label>
+            <div class="settings-item-sub">
+              Shows what raw Pokémon cards sell for in the UK, in pounds, when you open a card. Needs your own free
+              <a :href="UK_KEY_HELP_URL" target="_blank" rel="noopener noreferrer">WhatTrack API key</a>.
+              Opening a card then sends its set, number, name and language to WhatTrack, and nothing else from your
+              collection. Shelf values stay in dollars. The key stays in this browser and is not part of backups.
+            </div>
+          </div>
+          <span class="badge" :class="{ 'badge-success': ukKeySaved }">{{ ukKeySaved ? 'Active' : 'Off' }}</span>
+        </div>
+        <div class="uk-key-row">
+          <input id="uk-key" v-model="ukKey" type="password" class="input" autocomplete="off" spellcheck="false"
+            :placeholder="ukKeySaved ? 'A key is saved' : 'API key'" aria-describedby="uk-key-status" />
+          <button type="submit" class="btn btn-secondary" :disabled="ukBusy || !ukKey.trim()">{{ ukBusy ? 'Checking…' : 'Check & save' }}</button>
+          <button v-if="ukKeySaved" type="button" class="btn btn-ghost" :disabled="ukBusy" @click="removeUkKey">Remove key</button>
+        </div>
+        <div id="uk-key-status" role="status" class="settings-item-sub" :style="{ color: ukError ? 'var(--danger)' : undefined }">{{ ukStatus }}</div>
+      </form>
     </div>
 
     <!-- Export -->
@@ -353,6 +374,7 @@ import { useTradeStore } from '../stores/trade'
 import { getThemePref, setThemePref } from '../utils/theme'
 import { saveTradeState } from '../db'
 import { refreshAll } from '../services/tcg/cardPreloader'
+import { getUkPriceKey, removeUkPriceKey, saveUkPriceKey, UK_KEY_HELP_URL } from '../services/ukPrices.js'
 const store = usePortfolioStore()
 
 const confirmReset = ref(false)
@@ -410,6 +432,42 @@ function saveUiPrefs() {
   try { localStorage.setItem('hide_load_indicator', hideLoader.value.toString()) } catch { return }
   // Dispatch storage event manually for the current tab
   window.dispatchEvent(new Event('storage'))
+}
+
+// Optional UK prices: the collector's own WhatTrack key
+const UK_KEY_ERRORS = {
+  invalid_key: 'WhatTrack does not accept this key. Nothing was saved.',
+  limit_reached: 'WhatTrack’s request limit is reached. Try again later.',
+  unavailable: 'WhatTrack could not be reached. Nothing was saved.',
+}
+const ukKey = ref('')
+const ukKeySaved = ref(!!getUkPriceKey())
+const ukBusy = ref(false)
+const ukStatus = ref('')
+const ukError = ref(false)
+
+async function saveUkKey() {
+  ukBusy.value = true
+  ukStatus.value = ''
+  ukError.value = false
+  try {
+    await saveUkPriceKey(ukKey.value)
+    ukKey.value = ''
+    ukKeySaved.value = true
+    ukStatus.value = 'Saved. Open a Pokémon card to see its UK prices.'
+  } catch (e) {
+    ukError.value = true
+    ukStatus.value = UK_KEY_ERRORS[e.reason] || 'The key could not be saved. Check device storage and try again.'
+  } finally {
+    ukBusy.value = false
+  }
+}
+
+async function removeUkKey() {
+  await removeUkPriceKey()
+  ukKeySaved.value = false
+  ukError.value = false
+  ukStatus.value = 'Key removed. UK prices are off.'
 }
 
 // Card database state
@@ -685,6 +743,9 @@ async function getSpreadsheetTemplate() {
   align-items: stretch;
   gap: 10px;
 }
+.uk-key-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.uk-key-row .input { flex: 1 1 200px; min-width: 0; min-height: 44px; }
+.uk-key-row .btn { min-height: 44px; }
 .settings-item-header {
   display: flex;
   align-items: flex-start;
