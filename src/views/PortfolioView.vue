@@ -452,6 +452,7 @@
         <div v-if="selectedItem.type === 'card' && selectedItem.cardId" class="panel-chart-section">
           <div class="section-title mb-3 px-mobile">Price History</div>
           <PriceChart :cardId="selectedItem.cardId || ''" :cardRef="itemHistoryRef(selectedItem)" :priceVariant="selectedItem.priceVariant || null" :currentPrice="selectedItem.currentMarketPrice" :height="220" />
+          <UkPrices :cardRef="itemHistoryRef(selectedItem)" :name="selectedItem.cardData?.name || ''" :priceVariant="selectedItem.priceVariant || null" />
         </div>
         <div v-else-if="selectedSealedHistoryItem" class="panel-chart-section">
           <div class="section-title mb-3 px-mobile">Price History</div>
@@ -623,6 +624,7 @@ import SlabGuidePicker from '../components/SlabGuidePicker.vue'
 import { checkAlerts, notifyTriggered } from '../utils/alerts'
 import { refreshUpdates } from '../utils/refreshHeal'
 import PriceChart from '../components/PriceChart.vue'
+import UkPrices from '../components/UkPrices.vue'
 import PortfolioChart from '../components/PortfolioChart.vue'
 import ShelfValueSummary from '../components/ShelfValueSummary.vue'
 import { estimatedTotal, estimatedUnit, exactCurrentObservation, lotGain as getGain, lotGainPct as getGainPct, lotQuantity, money,
