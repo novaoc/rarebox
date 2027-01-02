@@ -1,3 +1,4 @@
+import { simulationAssets } from './scripts/simulator/assets.mjs'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import deckShare from './api/deck-share.js'
@@ -18,7 +19,9 @@ function rareboxServiceWorker() {
     writeBundle(options, bundle) {
       const precache = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest', '/icons.svg']
       for (const file of Object.keys(bundle)) {
-        if (file === 'index.html' || file.endsWith('.map')) continue
+        if (file.startsWith('simulation/') || file === 'index.html' || file.endsWith('.map')) continue
+        // Optional simulator assets use the existing cache-first path on first use.
+        if (/^assets\/(BattleSimulatorDialog|simulation\.worker)-/.test(file)) continue
         if (/\.(js|css|svg|woff2?)$/.test(file)) precache.push('/' + file)
       }
       const template = readFileSync(resolve(import.meta.dirname, 'scripts/sw-template.js'), 'utf8')
@@ -43,7 +46,7 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue(), rareboxServiceWorker(), {
+  plugins: [vue(), simulationAssets(), rareboxServiceWorker(), {
     name: 'rarebox-deck-preview',
     configurePreviewServer(server) {
       server.middlewares.use((req, res, next) => {

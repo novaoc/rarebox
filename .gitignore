@@ -9,3 +9,14 @@ jpn.traineddata
 
 # synced from node_modules by scripts/sync-ocr-assets.mjs (pre-dev/pre-build)
 public/ocr/
+
+# Local simulator inputs never belong in source control
+*.rbpolicy
+*.onnx
+*.ckpt
+*.safetensors
+*.pt
+*.pth
+
+# Only the reviewed, compact inference graph is distributable.
+!public/simulation/policy-v12-338ed752705af559168af591eac68fb68d907ec91e0604a436cc62c0da97ecce.onnx

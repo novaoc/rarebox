@@ -65,6 +65,7 @@ Pick Binder or Booth on first launch. Switch whenever you like without copying o
 - Compare deck cards against your collection — shows which cards you already own
 - Import published lists where available. Decks can show a priced subtotal and the number of unpriced cards.
 - Refresh prices on any deck with one tap
+- [Simulate vs Meta](docs/local-deck-simulator.md) plays supported Pokémon lists on your device after an optional one-time download.
 
 ### Meta Decks
 - Lists show their source when available and distinguish played decklists from core lists and samples.

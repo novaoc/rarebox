@@ -1,0 +1,826 @@
+namespace kernel
+
+@overflow(wrap)
+priv fn mix(x: u32) -> u32 {
+    let t = (x ^ (x >> 15)) * (x | 1)
+    t = t ^ (t + (t ^ (t >> 7)) * (t | 61))
+    t ^ (t >> 14)
+}
+
+@overflow(wrap)
+priv fn sample(mut s: [u32], n: u32) -> u32 {
+    let threshold = (0 - n) % n
+    loop {
+        s[0] += 0x6D2B79F5
+        let x = mix(s[0])
+        if x >= threshold { return x % n }
+    }
+}
+
+pub fn root() {}
+priv fn low(x:u32,y:u32) -> u32 { if x < y { x } else { y } }
+priv fn append(mut s:[u32],z:u64,c:u32) {
+    s[z] += 1
+    let j = z+s[z].to_u64()
+    s[j] = c
+}
+priv fn take(mut s:[u32],z:u64,j:u32) -> u32 {
+    let x = z+1+j.to_u64()
+    let c = s[x]
+    let end = z+s[z].to_u64()
+    for k in x..end { s[k] = s[k+1] }
+    s[end] = 0
+    s[z] -= 1
+    c
+}
+priv fn move_card(mut s:[u32],z:u64,j:u32,d:u64) {
+    let c = take(mut s,z,j)
+    append(mut s,d,c)
+}
+priv fn shuffle(mut s:[u32],p:u64) {
+    let n = s[p]
+    while n > 1 {
+        let j = sample(mut s,n)
+        let x = p+n.to_u64()
+        let y = p+1+j.to_u64()
+        let c = s[x]
+        s[x] = s[y]
+        s[y] = c
+        n -= 1
+    }
+}
+priv fn recycle(mut s:[u32],p:u64) {
+    if s[p+61] > 0 {
+        while s[p+61] > 0 { move_card(mut s,p+61,0,p) }
+        shuffle(mut s,p)
+    }
+}
+priv fn draw(mut s:[u32],p:u64,n:u32) {
+    let cnt = low(n,s[p])
+    for _ in 0..cnt { move_card(mut s,p,0,p+61) }
+}
+priv fn prizes(s:[u32],p:u64) -> u32 {
+    let n:u32 = 0
+    for i in p+183..p+189 { if s[i] != 0 { n += 1 } }
+    n
+}
+priv fn finish(mut s:[u32],who:u32,why:u32) {
+    s[4] = 15
+    s[8] = who+1
+    s[9] = why
+}
+priv fn ready(s:[u32],p:u64) -> bool {
+    for i in 0..s[p+61] {
+        if basic(s[p+62+i.to_u64()]) { return true }
+    }
+    false
+}
+priv fn setup(mut s:[u32]) {
+    let f = s[2]
+    for _ in 0..1024 {
+        let a = seat(f)
+        let b = seat(1-f)
+        if s[a+196] == 1 && s[b+196] == 1 {
+            for i in 0..2 {
+                let y = if i == 0 { f } else { 1-f }
+                let p = seat(y)
+                let q = seat(1-y)
+                if s[p+197] == 0 && s[q+195] > s[p+195] {
+                    s[1] = y
+                    s[4] = 3
+                    return
+                }
+                s[p+197] = 1
+            }
+            begin_turn(mut s,f)
+            return
+        }
+        if s[a+196] == 0 && ready(s,a) { s[1] = f
+            s[4] = 1
+            return }
+        if s[b+196] == 0 && ready(s,b) { s[1] = 1-f
+            s[4] = 1
+            return }
+        for i in 0..2 {
+            let p = seat(i.to_u32())
+            if s[p+196] == 0 {
+                recycle(mut s,p)
+                draw(mut s,p,7)
+                s[p+195] += 1
+            }
+        }
+    }
+    s[4] = 16
+}
+
+// Event expansion of reduced-grass-core. Keep deal, setup, RNG, zones, prize count,
+// draw and terminal format. Unit records now include typed attachments in play order.
+// Global flags 0..31, players 32..991, legal menu 1000..1499, input indices 1500..1515.
+priv fn seat(y:u32) -> u64 { 32+y.to_u64()*480 }
+priv fn unit(p:u64,j:u32) -> u64 { p+210+j.to_u64()*40 }
+priv fn basic(c:u32) -> bool { c==1 || c==4 || c==5 || c==6 || c==9 || c==10 || (c>=26 && c<=28) }
+priv fn poke(c:u32) -> bool { (c>=1 && c<=10) || (c>=26 && c<=28) }
+priv fn rulebox(c:u32) -> bool { c==3 || c==8 || c==9 || c==10 }
+priv fn energy(c:u32) -> bool { c>=23 && c<=25 }
+priv fn hp(c:u32) -> u32 {
+    if c==1 {70} else if c==2 {90} else if c==3 {320} else if c==4 {30}
+    else if c==5 || c==26 {110} else if c==6 {60} else if c==7 {140}
+    else if c==8 {270} else if c==9 {170} else if c==10 {210}
+    else if c==27 {120} else if c==28 {80} else {0}
+}
+priv fn retreat(c:u32) -> u32 {
+    if c==6 || c==4 {0} else if c==7 || c==8 {3} else {1}
+}
+priv fn has(s:[u32],z:u64,c:u32) -> bool {
+    for i in 0..s[z] { if (s[z+1+i.to_u64()] & 255)==c {return true} }
+    false
+}
+priv fn any_energy(s:[u32],z:u64) -> bool { has(s,z,23) || has(s,z,24) || has(s,z,25) }
+priv fn has_unit(s:[u32],p:u64,c:u32) -> bool {
+    for j in 0..=s[p+189] { if s[unit(p,j)]==c {return true} }
+    false
+}
+priv fn attach(mut s:[u32],u:u64,c:u32) {
+    s[30]+=1
+    s[u+11+s[u+2].to_u64()]=c+256*s[30]
+    s[u+2]+=1
+}
+priv fn detach(mut s:[u32],u:u64,i:u32,p:u64) {
+    let e=take(mut s,u+10,i)
+    append(mut s,p+122,e & 255)
+}
+// Slot 10 is a tool, so attachment removal must use the separate count field.
+priv fn spend(mut s:[u32],u:u64,i:u32,p:u64) {
+    let tool=s[u+10]
+    s[u+10]=s[u+2]
+    detach(mut s,u,i,p)
+    s[u+2]=s[u+10]
+    s[u+10]=tool
+}
+priv fn powered(s:[u32],u:u64,c:u32) -> bool {
+    for i in 0..s[u+2] { if (s[u+11+i.to_u64()] & 255)==c {return true} }
+    false
+}
+priv fn pay_attack(s:[u32],u:u64,i:u32) -> bool {
+    let c=s[u]
+    let n=s[u+2]
+    if i==1 && c!=1 && c!=3 && c!=6 && c!=8 && c!=26 {return false}
+    if c==1 || c==2 || (c==3 && i==1) {
+        return powered(s,u,23) && ((c==1 && i==0) || powered(s,u,24))
+    }
+    if c==5 {return powered(s,u,23) && n>=2}
+    if c==27 {return powered(s,u,24)}
+    if c==26 && i==1 {return powered(s,u,24) && n>=2}
+    if c==4 {return true}
+    if c==28 || (c==6 && i==1) {return n>=2}
+    if c==7 || (c==8 && i==1) || c==9 || c==10 {return n>=3}
+    n>=1
+}
+priv fn clear_unit(mut s:[u32],u:u64) { for k in u..u+40 {s[k]=0} }
+priv fn place(mut s:[u32],p:u64,c:u32,active:bool) {
+    if !active {s[p+189]+=1}
+    let u=unit(p,s[p+189])
+    clear_unit(mut s,u)
+    s[u]=c
+    s[u+1]=s[7]
+    s[7]+=1
+    s[u+4]=s[3]
+    s[u+8]=c
+}
+priv fn swap_in(mut s:[u32],p:u64,j:u32) {
+    let u=unit(p,j)
+    let a=unit(p,0)
+    s[a+7]=0
+    s[p+198]=0
+    for k in 0..40 {
+        let x=s[a+k]
+        s[a+k]=s[u+k]
+        s[u+k]=x
+    }
+}
+priv fn remove_unit(mut s:[u32],p:u64,j:u32,z:u64) {
+    let u=unit(p,j)
+    append(mut s,z,s[u+8])
+    if s[u+9]>0 {append(mut s,z,s[u+9])}
+    if s[u]!=s[u+8] {append(mut s,z,s[u])}
+    if s[u+10]>0 {append(mut s,z,s[u+10])}
+    for k in 0..s[u+2] {append(mut s,z,s[u+11+k.to_u64()] & 255)}
+    clear_unit(mut s,u)
+    if j==0 {s[p+198]=0}
+    else {
+        for k in j..s[p+189] {
+            let b=unit(p,k)
+            for t in 0..40 {s[b+t]=s[b+t+40]}
+        }
+        clear_unit(mut s,unit(p,s[p+189]))
+        s[p+189]-=1
+    }
+}
+priv fn begin_turn(mut s:[u32],who:u32) {
+    s[1]=who
+    s[3]+=1
+    s[4]=5
+    s[18]=0
+    let p=seat(who)
+    s[p+190]+=1
+    for k in p+191..p+195 {s[k]=0}
+    s[p+201]=0
+    s[p+202]=0
+    if s[p]==0 {finish(mut s,1-who,1)} else {draw(mut s,p,1)}
+}
+priv fn resume(mut s:[u32]) {
+    if s[12]==1 {begin_turn(mut s,1-s[13])}
+    else {s[1]=s[13]
+        s[4]=5}
+}
+priv fn check_win(mut s:[u32],y:u32) {
+    let p=seat(y)
+    let q=seat(1-y)
+    let empty=s[q+189]==0 && s[unit(q,0)]==0
+    let own=s[p+189]==0 && s[unit(p,0)]==0
+    if prizes(s,p)==0 || empty {
+        if own && !empty {finish(mut s,y,5)
+            s[8]=0}
+        else if prizes(s,p)==0 {finish(mut s,y,if empty {4} else {2})}
+        else {finish(mut s,y,3)}
+    } else if own {finish(mut s,1-y,3)}
+    else if s[unit(q,0)]==0 {s[1]=1-y
+        s[4]=7}
+    else if s[unit(p,0)]==0 {s[1]=y
+        s[4]=7}
+    else {resume(mut s)}
+}
+priv fn knockout(mut s:[u32],y:u32) {
+    let p=seat(y)
+    let q=seat(1-y)
+    let n:u32=0
+    let j:u32=0
+    while j<=s[q+189] {
+        let u=unit(q,j)
+        if s[u]>0 && s[u+3]>=hp(s[u]) {
+            n+=if rulebox(s[u]) {2} else {1}
+            remove_unit(mut s,q,j,q+122)
+            if j==0 {j+=1}
+        } else {j+=1}
+    }
+    if n>0 {
+        s[q+199]=s[3]
+        s[14]=low(n,prizes(s,p))
+        s[4]=6
+        s[1]=y
+    } else {check_win(mut s,y)}
+}
+priv fn provide(mut s:[u32],k:u32,x:u32,y:u32,z:u32) {
+    append(mut s,1000,k | (x<<8) | (y<<16) | (z<<24))
+}
+priv fn choose_unit(mut s:[u32],j:u32,who:u32) {
+    if j==0 {provide(mut s,3,4,0,who)} else {provide(mut s,3,5,j-1,who)}
+}
+priv fn support(c:u32) -> bool { c>=11 && c<=15 }
+priv fn trainer(s:[u32],p:u64,q:u64,c:u32) -> bool {
+    if support(c) && (s[p+194]>0 || s[3]==1) {return false}
+    if c>=16 && c<=21 && s[p+200]==s[3] {return false}
+    if c==11 {return s[p]>0 || s[p+61]>1}
+    if c==12 {return s[q+189]>0}
+    if c==13 || c==17 {return s[p]>0}
+    if c==14 {return prizes(s,p)>prizes(s,q) && has_unit(s,p,3) && any_energy(s,p+122)}
+    if c==15 {return s[p]>0 || s[p+61]>1 || s[q]>0 || s[q+61]>0}
+    if c==16 {return s[p]>0 && s[p+189]<5}
+    if c==18 {
+        for j in 0..=s[q+189] {if s[unit(q,j)+2]>0 {return true}}
+    }
+    if c==19 {return s[p+61]>=3 && s[p]>0}
+    if c==20 {
+        for j in 0..s[p+122] {
+            let v=s[p+123+j.to_u64()]
+            if poke(v) || energy(v) {return true}
+        }
+    }
+    if c==21 {return s[p+199]>0 && s[p+199]+1==s[3] && (s[p]>0 || s[p+61]>1 || s[q]>0 || s[q+61]>0)}
+    if c==22 {return s[5]==0}
+    false
+}
+priv fn main_actions(mut s:[u32],p:u64,q:u64) {
+    let a=unit(p,0)
+    for i in 0..s[p+61] {
+        let c=s[p+62+i.to_u64()]
+        if (basic(c) && s[p+189]<5) || trainer(s,p,q,c) {provide(mut s,7,i,0,0)}
+        for j in 0..=s[p+189] {
+            let u=unit(p,j)
+            if energy(c) && s[p+191]==0 {provide(mut s,8,i,j,0)}
+            if c==29 && s[u+10]==0 {provide(mut s,8,i,j,0)}
+            if s[p+190]>1 && s[u+4]!=s[3] && s[u+5]!=s[3] {
+                if (c==2 && s[u]==1) || (c==3 && s[u]==2) || ((c==7 || c==8) && s[u]==6) {
+                    provide(mut s,9,i,j,0)
+                }
+            }
+        }
+    }
+    let damaged=false
+    for j in 0..=s[p+189] {if s[unit(p,j)+3]>0 {damaged=true}}
+    for j in 0..=s[p+189] {
+        let u=unit(p,j)
+        let c=s[u]
+        if s[u+6]!=s[3] {
+            if ((c==2 || c==7) && s[p]>0) || (c==5 && damaged && powered(s,u,25)) ||
+                (c==10 && s[p+199]>0 && s[p+199]+1==s[3] && s[p+202]==0 && s[p]>0) {
+                provide(mut s,10,j,0,0)
+            }
+        }
+    }
+    if s[3]>1 {
+        for j in 0..2 {if pay_attack(s,a,j.to_u32()) {provide(mut s,13,j.to_u32(),0,0)}}
+    }
+    if s[p+189]>0 && s[p+192]==0 && s[a+2]>=retreat(s[a]) {provide(mut s,12,0,0,0)}
+    provide(mut s,14,0,0,0)
+}
+priv fn prompt(mut s:[u32],kind:u32,ctx:u32,min:u32,max:u32) {
+    s[20]=kind
+    s[21]=ctx
+    s[22]=min
+    s[23]=max
+}
+priv fn end_card(mut s:[u32],p:u64) {
+    if s[11]>0 {append(mut s,p+122,s[11])}
+    s[11]=0
+    s[4]=5
+}
+priv fn end_search(mut s:[u32],p:u64) {
+    shuffle(mut s,p)
+    end_card(mut s,p)
+}
+priv fn trigger(mut s:[u32],p:u64,n:u32,meow:bool) {
+    let u=unit(p,s[p+189])
+    let ruins=s[5]>0 && s[u]!=10
+    let catch=meow && s[p+201]==0 && s[p]>0
+    s[27]=n
+    s[28]=0
+    if ruins && (n==2 || meow) {s[4]=27}
+    else if catch {s[4]=28}
+    else if ruins {s[u+3]+=20}
+}
+priv fn eligible(c:u32,x:u32) -> bool {
+    if c==16 { x==1 || x==4 || x==6 }
+    else if c==17 {poke(x) && !rulebox(x)}
+    else if c==19 {poke(x)}
+    else if c==13 {energy(x)}
+    else {support(x)}
+}
+priv fn energy_menu(mut s:[u32],p:u64,who:u32,all:bool) {
+    let end=if all {s[p+189]} else {0}
+    // Every energy in play retains its continuous attach order.
+    for t in 1..=s[30] {
+        for j in 0..=end {
+            let u=unit(p,j)
+            for i in 0..s[u+2] {
+                if (s[u+11+i.to_u64()]>>8)==t {provide(mut s,6,j,i,who)}
+            }
+        }
+    }
+}
+priv fn options(mut s:[u32]) {
+    for _ in 0..6 {
+        let old=s[1000].to_u64()
+        for i in 1000..1001+old {s[i]=0}
+        for i in 20..27 {s[i]=0}
+        let y=s[1]
+        let p=seat(y)
+        let q=seat(1-y)
+        let f=s[4]
+        let c=s[11]
+        prompt(mut s,1,0,1,1)
+        if f==15 || f==16 {return}
+        if f==0 {
+            prompt(mut s,9,41,1,1)
+            provide(mut s,1,0,0,0)
+            provide(mut s,2,0,0,0)
+        } else if f==1 || f==2 || f==4 {
+            let start=if f==4 {s[10]} else {0}
+            for i in start..s[p+61] {
+                if basic(s[p+62+i.to_u64()]) && s[p+189]<5 {provide(mut s,3,2,i,y)}
+            }
+            if f==1 {s[21]=1}
+            else {prompt(mut s,1,2,0,low(5-s[p+189],s[1000]))}
+        } else if f==3 {
+            prompt(mut s,8,38,1,1)
+            let cap=low(s[p],s[q+195]-s[p+195])
+            for i in 0..=cap {provide(mut s,0,i,0,0)}
+        } else if f==5 {
+            prompt(mut s,0,0,1,1)
+            main_actions(mut s,p,q)
+        } else if f==6 {
+            prompt(mut s,1,7,s[14],s[14])
+            for i in 0..prizes(s,p) {provide(mut s,3,6,i, y)}
+        } else if f==7 || f==8 || f==14 {
+            let who=if f==8 {1-y} else {y}
+            s[21]=if f==7 {4} else {3}
+            for j in 1..=s[seat(who)+189] {choose_unit(mut s,j,who)}
+        } else if f==9 {
+            prompt(mut s,1,8,2,2)
+            for i in 0..s[p+61] {provide(mut s,3,2,i,y)}
+        } else if f==10 || f==23 || f==29 {
+            for i in 0..s[p] {
+                let x=s[p+1+i.to_u64()]
+                if eligible(c,x) && (f!=23 || x!=s[15]) {provide(mut s,3,1,i,y)}
+            }
+            let cap=if c==16 {low(2,5-s[p+189])} else {1}
+            let ctx:u32=if c==16 {5} else if f==23 {22} else {7}
+            prompt(mut s,1,ctx,0,low(cap,s[1000]))
+        } else if f==11 || f==25 {
+            for i in 0..s[p+122] {
+                let x=s[p+123+i.to_u64()]
+                if energy(x) || (f==11 && poke(x)) {provide(mut s,3,3,i,y)}
+            }
+            if f==25 {prompt(mut s,1,22,1,low(s[1000],2))}
+            else {s[21]=7}
+        } else if f==12 || f==13 {
+            prompt(mut s,4,30,1,1)
+            if f==12 {energy_menu(mut s,q,1-y,true)
+                s[25]=1}
+            else {energy_menu(mut s,p,y,false)
+                s[25]=s[15]}
+        } else if f==17 {
+            s[21]=7
+            for i in 0..low(2,s[p]) {provide(mut s,3,12,i,y)}
+        } else if f==18 {
+            s[21]=16
+            for j in 0..=s[p+189] {if s[unit(p,j)+3]>0 {choose_unit(mut s,j,y)}}
+        } else if f==19 {
+            prompt(mut s,8,40,1,1)
+            s[24]=s[unit(p,s[15])]
+            for i in 1..=s[16] {provide(mut s,0,i,0,0)}
+        } else if f==20 || f==21 || f==22 {
+            s[21]=if f==20 {13} else if f==21 {14} else {15}
+            if f==21 {s[26]=s[16]}
+            let start:u32=if f==21 {1} else {0}
+            for j in start..=s[q+189] {choose_unit(mut s,j,1-y)}
+        } else if f==24 || f==26 {
+            s[21]=21
+            if f==24 {s[24]=s[p+1+s[16].to_u64()]}
+            for j in 0..=s[p+189] {if f==24 || s[unit(p,j)]==3 {choose_unit(mut s,j,y)}}
+        } else if f==27 {
+            prompt(mut s,5,34,2,2)
+            provide(mut s,15,22,0,0)
+            provide(mut s,15,if s[27]==2 {22} else {9},0,0)
+        } else if f==28 {
+            prompt(mut s,9,43,1,1)
+            s[24]=9
+            provide(mut s,1,0,0,0)
+            provide(mut s,2,0,0,0)
+        }
+        if s[1000]>0 {return}
+        if f==2 || f==4 {done_bench(mut s,p,f)}
+        else if f==10 || f==23 || f==29 {
+            end_search(mut s,p)
+            if f==29 && s[28]>0 {
+                s[unit(p,s[p+189])+3]+=20
+                s[28]=0
+            }
+        }
+        else {s[4]=16
+            return}
+    }
+    s[4]=16
+}
+priv fn done_bench(mut s:[u32],p:u64,f:u32) {
+    if f==2 {
+        for j in 0..6 {
+            let card=take(mut s,p,0)
+            s[p+183+j]=card
+        }
+        s[p+196]=1
+    } else {s[p+197]=1}
+    setup(mut s)
+}
+priv fn play_card(mut s:[u32],p:u64,q:u64,i:u32) {
+    let c=take(mut s,p+61,i)
+    if basic(c) {
+        place(mut s,p,c,false)
+        trigger(mut s,p,1,c==9)
+        return
+    }
+    if c==22 {s[5]=c
+        s[6]=s[1]
+        s[p+193]=1
+        return}
+    s[11]=c
+    if support(c) {s[p+194]=1}
+    if c==12 {s[4]=8}
+    else if c==19 {s[4]=9}
+    else if c==13 || c==16 || c==17 {s[4]=10}
+    else if c==20 {s[4]=11}
+    else if c==18 {
+        if sample(mut s,2)==1 {s[4]=12} else {end_card(mut s,p)}
+    } else if c==14 {s[4]=25}
+    else {
+        recycle(mut s,p)
+        if c==11 {draw(mut s,p,if prizes(s,p)==6 {8} else {6})}
+        else {
+            recycle(mut s,q)
+            draw(mut s,p,if c==15 {4} else {5})
+            draw(mut s,q,if c==15 {4} else {2})
+        }
+        end_card(mut s,p)
+    }
+}
+priv fn use_skill(mut s:[u32],p:u64,j:u32) {
+    let u=unit(p,j)
+    let c=s[u]
+    s[u+6]=s[3]
+    if c==2 {s[4]=17}
+    else if c==5 {s[4]=18}
+    else if c==10 {s[p+202]=1
+        draw(mut s,p,3)}
+    else {
+        draw(mut s,p,3)
+        remove_unit(mut s,p,j,p)
+        shuffle(mut s,p)
+        check_win(mut s,s[1])
+    }
+}
+priv fn strike(mut s:[u32],p:u64,q:u64,j:u32,n:u32,ignore:bool) {
+    let u=unit(q,j)
+    if j>0 {
+        if s[u]==3 || (!rulebox(s[u]) && has_unit(s,q,28)) {return}
+    } else if !ignore && s[u+7]==s[3] {return}
+    let c=s[unit(p,0)]
+    let weak=(s[u]==4 || s[u]==28) && (c==26 || c==27)
+    let dmg=if j==0 && weak {n*2} else {n}
+    s[u+3]+=dmg
+    s[17]=dmg
+}
+priv fn after_attack(mut s:[u32],p:u64,q:u64) {
+    if s[unit(q,0)+10]>0 && s[17]>0 {draw(mut s,q,2)}
+    knockout(mut s,s[13])
+}
+priv fn attack(mut s:[u32],p:u64,q:u64,i:u32) {
+    let a=unit(p,0)
+    let d=unit(q,0)
+    let c=s[a]
+    s[12]=1
+    s[17]=0
+    if s[p+198]>0 && sample(mut s,2)==0 {
+        s[a+3]+=30
+        knockout(mut s,1-s[13])
+        return
+    }
+    if c==10 {s[4]=22
+        return}
+    let n:u32=0
+    if c==1 {n=10+30*i}
+    else if c==2 {n=70}
+    else if c==3 {n=70+130*i}
+    else if c==4 {n=10
+        s[q+200]=s[3]+1}
+    else if c==5 {n=60
+        if s[d+7]!=s[3] {s[q+198]=1}}
+    else if c==6 {n=10+20*i
+        if i==1 && sample(mut s,2)==1 {s[a+7]=s[3]+1}}
+    else if c==7 {n=90}
+    else if c==8 {
+        if i==1 {n=150}
+        else {for j in 0..=s[q+189] {if rulebox(s[unit(q,j)]) {n+=60}}}
+    } else if c==9 {n=60}
+    else if c==26 {
+        if i==0 {draw(mut s,p,2)}
+        else if s[5]>0 {
+            n=120
+            append(mut s,seat(s[6])+122,s[5])
+            s[5]=0
+            s[6]=0
+        } else {n=60}
+    } else if c==27 {n=if rulebox(s[d]) {110} else {20}}
+    else if c==28 {n=30}
+    strike(mut s,p,q,0,n,c==8 && i==1)
+    if c==9 {remove_unit(mut s,p,0,p+61)}
+    if c==3 && i==1 && s[q+189]>0 {
+        s[4]=21
+        s[16]=6
+    } else {after_attack(mut s,p,q)}
+}
+priv fn code(s:[u32],i:u32) -> u32 { s[1001+s[1500+i.to_u64()].to_u64()] }
+priv fn pos(s:[u32],i:u32) -> u32 { (code(s,i)>>16) & 255 }
+priv fn ordinal(s:[u32],i:u32) -> u32 {
+    let n=pos(s,i)
+    for k in 0..i {if pos(s,k)<pos(s,i) {n-=1}}
+    n
+}
+priv fn claim(mut s:[u32],p:u64,n:u32) {
+    for i in 0..n {
+        let j=p+183+ordinal(s,i).to_u64()
+        append(mut s,p+61,s[j])
+        for k in j..p+188 {s[k]=s[k+1]}
+        s[p+188]=0
+    }
+    s[14]=0
+    check_win(mut s,s[1])
+}
+priv fn advance(mut s:[u32],n:u32) {
+    let y=s[1]
+    let p=seat(y)
+    let q=seat(1-y)
+    let a=unit(p,0)
+    let f=s[4]
+    let m=if n>0 {code(s,0)} else {0}
+    let k=m & 255
+    let x=(m>>8) & 255
+    let i=(m>>16) & 255
+    let j=if x==4 {0} else {i+1}
+    let c=s[11]
+    s[18]+=1
+    if f==0 {
+        s[2]=if k==1 {y} else {1-y}
+        setup(mut s)
+    } else if f==1 {
+        let v=take(mut s,p+61,i)
+        place(mut s,p,v,true)
+        s[4]=2
+    } else if f==2 || f==4 {
+        for t in 0..n {
+            let ix=ordinal(s,t)
+            let v=take(mut s,p+61,ix)
+            place(mut s,p,v,false)
+        }
+        done_bench(mut s,p,f)
+    } else if f==3 {
+        s[10]=s[p+61]
+        draw(mut s,p,x)
+        s[4]=4
+    } else if f==5 {
+        s[13]=y
+        s[12]=0
+        if k==7 {play_card(mut s,p,q,x)}
+        else if k==8 {
+            let item=take(mut s,p+61,x)
+            if item==29 {s[unit(p,i)+10]=item}
+            else {s[p+191]=1
+                attach(mut s,unit(p,i),item)}
+        } else if k==9 {
+            let u=unit(p,i)
+            let v=take(mut s,p+61,x)
+            if s[u]!=s[u+8] {s[u+9]=s[u]}
+            s[u]=v
+            s[u+5]=s[3]
+            s[u+6]=0
+            s[u+7]=0
+            if i==0 {s[p+198]=0}
+        } else if k==10 {use_skill(mut s,p,x)}
+        else if k==12 {
+            s[p+192]=1
+            s[15]=retreat(s[a])
+            s[4]=if s[15]==0 {14} else {13}
+        } else if k==13 {attack(mut s,p,q,x)}
+        else {begin_turn(mut s,1-y)}
+    } else if f==6 {claim(mut s,p,n)}
+    else if f==7 {
+        let u=unit(p,j)
+        for t in 0..40 {s[a+t]=s[u+t]}
+        for t in j..s[p+189] {
+            let b=unit(p,t)
+            for z in 0..40 {s[b+z]=s[b+z+40]}
+        }
+        clear_unit(mut s,unit(p,s[p+189]))
+        s[p+189]-=1
+        if s[unit(q,0)]==0 {s[1]=1-y} else {resume(mut s)}
+    } else if f==8 || f==14 {
+        swap_in(mut s,if f==8 {q} else {p},j)
+        end_card(mut s,p)
+    } else if f==9 {
+        for t in 0..n {let ix=ordinal(s,t)
+            move_card(mut s,p+61,ix,p+122)}
+        s[4]=10
+    } else if f==10 || f==29 {
+        for t in 0..n {
+            let ix=ordinal(s,t)
+            let v=take(mut s,p,ix)
+            if c==16 {place(mut s,p,v,false)}
+            else {append(mut s,p+61,v)
+                s[15]=v}
+        }
+        if c==13 && n>0 {s[4]=23}
+        else {
+            end_search(mut s,p)
+            if c==16 && n>0 {trigger(mut s,p,n,false)}
+            if f==29 && s[28]>0 {
+                s[unit(p,s[p+189])+3]+=20
+                s[28]=0
+            }
+        }
+    } else if f==11 {
+        move_card(mut s,p+122,i,p+61)
+        end_card(mut s,p)
+    } else if f==12 {
+        spend(mut s,unit(q,x),i,q)
+        end_card(mut s,p)
+    } else if f==13 {
+        spend(mut s,a,i,p)
+        s[15]-=1
+        if s[15]==0 {s[4]=14}
+    } else if f==17 {
+        move_card(mut s,p,i,p+61)
+        if s[p]>0 {move_card(mut s,p,0,p)}
+        s[4]=5
+    } else if f==18 {
+        s[15]=j
+        s[16]=low(s[unit(p,j)+3]/10,3)
+        if s[16]>1 {s[4]=19}
+        else {s[unit(p,j)+3]-=10
+            s[4]=20}
+    } else if f==19 {s[16]=x
+        s[unit(p,s[15])+3]-=10*x
+        s[4]=20}
+    else if f==20 {
+        s[unit(q,j)+3]+=10*s[16]
+        knockout(mut s,y)
+    } else if f==21 {
+        s[unit(q,j)+3]+=10
+        s[16]-=1
+        if s[16]==0 {after_attack(mut s,p,q)}
+    } else if f==22 {
+        strike(mut s,p,q,j,100,false)
+        if j==0 {after_attack(mut s,p,q)} else {knockout(mut s,y)}
+    } else if f==23 {
+        if n==0 {end_search(mut s,p)}
+        else {s[16]=i
+            s[4]=24}
+    } else if f==24 {
+        let e=take(mut s,p,s[16])
+        attach(mut s,unit(p,j),e)
+        end_search(mut s,p)
+    } else if f==25 {
+        s[15]=i
+        s[16]=if n==2 {ordinal(s,1)+1} else {0}
+        s[4]=26
+    } else if f==26 {
+        let e=take(mut s,p+122,s[15])
+        attach(mut s,unit(p,j),e)
+        if s[16]>0 {
+            let other=take(mut s,p+122,s[16]-1)
+            attach(mut s,unit(p,j),other)
+        }
+        end_card(mut s,p)
+    } else if f==27 {
+        if s[27]==2 {
+            s[unit(p,s[p+189])+3]+=20
+            s[unit(p,s[p+189]-1)+3]+=20
+            s[4]=5
+        } else {
+            if s[p]==0 || s[p+201]>0 {s[unit(p,s[p+189])+3]+=20
+                s[4]=5
+                return}
+            if x==22 {s[unit(p,s[p+189])+3]+=20}
+            else {s[28]=1}
+            s[4]=28
+        }
+    } else if f==28 {
+        if k==1 {s[p+201]=1
+            s[4]=29}
+        else {
+            if s[28]>0 {s[unit(p,s[p+189])+3]+=20
+                s[28]=0}
+            s[4]=5
+        }
+    }
+}
+@export("rb_step")
+pub fn rb_step(mut s:[u32],n:u32) -> u32 {
+    if s.len()!=1536 || s[4]>=15 && s[4]<=16 || n<s[22] || n>s[23] || n>6 {return 0}
+    for i in 0..n {
+        let x=s[1500+i.to_u64()]
+        if x>=s[1000] {return 0}
+        for k in 0..i {if s[1500+k.to_u64()]==x {return 0}}
+    }
+    advance(mut s,n)
+    for i in 1500..1506 {s[i]=0}
+    options(mut s)
+    if s[4]==16 {0} else {1}
+}
+@export("rb_create")
+pub fn rb_create(mut s:[u32],seed:u32,chooser:u32) -> u32 {
+    if s.len()!=1536 || chooser>1 {return 0}
+    s[0]=seed
+    s[1]=chooser
+    s[2]=2
+    s[7]=1
+    for j in 0..2 {
+        let p=seat(j.to_u32())
+        if s[p]!=60 {return 0}
+        for i in p+1..p+61 {if s[i]==0 || s[i]>29 {return 0}}
+        shuffle(mut s,p)
+        draw(mut s,p,7)
+    }
+    options(mut s)
+    1
+}
+test "bench filters" {
+    assert eligible(16,4) && eligible(16,6) && !eligible(16,5)
+    assert !eligible(17,3) && eligible(17,7)
+}
+test "evolution and prizes" {
+    assert !basic(3) && rulebox(3) && hp(3)==320 && hp(4)==30
+    assert basic(26) && basic(27) && basic(28)
+}
+test "retreat and cost" {
+    assert retreat(4)==0 && retreat(6)==0 && retreat(7)==3
+    assert energy(23) && !energy(22) && !energy(26)
+}
